@@ -59,6 +59,6 @@ oxlint, oxfmt and oxlint-tsgolint are pinned to exact versions (`$Versions` in t
 
 - Existing configs are kept, not overwritten; existing `lint-staged` and scripts are kept and reported
 - Raise the oxc versions together and only with a green probe; each version must be older than the release-age delay
-- `detect-techstack` reports `oxlint` / `oxfmt` once the configs exist; `implementation` then formats with oxfmt and lints with oxlint (`Format-Changed.ps1`)
+- `detect-techstack` reports `oxlint` / `oxfmt` once the configs exist; `implementation` then formats with oxfmt and lints with oxlint (`scripts/Format-Changed.ps1` in the folder of the shared skill `implementation`)
 
 Report: summary, files created or changed, verify commands.
