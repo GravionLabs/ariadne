@@ -67,10 +67,10 @@
     },
     "ts-pnpm-workflow": {
       "source": "GravionLabs/skills",
+      "commit": "0315734f8cd2209d4d1fabc33c019fe0fef50314",
       "sourceType": "github",
       "skillPath": "skills/ts/ts-pnpm-workflow/SKILL.md",
-      "computedHash": "c8b48b662a18c9d65dec804977e83a74362e01f8361138ccd25acb0cf82f4b74",
-      "commit": "474afe4b24896933bd05fa4aad3df6103356b9ac"
+      "computedHash": "c8b48b662a18c9d65dec804977e83a74362e01f8361138ccd25acb0cf82f4b74"
     },
     "ts-test": {
       "source": "GravionLabs/skills",
