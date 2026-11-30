@@ -36,9 +36,9 @@ or a file that cannot be read or written. Treat `1` as a result to report, not a
 | Task                       | Command                                                                        |
 | -------------------------- | ------------------------------------------------------------------------------ |
 | Check a diagram            | `ariadne lint <file.saga.yaml…> [--format text\|json] [--max-warnings <n>]`    |
-| C# → diagram               | `ariadne import <file.cs…> [-o <dir>] [--format yaml\|json]`                   |
+| C# → diagram               | `ariadne import <file.cs\|dir…> [-o <dir>] [--format yaml\|json]`              |
 | Diagram → C#               | `ariadne generate <file.saga.yaml> [-o <dir>]`                                 |
-| Do code and diagram agree? | `ariadne diff <file.saga.yaml> <file.cs…> [--class <name>]`                    |
+| Do code and diagram agree? | `ariadne diff <file.saga.yaml> <file.cs\|dir…> [--class <name>]`               |
 | YAML ↔ JSON                | `ariadne convert <file…> --to json\|yaml [-o <file\|dir>] [--force] [--merge]` |
 | Draw it                    | `ariadne export <file.saga.yaml> --format mermaid\|svg\|png\|md [-o <file>]`   |
 
@@ -57,8 +57,9 @@ error of a file that is not a diagram at all. Exit 1 when there are errors, or m
 
 ### import
 
-Reads `MassTransitStateMachine<T>` classes from C# files (pass all files of the saga, including partial classes
-and the instance) and writes one `<ClassName>.saga.yaml` per saga. What the diagram cannot show is printed on
+Reads `MassTransitStateMachine<T>` classes from C# files and folders (a folder is read with every `*.cs` below it,
+without `bin/`, `obj/` and generated files; pass the project folder, so partial classes, base classes and extension
+methods are found) and writes one `<ClassName>.saga.yaml` per saga. What the diagram cannot show is printed on
 standard error with file and line, for example code in `.Then(...)`, `WhenLeave`, `Switch`, or anything sent
 on the way into the final state. Those are not errors: tell the user what was left out. Exit 1 if no saga was
 found.
@@ -84,7 +85,7 @@ comes from the input, and elements that are gone are listed on standard error; t
 
 Compares a diagram with the C# that implements it and lists missing and extra states, transitions, sent and
 published messages, one per line, then the number of differences. Exit 1 when they differ. Use `--class` when
-the files contain several state machines. It is a good CI step to keep a committed diagram honest.
+the files contain several state machines. It takes files and folders like `import`. It is a good CI step to keep a committed diagram honest.
 
 ### export
 

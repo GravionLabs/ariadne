@@ -1,0 +1,37 @@
+version: 3
+name: Fancy
+saga:
+  class: FancyStateMachine
+  namespace: Fancy
+  instance: FancyState
+  stateProperty: CurrentState
+events:
+  - name: FancyCancelled
+    correlation: CorrelateById(c => c.Message.FancyId)
+  - name: FancyHappened
+    correlation: CorrelateById(c => c.Message.FancyId)
+direction: top-bottom
+nodes:
+  - id: start-1
+    type: start
+    name: Initial
+  - id: state-done
+    type: state
+    name: Done
+  - id: end-1
+    type: end
+    name: Final
+  - id: any-1
+    type: any
+    name: Any state
+edges:
+  - id: edge-1
+    source: any-1
+    target: end-1
+    kind: forward
+    event: FancyCancelled
+  - id: edge-2
+    source: start-1
+    target: state-done
+    kind: forward
+    event: FancyHappened

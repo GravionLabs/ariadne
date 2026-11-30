@@ -1,0 +1,48 @@
+version: 3
+name: Loan
+saga:
+  class: LoanStateMachine
+  namespace: Library.Loans
+  instance: LoanState
+  stateProperty: CurrentState
+events:
+  - name: Requested
+    messageType: LoanRequested
+    correlation: CorrelateById(c => c.Message.LoanId)
+  - name: Returned
+    messageType: BookReturned
+    correlation: CorrelateById(c => c.Message.LoanId)
+  - name: Overdue
+    messageType: LoanOverdue
+    correlation: CorrelateById(c => c.Message.LoanId)
+direction: top-bottom
+nodes:
+  - id: start-1
+    type: start
+    name: Initial
+  - id: state-on-loan
+    type: state
+    name: OnLoan
+    activities:
+      - command: ReserveCopy
+  - id: state-closed
+    type: state
+    name: Closed
+    activities:
+      - event: LoanClosed
+edges:
+  - id: edge-1
+    source: start-1
+    target: state-on-loan
+    kind: forward
+    event: Requested
+  - id: edge-2
+    source: state-on-loan
+    target: state-closed
+    kind: forward
+    event: Returned
+  - id: edge-3
+    source: state-on-loan
+    target: state-closed
+    kind: forward
+    event: Overdue

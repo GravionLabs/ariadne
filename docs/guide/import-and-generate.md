@@ -16,8 +16,10 @@ one way out, since the saga passes through the branch's state); `TransitionTo`, 
 `CompositeEvent` (a join); a routing slip built with `RoutingSlipBuilder` in `Then`/`ThenAsync`, with Courier's
 `RoutingSlipCompleted` and `RoutingSlipFaulted` shown as `Name.Completed` and `Name.Faulted` of the slip the state
 started (the name is a `// Routing slip: Name` comment, else the builder's variable; an activity compensates when its
-line ends in `// compensates`); helper methods of the same class, also ones the constructor calls as a statement
-(six levels deep), and calls written as `this.During(…)`; partial classes spread over several files (classes with the
+line ends in `// compensates`); helper methods of the same class or a base class, also ones the constructor calls as a statement, and extension
+methods (static methods with a `this` parameter), six levels deep; calls written as `this.During(…)`; state machines
+derived through a base class of their own (`class S : Audited<S>`, with `Audited<T> : MassTransitStateMachine<T>`),
+whose base is read first; partial classes spread over several files (classes with the
 same name in different namespaces are separate sagas, written to `Namespace.Class.saga.yaml`);
 `Event(() => E, x => x.CorrelateById(...))`.
 
@@ -31,8 +33,14 @@ What is not drawn is listed as a **warning with file and line**:
 - transitions into one state that do different things, because the diagram shows what happens on the state;
 - a statement of the constructor that is not a call (a loop, an `if`, a local function), a transition out of the
   final state, the filter of `Ignore(E, filter)` and a state used in `During` but not declared in the given files;
-- a member of a `CompositeEvent` that moves the saga on instead of staying in its state, and a base class that
-  cannot be resolved.
+- a member of a `CompositeEvent` that moves the saga on instead of staying in its state;
+- a base class that is not in the given files, or base classes that form a cycle;
+- a helper or extension method more than six levels deep, and an extension method call that fits several overloads
+  with the same number of arguments.
+
+A warning inside a base class or an extension method points at that file. Base classes and extension methods are
+only found in the files you give, so pick all the files of the project (the command line and VS Code read whole
+folders).
 
 The diagram is a view of the structure, not of every line of code.
 
@@ -73,7 +81,9 @@ The [extension](vscode.md) does the same next to the code:
 
 - **Import:** a CodeLens above a `MassTransitStateMachine<T>` class says **Import as saga diagram** (also
   **Ariadne: Import Saga from C#…**). It writes `<Class>.saga.yaml`, records the C# file in the diagram's
-  `saga.source`, and opens it. If the diagram already exists and differs, you see a diff first.
+  `saga.source`, and opens it. If the diagram already exists and differs, you see a diff first. The other C# files of
+  the project (the folder of the nearest `.csproj`, else the workspace folder) are read too, so base classes and
+  extension methods are found; the drift check and **Go to code** do the same.
 - **Generate:** **Ariadne: Generate C#** (a button in the diagram editor's title bar) lists the files; pick the ones
   to write and compare changed ones first. The folder and namespace come from the diagram's saga details or the
   `ariadne.generate.*` settings.
@@ -86,9 +96,13 @@ The [extension](vscode.md) does the same next to the code:
 
 ```sh
 ariadne generate order.saga.yaml -o src/Orders       # diagram -> C#
-ariadne import src/Orders/*.cs -o docs               # C# -> diagram
-ariadne diff docs/order.saga.yaml src/Orders/*.cs    # exit code 1 when they differ
+ariadne import src/Orders -o docs                    # C# -> diagram
+ariadne diff docs/order.saga.yaml src/Orders          # exit code 1 when they differ
 ```
+
+Both take files and folders. A folder is read with every `*.cs` below it, except `bin/`, `obj/`, `node_modules/`,
+folders starting with a dot, `*.g.cs` and `*.Designer.cs`, so base classes and extension methods in other files are
+found. After 2,000 files it stops with a warning.
 
 `diff` lists the states, transitions, sent and published messages, ignored events, and the message type and
 correlation of events that exist only on one side. Names are compared as C# identifiers; guards, layout, colours and

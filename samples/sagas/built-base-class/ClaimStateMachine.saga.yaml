@@ -1,0 +1,60 @@
+version: 3
+name: Claim
+saga:
+  class: ClaimStateMachine
+  namespace: Insurance.Claims
+  instance: ClaimState
+  stateProperty: CurrentState
+events:
+  - name: Filed
+    messageType: ClaimFiled
+    correlation: CorrelateById(c => c.Message.ClaimId)
+  - name: Assessed
+    messageType: ClaimAssessed
+    correlation: CorrelateById(c => c.Message.ClaimId)
+  - name: Paid
+    messageType: ClaimPaid
+    correlation: CorrelateById(c => c.Message.ClaimId)
+  - name: Withdrawn
+    messageType: ClaimWithdrawn
+    correlation: CorrelateById(c => c.Message.ClaimId)
+direction: top-bottom
+nodes:
+  - id: start-1
+    type: start
+    name: Initial
+  - id: state-assessing
+    type: state
+    name: Assessing
+  - id: state-paying
+    type: state
+    name: Paying
+    ignores:
+      - Assessed
+  - id: end-1
+    type: end
+    name: Final
+  - id: any-1
+    type: any
+    name: Any state
+edges:
+  - id: edge-1
+    source: start-1
+    target: state-assessing
+    kind: forward
+    event: Filed
+  - id: edge-2
+    source: state-assessing
+    target: state-paying
+    kind: forward
+    event: Assessed
+  - id: edge-3
+    source: state-paying
+    target: end-1
+    kind: forward
+    event: Paid
+  - id: edge-4
+    source: any-1
+    target: end-1
+    kind: forward
+    event: Withdrawn

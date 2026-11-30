@@ -49,6 +49,8 @@ export interface ImportedSaga {
    * name (`Shop.Orders.OrderStateMachine`): distinct within one import, e.g. for a file name.
    */
   name: string;
+  /** The files the class is written in (several for a partial class). */
+  files: string[];
   diagram: Diagram;
   /** Where each state (by node id) and transition (by edge id) is in the code. */
   locations: {
@@ -62,8 +64,11 @@ export interface ImportResult {
   warnings: ImportWarning[];
 }
 
-/** What the importer reads: a bigger file is skipped with a warning (generated code, a mistake). */
-export const IMPORT_LIMITS = { maxFileBytes: 2_000_000 } as const;
+/**
+ * What the importer reads: a bigger file is skipped with a warning (generated code, a mistake); of a
+ * folder, at most `maxFiles` C# files are read (see `findCSharpFiles`).
+ */
+export const IMPORT_LIMITS = { maxFileBytes: 2_000_000, maxFiles: 2_000 } as const;
 
 const INITIAL = 'Initial';
 const FINAL = 'Final';
@@ -75,6 +80,34 @@ interface ClassPart {
   path: string;
   node: SyntaxNode;
   namespace: string | undefined;
+  /** The `using X = …;` aliases of the file. */
+  aliases: ReadonlyMap<string, SyntaxNode>;
+}
+
+/** A class with all its parts. */
+interface ClassInfo {
+  name: string;
+  namespace: string | undefined;
+  parts: ClassPart[];
+  typeParameters: string[];
+  modifiers: Set<string>;
+}
+
+/** How a class relates to `MassTransitStateMachine<T>`. */
+type Lineage =
+  | { kind: 'saga'; chain: ClassInfo[]; instanceType: string }
+  | { kind: 'unknown'; base: SyntaxNode; part: ClassPart; chain: ClassInfo[] }
+  | { kind: 'cycle'; chain: ClassInfo[] }
+  | { kind: 'none' };
+
+/** An extension method: `static void M(this X x, …)` in a static class. */
+interface Extension {
+  node: SyntaxNode;
+  part: ClassPart;
+  /** Parameters after `this` without a default value. */
+  required: number;
+  /** All parameters after `this`. */
+  total: number;
 }
 
 /**
@@ -88,6 +121,8 @@ interface ClassPart {
 export function importSagas(files: readonly SourceFile[], parser: CSharpParser): ImportResult {
   const warnings: ImportWarning[] = [];
   const classes = new Map<string, ClassPart[]>();
+  // The file of each syntax tree: code of an extension method may come from another file.
+  const paths = new Map<unknown, string>();
   for (const file of files) {
     const bytes = bytesOver(file.content, IMPORT_LIMITS.maxFileBytes);
     if (bytes !== undefined) {
@@ -113,18 +148,37 @@ export function importSagas(files: readonly SourceFile[], parser: CSharpParser):
         message: 'This is not valid C# here, so what follows may be missing from the diagram.',
       });
     }
-    collectClasses(root.namedChildren, file.path, undefined, classes);
+    collectClasses(root.namedChildren, file.path, undefined, classes, new Map());
+    paths.set(root.tree, file.path);
   }
 
+  const infos = [...classes.values()].map(classInfo);
+  const byName = new Map<string, ClassInfo[]>();
+  for (const info of infos) byName.set(info.name, [...(byName.get(info.name) ?? []), info]);
+  const extensions = extensionMethods(infos);
+
   const sagas: ImportedSaga[] = [];
-  for (const parts of classes.values()) {
-    const name = nameOf(parts[0].node.childForFieldName('name'))!;
-    const instanceType = sagaInstanceType(parts);
-    if (instanceType === undefined) {
-      warnForUnknownBase(name, parts, warnings);
-      continue;
+  for (const info of infos) {
+    const found = lineage(info, byName);
+    if (found.kind === 'saga') {
+      // An abstract base, or a generic class whose instance type is still open, is no saga of its own.
+      if (info.modifiers.has('abstract') || info.typeParameters.includes(found.instanceType)) {
+        continue;
+      }
+      const levels = found.chain.map((c) => c.parts);
+      sagas.push(
+        new SagaReader(info.name, found.instanceType, levels, warnings, extensions, paths).read(),
+      );
+    } else if (found.kind === 'unknown') {
+      warnForUnknownBase(info.name, found, warnings);
+    } else if (found.kind === 'cycle') {
+      const [part] = info.parts;
+      warnings.push({
+        path: part.path,
+        line: line(part.node),
+        message: `${info.name}: its base classes form a cycle (${[...found.chain.map((c) => c.name), found.chain[0].name].join(' → ')}); it is not read.`,
+      });
     }
-    sagas.push(new SagaReader(name, instanceType, parts, warnings).read());
   }
   for (const saga of sagas) {
     const namespace = saga.diagram.saga?.namespace;
@@ -141,22 +195,28 @@ function collectClasses(
   path: string,
   namespace: string | undefined,
   into: Map<string, ClassPart[]>,
+  aliases: Map<string, SyntaxNode>,
 ): void {
   for (const [index, child] of children.entries()) {
     if (child.type === 'class_declaration') {
       const name = nameOf(child.childForFieldName('name'));
       // The parts of a partial class are in one namespace; the same name elsewhere is another class.
       const key = `${namespace ?? ''}|${name}`;
-      if (name) into.set(key, [...(into.get(key) ?? []), { path, node: child, namespace }]);
+      if (name)
+        into.set(key, [...(into.get(key) ?? []), { path, node: child, namespace, aliases }]);
       // Nested classes are not state machines of their own here.
+    } else if (child.type === 'using_directive') {
+      // `using SM = MassTransit.MassTransitStateMachine<OrderState>;`
+      const [alias, type] = child.namedChildren;
+      if (alias?.type === 'identifier' && type) aliases.set(identifierName(alias.text), type);
     } else if (child.type === 'namespace_declaration') {
       const ns = child.childForFieldName('name')?.text;
       const body = child.childForFieldName('body');
-      collectClasses(body?.namedChildren ?? [], path, joinNamespace(namespace, ns), into);
+      collectClasses(body?.namedChildren ?? [], path, joinNamespace(namespace, ns), into, aliases);
     } else if (child.type === 'file_scoped_namespace_declaration') {
       // Everything after the declaration belongs to it.
       const ns = child.childForFieldName('name')?.text;
-      collectClasses(children.slice(index + 1), path, joinNamespace(namespace, ns), into);
+      collectClasses(children.slice(index + 1), path, joinNamespace(namespace, ns), into, aliases);
       return;
     }
   }
@@ -174,39 +234,133 @@ function baseTypes(part: ClassPart): SyntaxNode[] {
   return list ? list.namedChildren : [];
 }
 
-/** `OrderState` for a class derived from `MassTransitStateMachine<OrderState>`. */
-function sagaInstanceType(parts: readonly ClassPart[]): string | undefined {
-  for (const part of parts) {
-    for (const base of baseTypes(part)) {
-      const generic = base.type === 'qualified_name' ? base.namedChildren.at(-1) : base;
-      if (generic?.type === 'generic_name' && lastName(generic) === 'MassTransitStateMachine') {
-        return typeArguments(generic)[0];
+function classInfo(parts: ClassPart[]): ClassInfo {
+  const node = parts[0].node;
+  const list = node.namedChildren.find((c) => c.type === 'type_parameter_list');
+  return {
+    name: nameOf(node.childForFieldName('name'))!,
+    namespace: parts[0].namespace,
+    parts,
+    typeParameters: (list?.namedChildren ?? [])
+      .filter((p) => p.type === 'type_parameter')
+      .map((p) => nameOf(p.namedChildren.find((c) => c.type === 'identifier')) ?? p.text),
+    modifiers: new Set(
+      parts
+        .flatMap((p) => p.node.namedChildren.filter((c) => c.type === 'modifier'))
+        .map((m) => m.text),
+    ),
+  };
+}
+
+/** The class `name` with `arity` type parameters, in the nearest namespace when there are several. */
+function findClass(
+  name: string,
+  arity: number,
+  namespace: string | undefined,
+  byName: ReadonlyMap<string, ClassInfo[]>,
+): ClassInfo | undefined {
+  const candidates = (byName.get(name) ?? []).filter((c) => c.typeParameters.length === arity);
+  if (candidates.length <= 1) return candidates[0];
+  for (let ns = namespace; ; ns = ns.includes('.') ? ns.slice(0, ns.lastIndexOf('.')) : undefined) {
+    const here = candidates.find((c) => c.namespace === ns);
+    if (here) return here;
+    if (ns === undefined) return candidates[0];
+  }
+}
+
+/**
+ * How a class reaches `MassTransitStateMachine<T>`: through its bases in the given files (generic,
+ * qualified, or behind a `using` alias), the instance type following the type parameters.
+ */
+function lineage(start: ClassInfo, byName: ReadonlyMap<string, ClassInfo[]>): Lineage {
+  const chain = [start];
+  let bindings = new Map<string, string>();
+  for (let current = start; ;) {
+    let next: { info: ClassInfo; args: string[] } | undefined;
+    let unknown: { base: SyntaxNode; part: ClassPart } | undefined;
+    search: for (const part of current.parts) {
+      for (const written of baseTypes(part)) {
+        const alias =
+          written.type === 'identifier' ? part.aliases.get(nameOf(written)!) : undefined;
+        const base = alias ?? written;
+        const generic = base.type === 'qualified_name' ? (base.namedChildren.at(-1) ?? null) : base;
+        const name = lastName(generic);
+        const args = typeArguments(generic).map((a) => bindings.get(a) ?? a);
+        if (name === 'MassTransitStateMachine' && generic?.type === 'generic_name') {
+          return { kind: 'saga', chain: chain.reverse(), instanceType: args[0] ?? '' };
+        }
+        const info = name ? findClass(name, args.length, current.namespace, byName) : undefined;
+        if (info) {
+          next = { info, args };
+          break search;
+        }
+        if (!unknown && (written.type === 'generic_name' || written.type === 'identifier')) {
+          unknown = { base: written, part };
+        }
+      }
+    }
+    if (!next) return unknown ? { kind: 'unknown', ...unknown, chain } : { kind: 'none' };
+    if (chain.includes(next.info)) return { kind: 'cycle', chain };
+    chain.push(next.info);
+    const args = next.args;
+    bindings = new Map(next.info.typeParameters.map((p, i) => [p, args[i] ?? p]));
+    current = next.info;
+  }
+}
+
+/** The extension methods (`static M(this X x, …)` in a static class) of the given files, by name. */
+function extensionMethods(infos: readonly ClassInfo[]): Map<string, Extension[]> {
+  const found = new Map<string, Extension[]>();
+  for (const info of infos) {
+    if (!info.modifiers.has('static')) continue;
+    for (const part of info.parts) {
+      for (const member of part.node.childForFieldName('body')?.namedChildren ?? []) {
+        if (member.type !== 'method_declaration') continue;
+        const params = (member.childForFieldName('parameters')?.namedChildren ?? []).filter(
+          (p) => p.type === 'parameter',
+        );
+        const self = params[0]?.namedChildren.some(
+          (c) => c.type === 'modifier' && c.text === 'this',
+        );
+        const name = nameOf(member.childForFieldName('name'));
+        if (!self || !name) continue;
+        const rest = params.slice(1);
+        const extension: Extension = {
+          node: member,
+          part,
+          required: rest.filter((p) => !p.children.some((c) => c.type === '=')).length,
+          total: rest.length,
+        };
+        found.set(name, [...(found.get(name) ?? []), extension]);
       }
     }
   }
-  return undefined;
+  return found;
 }
 
 /** A class with a constructor full of `Initially`/`During` that derives from an unknown base. */
-function warnForUnknownBase(name: string, parts: readonly ClassPart[], warnings: ImportWarning[]) {
-  for (const part of parts) {
-    // A generic base, or a plain name (a `using` alias, or a base class in another file).
-    const base = baseTypes(part).find((b) => b.type === 'generic_name' || b.type === 'identifier');
-    if (!base) continue;
-    const usesDsl = [...descendants(part.node)].some((n) => {
-      const call = callOf(n);
-      return (
-        (!call?.receiver || call.receiver.type === 'this') &&
-        ['Initially', 'During', 'DuringAny'].includes(call?.name ?? '')
-      );
+function warnForUnknownBase(
+  name: string,
+  { base, part, chain }: { base: SyntaxNode; part: ClassPart; chain: readonly ClassInfo[] },
+  warnings: ImportWarning[],
+) {
+  const usesDsl = chain
+    .flatMap((c) => c.parts)
+    .some((p) =>
+      [...descendants(p.node)].some((n) => {
+        const call = callOf(n);
+        return (
+          (!call?.receiver || call.receiver.type === 'this') &&
+          ['Initially', 'During', 'DuringAny'].includes(call?.name ?? '')
+        );
+      }),
+    );
+  if (usesDsl) {
+    warnings.push({
+      path: part.path,
+      line: line(part.node),
+      message: `${name} derives from ${base.text}, which is not a MassTransitStateMachine in the given files. If it is one through another base class, add the file with that class.`,
     });
-    if (usesDsl) {
-      warnings.push({
-        path: part.path,
-        line: line(part.node),
-        message: `${name} derives from ${base.text}, which is not a MassTransitStateMachine in the given files. If it is one through another base class, add the file with that class.`,
-      });
-    }
   }
 }
 
@@ -308,6 +462,14 @@ const JOIN = 'join:';
 
 const UNSUPPORTED = new Set(['IfAsync', 'IfElseAsync', 'Switch']);
 
+/** What a parameter of an inlined method stands for: an argument, read where it was written. */
+interface Bound {
+  node: SyntaxNode;
+  scope: Scope;
+}
+type Scope = ReadonlyMap<string, Bound>;
+const NO_SCOPE: Scope = new Map();
+
 class SagaReader {
   private readonly states = new Map<string, SourceLocation>();
   private readonly events = new Map<string, { messageType: string; correlation?: string }>();
@@ -323,6 +485,8 @@ class SagaReader {
   private readonly composites = new Map<string, { events: string[]; at: SourceLocation }>();
   private readonly ignores = new Map<string, string[]>();
   private readonly said = new Set<string>();
+  /** Calls not followed into a method, which a warning has already explained. */
+  private readonly explained = new Set<string>();
   /** States named in `During(…)` that are not declared in the given files, and where. */
   private readonly used = new Map<string, SourceLocation>();
   private stateProperty: string | undefined;
@@ -332,22 +496,36 @@ class SagaReader {
   constructor(
     private readonly className: string,
     private readonly instanceType: string,
-    private readonly parts: readonly ClassPart[],
+    /** The parts of each class in the chain, the base first: the saga class is the last. */
+    private readonly levels: readonly (readonly ClassPart[])[],
     private readonly warnings: ImportWarning[],
+    private readonly extensions: ReadonlyMap<string, Extension[]>,
+    private readonly paths: ReadonlyMap<unknown, string>,
   ) {}
+
+  private get parts(): readonly ClassPart[] {
+    return this.levels.at(-1)!;
+  }
 
   read(): ImportedSaga {
     const constructors: { part: ClassPart; node: SyntaxNode }[] = [];
-    for (const part of this.parts) {
-      const body = part.node.childForFieldName('body');
-      for (const member of body?.namedChildren ?? []) {
-        if (member.type === 'property_declaration' || member.type === 'field_declaration') {
-          this.readMember(member, part);
-        } else if (member.type === 'method_declaration') {
-          const name = nameOf(member.childForFieldName('name'));
-          if (name && !this.methods.has(name)) this.methods.set(name, { node: member, part });
-        } else if (member.type === 'constructor_declaration') {
-          constructors.push({ part, node: member });
+    for (const parts of this.levels) {
+      // A method of a derived class hides the one of its base with the same name.
+      const seen = new Set<string>();
+      for (const part of parts) {
+        const body = part.node.childForFieldName('body');
+        for (const member of body?.namedChildren ?? []) {
+          if (member.type === 'property_declaration' || member.type === 'field_declaration') {
+            this.readMember(member, part);
+          } else if (member.type === 'method_declaration') {
+            const name = nameOf(member.childForFieldName('name'));
+            if (name && !seen.has(name)) {
+              seen.add(name);
+              this.methods.set(name, { node: member, part });
+            }
+          } else if (member.type === 'constructor_declaration') {
+            constructors.push({ part, node: member });
+          }
         }
       }
     }
@@ -624,7 +802,7 @@ class SagaReader {
         const event = lastName(first.args[0] ?? null);
         if (event && first.args.length > 1) {
           this.warn(
-            { path: at.path, line: callLine(first) },
+            this.place(first, at.path),
             `Ignore(${event}, …) ignores ${event} only when its filter holds; the diagram shows it as always ignored.`,
           );
         }
@@ -633,7 +811,7 @@ class SagaReader {
             this.ignores.set(source, [...(this.ignores.get(source) ?? []), event]);
           } else {
             this.warn(
-              { path: at.path, line: callLine(first) },
+              this.place(first, at.path),
               `Ignore(${event ?? '…'}) is not drawn for this state.`,
             );
           }
@@ -641,10 +819,7 @@ class SagaReader {
         continue;
       }
       if (first.name !== 'When') {
-        this.warn(
-          { path: at.path, line: callLine(first) },
-          `${first.name}(…) is not shown in the diagram yet.`,
-        );
+        this.warn(this.place(first, at.path), `${first.name}(…) is not shown in the diagram yet.`);
         continue;
       }
       this.readWhen(sources, chain, at);
@@ -656,10 +831,7 @@ class SagaReader {
     const [when, ...calls] = chain.calls;
     const event = eventName(when.args[0] ?? null);
     if (!event) {
-      this.warn(
-        { path: at.path, line: callLine(when) },
-        'This When(…) names no event that could be read.',
-      );
+      this.warn(this.place(when, at.path), 'This When(…) names no event that could be read.');
       return;
     }
     let guard: string | undefined;
@@ -697,7 +869,7 @@ class SagaReader {
       pending = [];
     };
     for (const call of calls) {
-      const place = { path: at.path, line: callLine(call) };
+      const place = this.place(call, at.path);
       const slip = this.slipIn(call);
       if (slip) {
         slips.push(slip);
@@ -726,7 +898,7 @@ class SagaReader {
       } else if (UNSUPPORTED.has(call.name)) {
         this.warn(place, `${call.name}(…) is not shown in the diagram yet.`);
       } else {
-        this.warnOnce(place, `${call.name}(…) runs code; it is left out of the diagram.`);
+        this.runsCode(call, place);
       }
     }
     // `If(c, then…)` and `IfElse(c, then…, else…)`: a transition per branch, each with its guard.
@@ -750,7 +922,7 @@ class SagaReader {
           requests,
           timers,
           slips,
-          at: { path: at.path, line: callLine(when) },
+          at: this.place(when, at.path),
         });
       }
     }
@@ -777,7 +949,7 @@ class SagaReader {
         0,
       );
       for (const step of inner?.calls ?? []) {
-        const at = { path: place.path, line: callLine(step) };
+        const at = this.place(step, place.path);
         if (step.name === 'TransitionTo') {
           branch.target = lastName(step.args[0] ?? null) ?? undefined;
           if (!branch.target) this.warn(at, 'TransitionTo(…) names no state that could be read.');
@@ -789,7 +961,7 @@ class SagaReader {
         } else if (UNSUPPORTED.has(step.name) || step.name === 'If' || step.name === 'IfElse') {
           this.warn(at, `${step.name}(…) is not shown in the diagram yet.`);
         } else {
-          this.warnOnce(at, `${step.name}(…) runs code; it is left out of the diagram.`);
+          this.runsCode(step, at);
         }
       }
       return branch;
@@ -814,7 +986,7 @@ class SagaReader {
     }
     const chain = this.flatten(body, 0);
     for (const inner of chain?.calls ?? []) {
-      const place = { path: at.path, line: callLine(inner) };
+      const place = this.place(inner, at.path);
       const slip = this.slipIn(inner);
       if (slip) {
         this.enterSlips.set(state, [...(this.enterSlips.get(state) ?? []), slip]);
@@ -831,7 +1003,7 @@ class SagaReader {
         if (request)
           this.enterRequests.set(state, [...(this.enterRequests.get(state) ?? []), request]);
       } else {
-        this.warnOnce(place, `${inner.name}(…) runs code; it is left out of the diagram.`);
+        this.runsCode(inner, place);
       }
     }
   }
@@ -893,30 +1065,80 @@ class SagaReader {
     return { name: name ?? 'RoutingSlip', activities };
   }
 
-  // ---- chains and helper methods
+  // ---- chains, helper methods and extension methods
 
   /**
-   * `When(E).Then(…).TransitionTo(S)` as a list of calls. A call to a method of the class is
-   * replaced by that method's body (its parameter standing for the chain passed in).
+   * `When(E).Then(…).TransitionTo(S)` as a list of calls. A call to a method of the class, or to an
+   * extension method of the given files, is replaced by that method's body, its parameters
+   * standing for the arguments passed in (the `this` parameter for the receiver).
    */
-  private flatten(node: SyntaxNode | null, depth: number): Chain | null {
+  private flatten(node: SyntaxNode | null, depth: number, scope: Scope = NO_SCOPE): Chain | null {
     if (!node || depth > MAX_DEPTH) return null;
-    if (node.type === 'parenthesized_expression')
-      return this.flatten(node.namedChildren[0] ?? null, depth);
-    const call = callOf(node);
-    if (!call) return null;
+    if (node.type === 'parenthesized_expression') {
+      return this.flatten(node.namedChildren[0] ?? null, depth, scope);
+    }
+    const bound = node.type === 'identifier' ? scope.get(identifierName(node.text)) : undefined;
+    if (bound) return this.flatten(bound.node, depth, bound.scope);
+    const written = callOf(node);
+    if (!written) return null;
+    const call = {
+      ...written,
+      receiver: written.receiver?.type === 'this' ? null : written.receiver,
+      args: written.args.map((a) => this.resolve(a, scope)),
+    };
     if (call.receiver) {
-      const before = this.flatten(call.receiver, depth);
+      const extension = this.extensionFor(call);
+      if (extension && !this.tooDeep(call, depth)) {
+        const self = { node: call.receiver, scope };
+        return this.inline(extension.node, [self, ...this.bind(call, scope)], depth);
+      }
+      const before = this.flatten(call.receiver, depth, scope);
       return { calls: [...(before?.calls ?? []), call] };
     }
     const method = this.methods.get(call.name);
-    if (method && !['When', 'Ignore'].includes(call.name)) {
-      return this.inline(method.node, call, depth);
+    if (method && !['When', 'Ignore'].includes(call.name) && !this.tooDeep(call, depth)) {
+      return this.inline(method.node, this.bind(call, scope), depth);
     }
     return { calls: [call] };
   }
 
-  private inline(method: SyntaxNode, call: Call, depth: number): Chain | null {
+  /** Whether following `call` into its method goes past the depth limit (that is said once). */
+  private tooDeep(call: Call, depth: number): boolean {
+    if (depth < MAX_DEPTH) return false;
+    this.explained.add(this.key(call));
+    this.warnOnce(
+      this.place(call),
+      `${call.name}(…) is more than ${MAX_DEPTH} helper methods deep: it is not read.`,
+    );
+    return true;
+  }
+
+  /** What an argument stands for: a parameter of a method being inlined is the argument passed. */
+  private resolve(node: SyntaxNode, scope: Scope): SyntaxNode {
+    const bound = node.type === 'identifier' ? scope.get(identifierName(node.text)) : undefined;
+    return bound ? this.resolve(bound.node, bound.scope) : node;
+  }
+
+  private bind(call: Call, scope: Scope): Bound[] {
+    return callOf(call.node)!.args.map((node) => ({ node, scope }));
+  }
+
+  /** The one extension method `call` can be; several that fit are said once in a warning. */
+  private extensionFor(call: Call): Extension | undefined {
+    const fitting = (this.extensions.get(call.name) ?? []).filter(
+      (e) => call.args.length >= e.required && call.args.length <= e.total,
+    );
+    if (fitting.length > 1) {
+      this.explained.add(this.key(call));
+      this.warnOnce(
+        this.place(call),
+        `${call.name}(…) could be any of ${fitting.length} extension methods with ${call.args.length} arguments; it is left out of the diagram.`,
+      );
+    }
+    return fitting.length === 1 ? fitting[0] : undefined;
+  }
+
+  private inline(method: SyntaxNode, args: readonly Bound[], depth: number): Chain | null {
     const arrow = method.namedChildren.find((c) => c.type === 'arrow_expression_clause');
     const block = method.childForFieldName('body');
     const returned =
@@ -924,35 +1146,36 @@ class SagaReader {
       block?.namedChildren.find((c) => c.type === 'return_statement')?.namedChildren[0] ??
       null;
     if (!returned) return null;
-    const params =
-      method
-        .childForFieldName('parameters')
-        ?.namedChildren.map((p) => nameOf(p.childForFieldName('name'))) ?? [];
-    const body = this.flattenWith(
-      returned,
-      new Map(params.slice(0, 1).map((p) => [p ?? '', call.args[0] ?? null])),
-      depth + 1,
+    const scope = new Map<string, Bound>();
+    const params = (method.childForFieldName('parameters')?.namedChildren ?? []).filter(
+      (p) => p.type === 'parameter',
     );
-    return body;
+    for (const [index, param] of params.entries()) {
+      const name = nameOf(param.childForFieldName('name'));
+      const fallback = param.namedChildren.at(-1);
+      const value =
+        args[index] ??
+        (param.children.some((c) => c.type === '=') && fallback
+          ? { node: fallback, scope: NO_SCOPE }
+          : undefined);
+      if (name && value) scope.set(name, value);
+    }
+    return this.flatten(returned, depth + 1, scope);
   }
 
-  /** Like `flatten`, with a parameter name standing for the chain passed to a helper method. */
-  private flattenWith(
-    node: SyntaxNode,
-    bound: Map<string, SyntaxNode | null>,
-    depth: number,
-  ): Chain | null {
-    const call = callOf(node);
-    if (!call) {
-      const name = node.type === 'identifier' ? identifierName(node.text) : null;
-      const arg = name ? bound.get(name) : undefined;
-      return arg ? this.flatten(arg, depth) : null;
-    }
-    if (call.receiver) {
-      const before = this.flattenWith(call.receiver, bound, depth);
-      return { calls: [...(before?.calls ?? []), call] };
-    }
-    return this.flatten(node, depth);
+  /** Where a call is written: code inlined from an extension method may be in another file. */
+  private place(call: Call, path = this.parts[0].path): SourceLocation {
+    return { path: this.paths.get(call.node.tree) ?? path, line: callLine(call) };
+  }
+
+  private key(call: Call): string {
+    return `${this.paths.get(call.node.tree)}:${call.node.startIndex}`;
+  }
+
+  /** A call that is not drawn: "runs code", unless a warning already says why it was not followed. */
+  private runsCode(call: Call, place: SourceLocation): void {
+    if (this.explained.has(this.key(call))) return;
+    this.warnOnce(place, `${call.name}(…) runs code; it is left out of the diagram.`);
   }
 
   // ---- activities
@@ -1199,7 +1422,8 @@ class SagaReader {
       nodes,
       edges,
     };
-    return { className: this.className, name: this.className, diagram, locations };
+    const files = [...new Set(this.parts.map((p) => p.path))];
+    return { className: this.className, name: this.className, files, diagram, locations };
   }
 
   // ---- joins

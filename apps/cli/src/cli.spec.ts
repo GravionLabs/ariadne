@@ -3,6 +3,9 @@ import travelBooking from '../../../docs/examples/travel-booking.saga.yaml?raw';
 import orderCode from '../../../samples/sagas/order/OrderStateMachine.cs?raw';
 import orderGolden from '../../../samples/sagas/order/OrderStateMachine.saga.yaml?raw';
 import bookingCode from '../../../samples/sagas/booking/BookingStateMachine.cs?raw';
+import fancyCode from '../../../samples/sagas/base-class/FancyStateMachine.cs?raw';
+import auditedCode from '../../../samples/sagas/base-class/AuditedStateMachine.cs?raw';
+import fancyGolden from '../../../samples/sagas/base-class/FancyStateMachine.saga.yaml?raw';
 import { parseDiagram, serializeDiagram, serializeDiagramJson } from '@ariadne/core';
 import { largeSaga } from '@ariadne/core/testing';
 import { createNodeParser } from '@ariadne/masstransit/node';
@@ -29,6 +32,21 @@ function setup(files: Record<string, string> = {}, overrides: Partial<Io> = {}, 
     },
     readStdin: async () => stdin,
     exists: async (path) => disk.has(path),
+    async list(path) {
+      const prefix = path === '.' ? '' : `${path.replace(/\/+$/, '')}/`;
+      const entries = new Map<string, boolean>();
+      for (const key of disk.keys()) {
+        if (!key.startsWith(prefix)) continue;
+        const [name, ...rest] = key.slice(prefix.length).split('/');
+        entries.set(name!, rest.length > 0 || entries.get(name!) === true);
+      }
+      if (entries.size === 0 || disk.has(path)) return undefined;
+      return [...entries].map(([name, directory]) => ({
+        path: `${prefix}${name}`,
+        name,
+        directory,
+      }));
+    },
     stdout: (text) => out.push(text),
     stderr: (text) => err.push(text),
     csharpParser: createNodeParser,
@@ -334,6 +352,29 @@ describe('ariadne import', () => {
   it('needs a file', async () => {
     expect(await setup().run('import')).toBe(2);
   });
+
+  it('reads every *.cs under a directory, so a base class in another file is found', async () => {
+    const t = setup({
+      'src/Fancy/FancyStateMachine.cs': fancyCode,
+      'src/Common/AuditedStateMachine.cs': auditedCode,
+      'src/bin/Debug/Copy.cs': 'this is not read',
+      'src/obj/Generated.cs': 'neither is this',
+      'src/Fancy/Fancy.g.cs': 'nor this',
+    });
+    expect(await t.run('import', 'src/', '-o', 'out')).toBe(0);
+    expect(t.stdout()).toBe('out/FancyStateMachine.saga.yaml\n');
+    expect(t.disk.get('out/FancyStateMachine.saga.yaml')).toBe(fancyGolden);
+    expect(t.stderr()).toBe('');
+  });
+
+  it('takes files and directories together', async () => {
+    const t = setup({ 'Order.cs': orderCode, 'more/Booking.cs': bookingCode });
+    expect(await t.run('import', 'Order.cs', 'more', '-o', 'out')).toBe(0);
+    expect(t.stdout().trim().split('\n')).toEqual([
+      'out/OrderStateMachine.saga.yaml',
+      'out/BookingStateMachine.saga.yaml',
+    ]);
+  });
 });
 
 describe('ariadne diff', () => {
@@ -363,6 +404,16 @@ describe('ariadne diff', () => {
     expect(await t.run('diff', 'd.saga.yaml', 'All.cs')).toBe(2);
     expect(t.stderr()).toContain('Pass --class');
     expect(await t.run('diff', 'd.saga.yaml', 'All.cs', '--class', 'Nope')).toBe(1);
+  });
+
+  it('takes a directory of C# like import', async () => {
+    const t = setup({
+      'fancy.saga.yaml': fancyGolden,
+      'src/FancyStateMachine.cs': fancyCode,
+      'src/AuditedStateMachine.cs': auditedCode,
+    });
+    expect(await t.run('diff', 'fancy.saga.yaml', 'src')).toBe(0);
+    expect(t.stdout()).toContain('agree');
   });
 });
 

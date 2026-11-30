@@ -2,8 +2,8 @@ import { DiagramFormatError, parseDiagram, type Diagram } from '@ariadne/core';
 import { diffDiagrams, type Difference } from '@ariadne/masstransit/diff';
 import type { CodeTarget } from '@ariadne/editor-protocol';
 import { locateInCode } from './locate';
-import { importFromCsharp, type ImportedDiagram } from './import-saga';
-import { importSagas, type CSharpParser, type ImportedSaga } from '@ariadne/masstransit';
+import { importFromCsharp, sagasIn, type ImportedDiagram } from './import-saga';
+import type { CSharpParser, ImportedSaga, SourceFile } from '@ariadne/masstransit';
 
 export type DriftResult =
   /** The diagram has no `saga.source`, or it cannot be read: nothing to compare. */
@@ -14,13 +14,15 @@ export type DriftResult =
 
 /**
  * Compares a diagram with the C# it names in `saga.source`: the state machine of the diagram's class
- * (`saga.class`), or the only one in the file. Differences are the ones of `diffDiagrams`.
+ * (`saga.class`), or the only one in the file. Differences are the ones of `diffDiagrams`. `project` are
+ * the other C# files of the project, where base classes and extension methods may be.
  */
 export function compareWithCode(
   diagramText: string,
   csharpPath: string,
   csharpText: string,
   parser: CSharpParser,
+  project: readonly SourceFile[] = [],
 ): DriftResult {
   let diagram: Diagram;
   try {
@@ -31,7 +33,7 @@ export function compareWithCode(
   }
   if (!diagram.saga?.source) return { kind: 'skipped', reason: 'The diagram names no C# file.' };
 
-  const { sagas } = importSagas([{ path: csharpPath, content: csharpText }], parser);
+  const { sagas } = sagasIn(csharpPath, csharpText, parser, project);
   const wanted = diagram.saga.className;
   const found = wanted
     ? sagas.find((s) => s.className === wanted)
@@ -78,6 +80,7 @@ export function diagramFromCode(
   csharpPath: string,
   csharpText: string,
   parser: CSharpParser,
+  project: readonly SourceFile[] = [],
 ): ImportedDiagram | undefined {
   let wanted: string | undefined;
   try {
@@ -85,7 +88,7 @@ export function diagramFromCode(
   } catch {
     // An unreadable diagram has no class to look for; the file's only state machine is taken.
   }
-  const { diagrams } = importFromCsharp(csharpPath, csharpText, diagramDir, parser);
+  const { diagrams } = importFromCsharp(csharpPath, csharpText, diagramDir, parser, project);
   return wanted
     ? diagrams.find((d) => d.className === wanted)
     : diagrams.length === 1
@@ -100,6 +103,7 @@ export function findPlace(
   csharpText: string,
   parser: CSharpParser,
   target: CodeTarget,
+  project: readonly SourceFile[] = [],
 ): { line: number } | undefined {
   let diagram: Diagram;
   try {
@@ -107,7 +111,7 @@ export function findPlace(
   } catch {
     return undefined;
   }
-  const { sagas } = importSagas([{ path: csharpPath, content: csharpText }], parser);
+  const { sagas } = sagasIn(csharpPath, csharpText, parser, project);
   const wanted = diagram.saga?.className;
   const code = wanted
     ? sagas.find((s) => s.className === wanted)

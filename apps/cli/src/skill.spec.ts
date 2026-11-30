@@ -93,6 +93,7 @@ describe('the agent skill', () => {
       writeFile: async () => {},
       readStdin: async () => '',
       exists: async () => false,
+      list: async () => undefined,
       stdout: (text) => out.push(text),
       stderr: (text) => out.push(text),
       csharpParser: createNodeParser,

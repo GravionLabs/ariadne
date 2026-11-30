@@ -13,8 +13,7 @@ public record ClaimAssessed(Guid ClaimId, bool Covered);
 public record ClaimPaid(Guid ClaimId);
 public record ClaimWithdrawn(Guid ClaimId);
 
-// The importer cannot find this machine: its base class is another class of the project, not MassTransitStateMachine
-// itself. A built machine is the same whatever it derives from, so the exporter reads it.
+// The base class is another class of the project, not MassTransitStateMachine itself. The importer follows it to\n// MassTransitStateMachine<TInstance>; a built machine is the same whatever it derives from.
 public abstract class AuditedStateMachine<TInstance> : MassTransitStateMachine<TInstance>
     where TInstance : class, SagaStateMachineInstance
 {

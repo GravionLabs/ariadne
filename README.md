@@ -105,8 +105,8 @@ ariadne lint docs/examples/*.saga.yaml      # exit 1 on errors
 ariadne lint --max-warnings 0 --format json order.saga.yaml
 ariadne export order.saga.yaml --format svg -o order.svg   # mermaid | svg | png | md
 ariadne generate order.saga.yaml -o src/Orders    # diagram -> C#
-ariadne import src/Orders/*.cs -o docs            # C# -> diagram
-ariadne diff docs/order.saga.yaml src/Orders/*.cs   # exit 1 when they differ
+ariadne import src/Orders -o docs                 # C# -> diagram (files or folders)
+ariadne diff docs/order.saga.yaml src/Orders       # exit 1 when they differ
 ```
 
 From a clone: `pnpm --filter @ariadne/cli build`, then `node apps/cli/dist/ariadne.mjs …`. See [apps/cli/README.md](apps/cli/README.md).

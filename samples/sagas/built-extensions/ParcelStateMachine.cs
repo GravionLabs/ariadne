@@ -13,8 +13,7 @@ public record ParcelScanned(Guid ParcelId, string Depot);
 public record ParcelDelivered(Guid ParcelId);
 public record ParcelLost(Guid ParcelId);
 
-// The handlers are built in extension methods in another class, so reading the constructor does not show them. The
-// importer says it cannot follow them; a built machine has them all.
+// The handlers are built in extension methods of another class. The importer follows them like helper methods of\n// the class (the receiver standing for the binder); a built machine has them all.
 public static class ParcelHandlers
 {
     public static EventActivityBinder<ParcelState, ParcelScanned> MoveOn(
