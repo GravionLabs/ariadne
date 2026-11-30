@@ -1,0 +1,271 @@
+{
+  "project": "spikes/roslyn/fixtures/external/Claims/Claims.csproj",
+  "properties": {
+    "SharedAsDll": "true"
+  },
+  "msBuildMs": 1111,
+  "totalMs": 2309,
+  "compileErrors": [],
+  "workspaceDiagnostics": [],
+  "sagas": [
+    {
+      "class": "Insurance.Claims.ClaimStateMachine",
+      "at": {
+        "file": "spikes/roslyn/fixtures/external/Claims/ClaimStateMachine.cs",
+        "line": 20
+      },
+      "instance": "Insurance.Claims.ClaimState",
+      "baseChain": [
+        {
+          "type": "Insurance.Shared.AuditedStateMachine<Insurance.Claims.ClaimState>",
+          "origin": {
+            "kind": "metadata",
+            "assembly": "Shared"
+          }
+        },
+        {
+          "type": "MassTransit.MassTransitStateMachine<Insurance.Claims.ClaimState>",
+          "origin": {
+            "kind": "metadata",
+            "assembly": "MassTransit"
+          }
+        }
+      ],
+      "members": [
+        {
+          "name": "Assessing",
+          "kind": "state",
+          "declaredIn": "Insurance.Claims.ClaimStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Claims",
+            "source": {
+              "file": "spikes/roslyn/fixtures/external/Claims/ClaimStateMachine.cs",
+              "line": 67
+            }
+          }
+        },
+        {
+          "name": "InReview",
+          "kind": "state",
+          "declaredIn": "Insurance.Claims.ClaimStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Claims",
+            "source": {
+              "file": "spikes/roslyn/fixtures/external/Claims/ClaimStateMachine.cs",
+              "line": 68
+            }
+          }
+        },
+        {
+          "name": "Paying",
+          "kind": "state",
+          "declaredIn": "Insurance.Claims.ClaimStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Claims",
+            "source": {
+              "file": "spikes/roslyn/fixtures/external/Claims/ClaimStateMachine.cs",
+              "line": 69
+            }
+          }
+        },
+        {
+          "name": "Forgotten",
+          "kind": "state",
+          "declaredIn": "Insurance.Claims.ClaimStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Claims",
+            "source": {
+              "file": "spikes/roslyn/fixtures/external/Claims/ClaimStateMachine.cs",
+              "line": 70
+            }
+          }
+        },
+        {
+          "name": "Submitted",
+          "kind": "event",
+          "declaredIn": "Insurance.Claims.ClaimStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Claims",
+            "source": {
+              "file": "spikes/roslyn/fixtures/external/Claims/ClaimStateMachine.cs",
+              "line": 72
+            }
+          },
+          "message": "Insurance.Claims.ClaimSubmitted"
+        },
+        {
+          "name": "Assessed",
+          "kind": "event",
+          "declaredIn": "Insurance.Claims.ClaimStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Claims",
+            "source": {
+              "file": "spikes/roslyn/fixtures/external/Claims/ClaimStateMachine.cs",
+              "line": 73
+            }
+          },
+          "message": "Insurance.Claims.ClaimAssessed"
+        },
+        {
+          "name": "Paid",
+          "kind": "event",
+          "declaredIn": "Insurance.Claims.ClaimStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Claims",
+            "source": {
+              "file": "spikes/roslyn/fixtures/external/Claims/ClaimStateMachine.cs",
+              "line": 74
+            }
+          },
+          "message": "Insurance.Claims.ClaimPaid"
+        },
+        {
+          "name": "Withdrawn",
+          "kind": "event",
+          "declaredIn": "Insurance.Claims.ClaimStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Claims",
+            "source": {
+              "file": "spikes/roslyn/fixtures/external/Claims/ClaimStateMachine.cs",
+              "line": 75
+            }
+          },
+          "message": "Insurance.Claims.ClaimSubmitted"
+        },
+        {
+          "name": "Reopened",
+          "kind": "event",
+          "declaredIn": "Insurance.Claims.ClaimStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Claims",
+            "source": {
+              "file": "spikes/roslyn/fixtures/external/Claims/ClaimStateMachine.cs",
+              "line": 76
+            }
+          },
+          "message": "Insurance.Claims.ClaimPaid"
+        },
+        {
+          "name": "Archived",
+          "kind": "state",
+          "declaredIn": "Insurance.Shared.AuditedStateMachine<Insurance.Claims.ClaimState>",
+          "origin": {
+            "kind": "metadata",
+            "assembly": "Shared"
+          }
+        },
+        {
+          "name": "Archive",
+          "kind": "event",
+          "declaredIn": "Insurance.Shared.AuditedStateMachine<Insurance.Claims.ClaimState>",
+          "origin": {
+            "kind": "metadata",
+            "assembly": "Shared"
+          },
+          "message": "Insurance.Shared.ArchiveRequested"
+        }
+      ],
+      "calls": [
+        {
+          "at": {
+            "file": "spikes/roslyn/fixtures/external/Claims/ClaimStateMachine.cs",
+            "line": 51
+          },
+          "name": "Escalate",
+          "method": "Insurance.Shared.SagaExtensions.Escalate<TInstance, TMessage>(MassTransit.EventActivityBinder<TInstance, TMessage>, string)",
+          "extension": true,
+          "origin": {
+            "kind": "metadata",
+            "assembly": "Shared"
+          },
+          "sameArityOverloads": 2,
+          "followed": false
+        },
+        {
+          "at": {
+            "file": "spikes/roslyn/fixtures/external/Claims/ClaimStateMachine.cs",
+            "line": 54
+          },
+          "name": "Escalate",
+          "method": "Insurance.Shared.SagaExtensions.Escalate<TInstance, TMessage>(MassTransit.EventActivityBinder<TInstance, TMessage>, MassTransit.State)",
+          "extension": true,
+          "origin": {
+            "kind": "metadata",
+            "assembly": "Shared"
+          },
+          "sameArityOverloads": 2,
+          "followed": false
+        }
+      ],
+      "constants": [
+        {
+          "at": {
+            "file": "spikes/roslyn/fixtures/external/Claims/ClaimStateMachine.cs",
+            "line": 38
+          },
+          "text": "Threshold",
+          "value": "10000",
+          "importerReads": false
+        },
+        {
+          "at": {
+            "file": "spikes/roslyn/fixtures/external/Claims/ClaimStateMachine.cs",
+            "line": 42
+          },
+          "text": "Threshold",
+          "value": "10000",
+          "importerReads": false
+        },
+        {
+          "at": {
+            "file": "spikes/roslyn/fixtures/external/Claims/ClaimStateMachine.cs",
+            "line": 42
+          },
+          "text": "Timeouts.HighValue",
+          "value": "high-value",
+          "importerReads": false
+        }
+      ],
+      "durations": [
+        {
+          "at": {
+            "file": "spikes/roslyn/fixtures/external/Claims/ClaimStateMachine.cs",
+            "line": 33
+          },
+          "text": "s.Delay",
+          "importerReads": false,
+          "why": "in metadata (MassTransit.Abstractions)"
+        },
+        {
+          "at": {
+            "file": "spikes/roslyn/fixtures/external/Claims/ClaimStateMachine.cs",
+            "line": 33
+          },
+          "text": "Timeouts.Reminder",
+          "importerReads": false,
+          "why": "in metadata (Shared)"
+        }
+      ],
+      "vars": [
+        {
+          "at": {
+            "file": "spikes/roslyn/fixtures/external/Claims/ClaimStateMachine.cs",
+            "line": 42
+          },
+          "name": "category",
+          "type": "string?"
+        }
+      ]
+    }
+  ]
+}
+

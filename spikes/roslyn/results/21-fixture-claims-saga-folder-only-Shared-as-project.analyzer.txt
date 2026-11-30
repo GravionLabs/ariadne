@@ -1,0 +1,4 @@
+spikes/roslyn/fixtures/external/Claims/ClaimStateMachine.cs:36: ARS001 The saga always ends in 'Assessing': the If before it enters 'InReview' first, then this TransitionTo runs too; use IfElse
+spikes/roslyn/fixtures/external/Claims/ClaimStateMachine.cs:63: ARS005 This DuringAny handler has no TransitionTo or Finalize: it runs in every state and leaves the saga where it is
+spikes/roslyn/fixtures/external/Claims/ClaimStateMachine.cs:70: ARS002 The state 'Forgotten' is declared but no TransitionTo enters it
+spikes/roslyn/fixtures/external/Claims/ClaimStateMachine.cs:76: ARS003 The event 'Reopened' is declared but no When, Ignore or CompositeEvent uses it

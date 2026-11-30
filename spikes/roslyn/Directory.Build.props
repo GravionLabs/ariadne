@@ -1,0 +1,13 @@
+<Project>
+  <!-- Spike #632: prototypes only, kept on the branch spike/632-roslyn, never merged. -->
+  <PropertyGroup>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <SpikeRoot>$(MSBuildThisFileDirectory)</SpikeRoot>
+    <RepoRoot>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../'))</RepoRoot>
+    <MassTransitVersion>8.5.12</MassTransitVersion>
+    <RoslynVersion>5.0.0</RoslynVersion>
+  </PropertyGroup>
+</Project>

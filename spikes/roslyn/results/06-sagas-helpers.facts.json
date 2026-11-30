@@ -1,0 +1,161 @@
+{
+  "project": "spikes/roslyn/projects/Sample.csproj",
+  "properties": {
+    "SampleDir": "samples\\sagas\\helpers",
+    "StubFile": "spikes\\roslyn/results/stubs/06-sagas-helpers.cs"
+  },
+  "msBuildMs": 1134,
+  "totalMs": 2244,
+  "compileErrors": [
+    "samples\\sagas\\helpers\\TicketStateMachine.cs(33,41): error CS1729: 'TicketResolved' does not contain a constructor that takes 1 arguments",
+    "samples\\sagas\\helpers\\TicketStateMachine.States.cs(18,34): error CS1729: 'NotifyAgent' does not contain a constructor that takes 1 arguments",
+    "samples\\sagas\\helpers\\TicketStateMachine.States.cs(23,39): error CS1729: 'TicketClosedNotice' does not contain a constructor that takes 1 arguments"
+  ],
+  "workspaceDiagnostics": [],
+  "sagas": [
+    {
+      "class": "Support.Tickets.TicketStateMachine",
+      "at": {
+        "file": "samples/sagas/helpers/TicketStateMachine.cs",
+        "line": 12
+      },
+      "instance": "Support.Tickets.TicketState",
+      "baseChain": [
+        {
+          "type": "MassTransit.MassTransitStateMachine<Support.Tickets.TicketState>",
+          "origin": {
+            "kind": "metadata",
+            "assembly": "MassTransit"
+          }
+        }
+      ],
+      "members": [
+        {
+          "name": "Open",
+          "kind": "state",
+          "declaredIn": "Support.Tickets.TicketStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/sagas/helpers/TicketStateMachine.States.cs",
+              "line": 8
+            }
+          }
+        },
+        {
+          "name": "Assigned",
+          "kind": "state",
+          "declaredIn": "Support.Tickets.TicketStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/sagas/helpers/TicketStateMachine.States.cs",
+              "line": 9
+            }
+          }
+        },
+        {
+          "name": "Closed",
+          "kind": "state",
+          "declaredIn": "Support.Tickets.TicketStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/sagas/helpers/TicketStateMachine.States.cs",
+              "line": 10
+            }
+          }
+        },
+        {
+          "name": "TicketOpened",
+          "kind": "event",
+          "declaredIn": "Support.Tickets.TicketStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/sagas/helpers/TicketStateMachine.States.cs",
+              "line": 12
+            }
+          },
+          "message": "TicketOpened"
+        },
+        {
+          "name": "TicketAssigned",
+          "kind": "event",
+          "declaredIn": "Support.Tickets.TicketStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/sagas/helpers/TicketStateMachine.States.cs",
+              "line": 13
+            }
+          },
+          "message": "TicketAssigned"
+        },
+        {
+          "name": "TicketClosed",
+          "kind": "event",
+          "declaredIn": "Support.Tickets.TicketStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/sagas/helpers/TicketStateMachine.States.cs",
+              "line": 14
+            }
+          },
+          "message": "TicketClosed"
+        }
+      ],
+      "calls": [
+        {
+          "at": {
+            "file": "samples/sagas/helpers/TicketStateMachine.cs",
+            "line": 27
+          },
+          "name": "AssignmentHandler",
+          "method": "Support.Tickets.TicketStateMachine.AssignmentHandler()",
+          "extension": false,
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/sagas/helpers/TicketStateMachine.States.cs",
+              "line": 16
+            }
+          },
+          "sameArityOverloads": 1,
+          "followed": true
+        },
+        {
+          "at": {
+            "file": "samples/sagas/helpers/TicketStateMachine.cs",
+            "line": 28
+          },
+          "name": "Notify",
+          "method": "Support.Tickets.TicketStateMachine.Notify(MassTransit.EventActivityBinder<Support.Tickets.TicketState, TicketClosed>)",
+          "extension": false,
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/sagas/helpers/TicketStateMachine.States.cs",
+              "line": 21
+            }
+          },
+          "sameArityOverloads": 1,
+          "followed": true
+        }
+      ],
+      "constants": [],
+      "durations": [],
+      "vars": []
+    }
+  ]
+}
+

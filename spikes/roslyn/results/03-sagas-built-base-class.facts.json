@@ -1,0 +1,129 @@
+{
+  "project": "spikes/roslyn/projects/Sample.csproj",
+  "properties": {
+    "SampleDir": "samples\\sagas\\built-base-class"
+  },
+  "msBuildMs": 1119,
+  "totalMs": 2144,
+  "compileErrors": [],
+  "workspaceDiagnostics": [],
+  "sagas": [
+    {
+      "class": "Insurance.Claims.ClaimStateMachine",
+      "at": {
+        "file": "samples/sagas/built-base-class/ClaimStateMachine.cs",
+        "line": 22
+      },
+      "instance": "Insurance.Claims.ClaimState",
+      "baseChain": [
+        {
+          "type": "Insurance.Claims.AuditedStateMachine<Insurance.Claims.ClaimState>",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/sagas/built-base-class/ClaimStateMachine.cs",
+              "line": 17
+            }
+          }
+        },
+        {
+          "type": "MassTransit.MassTransitStateMachine<Insurance.Claims.ClaimState>",
+          "origin": {
+            "kind": "metadata",
+            "assembly": "MassTransit"
+          }
+        }
+      ],
+      "members": [
+        {
+          "name": "Assessing",
+          "kind": "state",
+          "declaredIn": "Insurance.Claims.ClaimStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/sagas/built-base-class/ClaimStateMachine.cs",
+              "line": 53
+            }
+          }
+        },
+        {
+          "name": "Paying",
+          "kind": "state",
+          "declaredIn": "Insurance.Claims.ClaimStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/sagas/built-base-class/ClaimStateMachine.cs",
+              "line": 54
+            }
+          }
+        },
+        {
+          "name": "Filed",
+          "kind": "event",
+          "declaredIn": "Insurance.Claims.ClaimStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/sagas/built-base-class/ClaimStateMachine.cs",
+              "line": 56
+            }
+          },
+          "message": "Insurance.Claims.ClaimFiled"
+        },
+        {
+          "name": "Assessed",
+          "kind": "event",
+          "declaredIn": "Insurance.Claims.ClaimStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/sagas/built-base-class/ClaimStateMachine.cs",
+              "line": 57
+            }
+          },
+          "message": "Insurance.Claims.ClaimAssessed"
+        },
+        {
+          "name": "Paid",
+          "kind": "event",
+          "declaredIn": "Insurance.Claims.ClaimStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/sagas/built-base-class/ClaimStateMachine.cs",
+              "line": 58
+            }
+          },
+          "message": "Insurance.Claims.ClaimPaid"
+        },
+        {
+          "name": "Withdrawn",
+          "kind": "event",
+          "declaredIn": "Insurance.Claims.ClaimStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/sagas/built-base-class/ClaimStateMachine.cs",
+              "line": 59
+            }
+          },
+          "message": "Insurance.Claims.ClaimWithdrawn"
+        }
+      ],
+      "calls": [],
+      "constants": [],
+      "durations": [],
+      "vars": []
+    }
+  ]
+}
+

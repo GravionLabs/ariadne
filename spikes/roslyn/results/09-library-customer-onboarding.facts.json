@@ -1,0 +1,266 @@
+{
+  "project": "spikes/roslyn/projects/Sample.csproj",
+  "properties": {
+    "SampleDir": "samples\\library\\customer-onboarding"
+  },
+  "msBuildMs": 1100,
+  "totalMs": 2234,
+  "compileErrors": [],
+  "workspaceDiagnostics": [],
+  "sagas": [
+    {
+      "class": "Acme.Accounts.CustomerOnboardingStateMachine",
+      "at": {
+        "file": "samples/library/customer-onboarding/CustomerOnboardingStateMachine.cs",
+        "line": 10
+      },
+      "instance": "Acme.Accounts.CustomerOnboardingState",
+      "baseChain": [
+        {
+          "type": "MassTransit.MassTransitStateMachine<Acme.Accounts.CustomerOnboardingState>",
+          "origin": {
+            "kind": "metadata",
+            "assembly": "MassTransit"
+          }
+        }
+      ],
+      "members": [
+        {
+          "name": "AwaitingVerification",
+          "kind": "state",
+          "declaredIn": "Acme.Accounts.CustomerOnboardingStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/library/customer-onboarding/CustomerOnboardingStateMachine.cs",
+              "line": 112
+            }
+          }
+        },
+        {
+          "name": "Reminded",
+          "kind": "state",
+          "declaredIn": "Acme.Accounts.CustomerOnboardingStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/library/customer-onboarding/CustomerOnboardingStateMachine.cs",
+              "line": 113
+            }
+          }
+        },
+        {
+          "name": "CheckingIdentity",
+          "kind": "state",
+          "declaredIn": "Acme.Accounts.CustomerOnboardingStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/library/customer-onboarding/CustomerOnboardingStateMachine.cs",
+              "line": 114
+            }
+          }
+        },
+        {
+          "name": "Activating",
+          "kind": "state",
+          "declaredIn": "Acme.Accounts.CustomerOnboardingStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/library/customer-onboarding/CustomerOnboardingStateMachine.cs",
+              "line": 115
+            }
+          }
+        },
+        {
+          "name": "Welcoming",
+          "kind": "state",
+          "declaredIn": "Acme.Accounts.CustomerOnboardingStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/library/customer-onboarding/CustomerOnboardingStateMachine.cs",
+              "line": 116
+            }
+          }
+        },
+        {
+          "name": "Abandoning",
+          "kind": "state",
+          "declaredIn": "Acme.Accounts.CustomerOnboardingStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/library/customer-onboarding/CustomerOnboardingStateMachine.cs",
+              "line": 117
+            }
+          }
+        },
+        {
+          "name": "Declined",
+          "kind": "state",
+          "declaredIn": "Acme.Accounts.CustomerOnboardingStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/library/customer-onboarding/CustomerOnboardingStateMachine.cs",
+              "line": 118
+            }
+          }
+        },
+        {
+          "name": "SignUpReceived",
+          "kind": "event",
+          "declaredIn": "Acme.Accounts.CustomerOnboardingStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/library/customer-onboarding/CustomerOnboardingStateMachine.cs",
+              "line": 120
+            }
+          },
+          "message": "Acme.Accounts.SignUpReceived"
+        },
+        {
+          "name": "EmailVerified",
+          "kind": "event",
+          "declaredIn": "Acme.Accounts.CustomerOnboardingStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/library/customer-onboarding/CustomerOnboardingStateMachine.cs",
+              "line": 121
+            }
+          },
+          "message": "Acme.Accounts.EmailVerified"
+        },
+        {
+          "name": "AccountActivated",
+          "kind": "event",
+          "declaredIn": "Acme.Accounts.CustomerOnboardingStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/library/customer-onboarding/CustomerOnboardingStateMachine.cs",
+              "line": 122
+            }
+          },
+          "message": "Acme.Accounts.AccountActivated"
+        },
+        {
+          "name": "WelcomeSequenceCompleted",
+          "kind": "event",
+          "declaredIn": "Acme.Accounts.CustomerOnboardingStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/library/customer-onboarding/CustomerOnboardingStateMachine.cs",
+              "line": 123
+            }
+          },
+          "message": "Acme.Accounts.WelcomeSequenceCompleted"
+        },
+        {
+          "name": "CleanupCompleted",
+          "kind": "event",
+          "declaredIn": "Acme.Accounts.CustomerOnboardingStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/library/customer-onboarding/CustomerOnboardingStateMachine.cs",
+              "line": 124
+            }
+          },
+          "message": "Acme.Accounts.CleanupCompleted"
+        },
+        {
+          "name": "DeclineNoticeSent",
+          "kind": "event",
+          "declaredIn": "Acme.Accounts.CustomerOnboardingStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/library/customer-onboarding/CustomerOnboardingStateMachine.cs",
+              "line": 125
+            }
+          },
+          "message": "Acme.Accounts.DeclineNoticeSent"
+        }
+      ],
+      "calls": [],
+      "constants": [],
+      "durations": [
+        {
+          "at": {
+            "file": "samples/library/customer-onboarding/CustomerOnboardingStateMachine.cs",
+            "line": 28
+          },
+          "text": "s.Delay",
+          "importerReads": false,
+          "why": "in metadata (MassTransit.Abstractions)"
+        },
+        {
+          "at": {
+            "file": "samples/library/customer-onboarding/CustomerOnboardingStateMachine.cs",
+            "line": 28
+          },
+          "text": "TimeSpan.FromHours(24)",
+          "value": "P1D",
+          "importerReads": true
+        },
+        {
+          "at": {
+            "file": "samples/library/customer-onboarding/CustomerOnboardingStateMachine.cs",
+            "line": 33
+          },
+          "text": "s.Delay",
+          "importerReads": false,
+          "why": "in metadata (MassTransit.Abstractions)"
+        },
+        {
+          "at": {
+            "file": "samples/library/customer-onboarding/CustomerOnboardingStateMachine.cs",
+            "line": 33
+          },
+          "text": "TimeSpan.FromDays(7)",
+          "value": "P7D",
+          "importerReads": true
+        },
+        {
+          "at": {
+            "file": "samples/library/customer-onboarding/CustomerOnboardingStateMachine.cs",
+            "line": 38
+          },
+          "text": "r.Timeout",
+          "importerReads": false,
+          "why": "in metadata (MassTransit.Abstractions)"
+        },
+        {
+          "at": {
+            "file": "samples/library/customer-onboarding/CustomerOnboardingStateMachine.cs",
+            "line": 38
+          },
+          "text": "TimeSpan.FromDays(2)",
+          "value": "P2D",
+          "importerReads": true
+        }
+      ],
+      "vars": []
+    }
+  ]
+}
+

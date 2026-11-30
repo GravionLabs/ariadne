@@ -1,0 +1,6 @@
+spikes/roslyn/fixtures/external/Claims/ClaimStateMachine.cs:37: warning: ClaimStateMachine: Then(…) runs code; it is left out of the diagram.
+spikes/roslyn/fixtures/external/Claims/ClaimStateMachine.cs:38: warning: ClaimStateMachine: When c.Saga.Amount > Threshold holds, the saga passes through InReview on its way to Assessing: drawn as one transition.
+spikes/roslyn/fixtures/external/Claims/ClaimStateMachine.cs:52: warning: ClaimStateMachine: Escalate(…) could be any of 2 extension methods with 1 arguments; it is left out of the diagram.
+spikes/roslyn/fixtures/external/Claims/ClaimStateMachine.cs:63: warning: ClaimStateMachine: DuringAny(When(Withdrawn)…) leads nowhere: not drawn.
+spikes/roslyn/fixtures/external/Claims/ClaimStateMachine.cs:67: warning: ClaimStateMachine: Transitions into Assessing do different things; the diagram shows them all on the state.
+spikes/roslyn/results/22-fixture-claims-both-folders-Shared-as-project.import/ClaimStateMachine.saga.yaml

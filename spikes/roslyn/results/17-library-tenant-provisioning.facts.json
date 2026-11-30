@@ -1,0 +1,239 @@
+{
+  "project": "spikes/roslyn/projects/Sample.csproj",
+  "properties": {
+    "SampleDir": "samples\\library\\tenant-provisioning"
+  },
+  "msBuildMs": 1097,
+  "totalMs": 2225,
+  "compileErrors": [],
+  "workspaceDiagnostics": [],
+  "sagas": [
+    {
+      "class": "Acme.Tenants.TenantProvisioningStateMachine",
+      "at": {
+        "file": "samples/library/tenant-provisioning/TenantProvisioningStateMachine.cs",
+        "line": 11
+      },
+      "instance": "Acme.Tenants.TenantProvisioningState",
+      "baseChain": [
+        {
+          "type": "MassTransit.MassTransitStateMachine<Acme.Tenants.TenantProvisioningState>",
+          "origin": {
+            "kind": "metadata",
+            "assembly": "MassTransit"
+          }
+        }
+      ],
+      "members": [
+        {
+          "name": "Provisioning",
+          "kind": "state",
+          "declaredIn": "Acme.Tenants.TenantProvisioningStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/library/tenant-provisioning/TenantProvisioningStateMachine.cs",
+              "line": 95
+            }
+          }
+        },
+        {
+          "name": "Active",
+          "kind": "state",
+          "declaredIn": "Acme.Tenants.TenantProvisioningStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/library/tenant-provisioning/TenantProvisioningStateMachine.cs",
+              "line": 96
+            }
+          }
+        },
+        {
+          "name": "ProvisioningFailed",
+          "kind": "state",
+          "declaredIn": "Acme.Tenants.TenantProvisioningStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/library/tenant-provisioning/TenantProvisioningStateMachine.cs",
+              "line": 97
+            }
+          }
+        },
+        {
+          "name": "Deprovisioning",
+          "kind": "state",
+          "declaredIn": "Acme.Tenants.TenantProvisioningStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/library/tenant-provisioning/TenantProvisioningStateMachine.cs",
+              "line": 98
+            }
+          }
+        },
+        {
+          "name": "NeedsAttention",
+          "kind": "state",
+          "declaredIn": "Acme.Tenants.TenantProvisioningStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/library/tenant-provisioning/TenantProvisioningStateMachine.cs",
+              "line": 99
+            }
+          }
+        },
+        {
+          "name": "TenantRequested",
+          "kind": "event",
+          "declaredIn": "Acme.Tenants.TenantProvisioningStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/library/tenant-provisioning/TenantProvisioningStateMachine.cs",
+              "line": 101
+            }
+          },
+          "message": "Acme.Tenants.TenantRequested"
+        },
+        {
+          "name": "ProvisioningRetried",
+          "kind": "event",
+          "declaredIn": "Acme.Tenants.TenantProvisioningStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/library/tenant-provisioning/TenantProvisioningStateMachine.cs",
+              "line": 102
+            }
+          },
+          "message": "Acme.Tenants.ProvisioningRetried"
+        },
+        {
+          "name": "TenantCancelled",
+          "kind": "event",
+          "declaredIn": "Acme.Tenants.TenantProvisioningStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/library/tenant-provisioning/TenantProvisioningStateMachine.cs",
+              "line": 103
+            }
+          },
+          "message": "Acme.Tenants.TenantCancelled"
+        },
+        {
+          "name": "CleanupConfirmed",
+          "kind": "event",
+          "declaredIn": "Acme.Tenants.TenantProvisioningStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/library/tenant-provisioning/TenantProvisioningStateMachine.cs",
+              "line": 104
+            }
+          },
+          "message": "Acme.Tenants.CleanupConfirmed"
+        },
+        {
+          "name": "RoutingSlipCompleted",
+          "kind": "event",
+          "declaredIn": "Acme.Tenants.TenantProvisioningStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/library/tenant-provisioning/TenantProvisioningStateMachine.cs",
+              "line": 105
+            }
+          },
+          "message": "MassTransit.Courier.Contracts.RoutingSlipCompleted"
+        },
+        {
+          "name": "RoutingSlipFaulted",
+          "kind": "event",
+          "declaredIn": "Acme.Tenants.TenantProvisioningStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/library/tenant-provisioning/TenantProvisioningStateMachine.cs",
+              "line": 106
+            }
+          },
+          "message": "MassTransit.Courier.Contracts.RoutingSlipFaulted"
+        }
+      ],
+      "calls": [],
+      "constants": [
+        {
+          "at": {
+            "file": "samples/library/tenant-provisioning/TenantProvisioningStateMachine.cs",
+            "line": 66
+          },
+          "text": "RoutingSlipEvents.Completed",
+          "value": "1",
+          "importerReads": false
+        },
+        {
+          "at": {
+            "file": "samples/library/tenant-provisioning/TenantProvisioningStateMachine.cs",
+            "line": 66
+          },
+          "text": "RoutingSlipEvents.Faulted",
+          "value": "2",
+          "importerReads": false
+        },
+        {
+          "at": {
+            "file": "samples/library/tenant-provisioning/TenantProvisioningStateMachine.cs",
+            "line": 85
+          },
+          "text": "RoutingSlipEvents.Completed",
+          "value": "1",
+          "importerReads": false
+        },
+        {
+          "at": {
+            "file": "samples/library/tenant-provisioning/TenantProvisioningStateMachine.cs",
+            "line": 85
+          },
+          "text": "RoutingSlipEvents.Faulted",
+          "value": "2",
+          "importerReads": false
+        }
+      ],
+      "durations": [],
+      "vars": [
+        {
+          "at": {
+            "file": "samples/library/tenant-provisioning/TenantProvisioningStateMachine.cs",
+            "line": 61
+          },
+          "name": "builder",
+          "type": "MassTransit.RoutingSlipBuilder?"
+        },
+        {
+          "at": {
+            "file": "samples/library/tenant-provisioning/TenantProvisioningStateMachine.cs",
+            "line": 81
+          },
+          "name": "builder",
+          "type": "MassTransit.RoutingSlipBuilder?"
+        }
+      ]
+    }
+  ]
+}
+

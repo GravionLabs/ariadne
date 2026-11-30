@@ -1,0 +1,2 @@
+spikes/roslyn/fixtures/external/Claims/ClaimStateMachine.cs:20: warning: ClaimStateMachine derives from AuditedStateMachine<ClaimState>, which is not a MassTransitStateMachine in the given files. If it is one through another base class, add the file with that class.
+No MassTransit saga state machine found in the files.

@@ -1,0 +1,88 @@
+{
+  "project": "spikes/roslyn/projects/Sample.csproj",
+  "properties": {
+    "SampleDir": "samples\\sagas\\base-class"
+  },
+  "msBuildMs": 1140,
+  "totalMs": 2156,
+  "compileErrors": [],
+  "workspaceDiagnostics": [],
+  "sagas": [
+    {
+      "class": "Fancy.FancyStateMachine",
+      "at": {
+        "file": "samples/sagas/base-class/FancyStateMachine.cs",
+        "line": 17
+      },
+      "instance": "Fancy.FancyState",
+      "baseChain": [
+        {
+          "type": "Fancy.AuditedStateMachine<Fancy.FancyState>",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/sagas/base-class/AuditedStateMachine.cs",
+              "line": 7
+            }
+          }
+        },
+        {
+          "type": "MassTransit.MassTransitStateMachine<Fancy.FancyState>",
+          "origin": {
+            "kind": "metadata",
+            "assembly": "MassTransit"
+          }
+        }
+      ],
+      "members": [
+        {
+          "name": "Done",
+          "kind": "state",
+          "declaredIn": "Fancy.FancyStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/sagas/base-class/FancyStateMachine.cs",
+              "line": 30
+            }
+          }
+        },
+        {
+          "name": "FancyHappened",
+          "kind": "event",
+          "declaredIn": "Fancy.FancyStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/sagas/base-class/FancyStateMachine.cs",
+              "line": 31
+            }
+          },
+          "message": "Fancy.FancyHappened"
+        },
+        {
+          "name": "FancyCancelled",
+          "kind": "event",
+          "declaredIn": "Fancy.AuditedStateMachine<Fancy.FancyState>",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/sagas/base-class/AuditedStateMachine.cs",
+              "line": 19
+            }
+          },
+          "message": "Fancy.FancyCancelled"
+        }
+      ],
+      "calls": [],
+      "constants": [],
+      "durations": [],
+      "vars": []
+    }
+  ]
+}
+

@@ -1,0 +1,281 @@
+{
+  "project": "spikes/roslyn/projects/Sample.csproj",
+  "properties": {
+    "SampleDir": "samples\\library\\trip-booking"
+  },
+  "msBuildMs": 1127,
+  "totalMs": 2273,
+  "compileErrors": [],
+  "workspaceDiagnostics": [],
+  "sagas": [
+    {
+      "class": "Acme.Travel.TripBookingStateMachine",
+      "at": {
+        "file": "samples/library/trip-booking/TripBookingStateMachine.cs",
+        "line": 10
+      },
+      "instance": "Acme.Travel.TripBookingState",
+      "baseChain": [
+        {
+          "type": "MassTransit.MassTransitStateMachine<Acme.Travel.TripBookingState>",
+          "origin": {
+            "kind": "metadata",
+            "assembly": "MassTransit"
+          }
+        }
+      ],
+      "members": [
+        {
+          "name": "BookingFlight",
+          "kind": "state",
+          "declaredIn": "Acme.Travel.TripBookingStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/library/trip-booking/TripBookingStateMachine.cs",
+              "line": 88
+            }
+          }
+        },
+        {
+          "name": "BookingHotel",
+          "kind": "state",
+          "declaredIn": "Acme.Travel.TripBookingStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/library/trip-booking/TripBookingStateMachine.cs",
+              "line": 89
+            }
+          }
+        },
+        {
+          "name": "BookingCar",
+          "kind": "state",
+          "declaredIn": "Acme.Travel.TripBookingStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/library/trip-booking/TripBookingStateMachine.cs",
+              "line": 90
+            }
+          }
+        },
+        {
+          "name": "Confirmed",
+          "kind": "state",
+          "declaredIn": "Acme.Travel.TripBookingStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/library/trip-booking/TripBookingStateMachine.cs",
+              "line": 91
+            }
+          }
+        },
+        {
+          "name": "CancellingHotel",
+          "kind": "state",
+          "declaredIn": "Acme.Travel.TripBookingStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/library/trip-booking/TripBookingStateMachine.cs",
+              "line": 92
+            }
+          }
+        },
+        {
+          "name": "CancellingFlight",
+          "kind": "state",
+          "declaredIn": "Acme.Travel.TripBookingStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/library/trip-booking/TripBookingStateMachine.cs",
+              "line": 93
+            }
+          }
+        },
+        {
+          "name": "Cancelled",
+          "kind": "state",
+          "declaredIn": "Acme.Travel.TripBookingStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/library/trip-booking/TripBookingStateMachine.cs",
+              "line": 94
+            }
+          }
+        },
+        {
+          "name": "TripRequested",
+          "kind": "event",
+          "declaredIn": "Acme.Travel.TripBookingStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/library/trip-booking/TripBookingStateMachine.cs",
+              "line": 96
+            }
+          },
+          "message": "Acme.Travel.TripRequested"
+        },
+        {
+          "name": "FlightBooked",
+          "kind": "event",
+          "declaredIn": "Acme.Travel.TripBookingStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/library/trip-booking/TripBookingStateMachine.cs",
+              "line": 97
+            }
+          },
+          "message": "Acme.Travel.FlightBooked"
+        },
+        {
+          "name": "FlightBookingFailed",
+          "kind": "event",
+          "declaredIn": "Acme.Travel.TripBookingStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/library/trip-booking/TripBookingStateMachine.cs",
+              "line": 98
+            }
+          },
+          "message": "Acme.Travel.FlightBookingFailed"
+        },
+        {
+          "name": "HotelBooked",
+          "kind": "event",
+          "declaredIn": "Acme.Travel.TripBookingStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/library/trip-booking/TripBookingStateMachine.cs",
+              "line": 99
+            }
+          },
+          "message": "Acme.Travel.HotelBooked"
+        },
+        {
+          "name": "HotelBookingFailed",
+          "kind": "event",
+          "declaredIn": "Acme.Travel.TripBookingStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/library/trip-booking/TripBookingStateMachine.cs",
+              "line": 100
+            }
+          },
+          "message": "Acme.Travel.HotelBookingFailed"
+        },
+        {
+          "name": "CarBooked",
+          "kind": "event",
+          "declaredIn": "Acme.Travel.TripBookingStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/library/trip-booking/TripBookingStateMachine.cs",
+              "line": 101
+            }
+          },
+          "message": "Acme.Travel.CarBooked"
+        },
+        {
+          "name": "CarBookingFailed",
+          "kind": "event",
+          "declaredIn": "Acme.Travel.TripBookingStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/library/trip-booking/TripBookingStateMachine.cs",
+              "line": 102
+            }
+          },
+          "message": "Acme.Travel.CarBookingFailed"
+        },
+        {
+          "name": "HotelCancelled",
+          "kind": "event",
+          "declaredIn": "Acme.Travel.TripBookingStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/library/trip-booking/TripBookingStateMachine.cs",
+              "line": 103
+            }
+          },
+          "message": "Acme.Travel.HotelCancelled"
+        },
+        {
+          "name": "FlightCancelled",
+          "kind": "event",
+          "declaredIn": "Acme.Travel.TripBookingStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/library/trip-booking/TripBookingStateMachine.cs",
+              "line": 104
+            }
+          },
+          "message": "Acme.Travel.FlightCancelled"
+        },
+        {
+          "name": "ItineraryIssued",
+          "kind": "event",
+          "declaredIn": "Acme.Travel.TripBookingStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/library/trip-booking/TripBookingStateMachine.cs",
+              "line": 105
+            }
+          },
+          "message": "Acme.Travel.ItineraryIssued"
+        },
+        {
+          "name": "TravellerNotified",
+          "kind": "event",
+          "declaredIn": "Acme.Travel.TripBookingStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/library/trip-booking/TripBookingStateMachine.cs",
+              "line": 106
+            }
+          },
+          "message": "Acme.Travel.TravellerNotified"
+        }
+      ],
+      "calls": [],
+      "constants": [],
+      "durations": [],
+      "vars": []
+    }
+  ]
+}
+

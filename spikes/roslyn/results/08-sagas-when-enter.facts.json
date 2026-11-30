@@ -1,0 +1,109 @@
+{
+  "project": "spikes/roslyn/projects/Sample.csproj",
+  "properties": {
+    "SampleDir": "samples\\sagas\\when-enter",
+    "StubFile": "spikes\\roslyn/results/stubs/08-sagas-when-enter.cs"
+  },
+  "msBuildMs": 1084,
+  "totalMs": 2148,
+  "compileErrors": [
+    "samples\\sagas\\when-enter\\ShipmentStateMachine.cs(42,34): error CS1729: 'PrintLabel' does not contain a constructor that takes 1 arguments",
+    "samples\\sagas\\when-enter\\ShipmentStateMachine.cs(43,37): error CS1729: 'ParcelBeingPacked' does not contain a constructor that takes 1 arguments",
+    "samples\\sagas\\when-enter\\ShipmentStateMachine.cs(46,37): error CS1729: 'ParcelDispatched' does not contain a constructor that takes 1 arguments"
+  ],
+  "workspaceDiagnostics": [],
+  "sagas": [
+    {
+      "class": "Warehouse.Shipments.ShipmentStateMachine",
+      "at": {
+        "file": "samples/sagas/when-enter/ShipmentStateMachine.cs",
+        "line": 12
+      },
+      "instance": "Warehouse.Shipments.ShipmentState",
+      "baseChain": [
+        {
+          "type": "MassTransit.MassTransitStateMachine<Warehouse.Shipments.ShipmentState>",
+          "origin": {
+            "kind": "metadata",
+            "assembly": "MassTransit"
+          }
+        }
+      ],
+      "members": [
+        {
+          "name": "Packing",
+          "kind": "state",
+          "declaredIn": "Warehouse.Shipments.ShipmentStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/sagas/when-enter/ShipmentStateMachine.cs",
+              "line": 14
+            }
+          }
+        },
+        {
+          "name": "InTransit",
+          "kind": "state",
+          "declaredIn": "Warehouse.Shipments.ShipmentStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/sagas/when-enter/ShipmentStateMachine.cs",
+              "line": 15
+            }
+          }
+        },
+        {
+          "name": "ShipmentRequested",
+          "kind": "event",
+          "declaredIn": "Warehouse.Shipments.ShipmentStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/sagas/when-enter/ShipmentStateMachine.cs",
+              "line": 17
+            }
+          },
+          "message": "ShipmentRequested"
+        },
+        {
+          "name": "ParcelPacked",
+          "kind": "event",
+          "declaredIn": "Warehouse.Shipments.ShipmentStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/sagas/when-enter/ShipmentStateMachine.cs",
+              "line": 18
+            }
+          },
+          "message": "ParcelPacked"
+        },
+        {
+          "name": "ParcelDelivered",
+          "kind": "event",
+          "declaredIn": "Warehouse.Shipments.ShipmentStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/sagas/when-enter/ShipmentStateMachine.cs",
+              "line": 19
+            }
+          },
+          "message": "ParcelDelivered"
+        }
+      ],
+      "calls": [],
+      "constants": [],
+      "durations": [],
+      "vars": []
+    }
+  ]
+}
+

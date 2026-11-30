@@ -1,0 +1,157 @@
+{
+  "project": "spikes/roslyn/projects/Sample.csproj",
+  "properties": {
+    "SampleDir": "samples\\sagas\\built-extensions"
+  },
+  "msBuildMs": 1109,
+  "totalMs": 2105,
+  "compileErrors": [],
+  "workspaceDiagnostics": [],
+  "sagas": [
+    {
+      "class": "Logistics.Parcels.ParcelStateMachine",
+      "at": {
+        "file": "samples/sagas/built-extensions/ParcelStateMachine.cs",
+        "line": 28
+      },
+      "instance": "Logistics.Parcels.ParcelState",
+      "baseChain": [
+        {
+          "type": "MassTransit.MassTransitStateMachine<Logistics.Parcels.ParcelState>",
+          "origin": {
+            "kind": "metadata",
+            "assembly": "MassTransit"
+          }
+        }
+      ],
+      "members": [
+        {
+          "name": "InTransit",
+          "kind": "state",
+          "declaredIn": "Logistics.Parcels.ParcelStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/sagas/built-extensions/ParcelStateMachine.cs",
+              "line": 54
+            }
+          }
+        },
+        {
+          "name": "OutForDelivery",
+          "kind": "state",
+          "declaredIn": "Logistics.Parcels.ParcelStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/sagas/built-extensions/ParcelStateMachine.cs",
+              "line": 55
+            }
+          }
+        },
+        {
+          "name": "Registered",
+          "kind": "event",
+          "declaredIn": "Logistics.Parcels.ParcelStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/sagas/built-extensions/ParcelStateMachine.cs",
+              "line": 57
+            }
+          },
+          "message": "Logistics.Parcels.ParcelRegistered"
+        },
+        {
+          "name": "Scanned",
+          "kind": "event",
+          "declaredIn": "Logistics.Parcels.ParcelStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/sagas/built-extensions/ParcelStateMachine.cs",
+              "line": 58
+            }
+          },
+          "message": "Logistics.Parcels.ParcelScanned"
+        },
+        {
+          "name": "Delivered",
+          "kind": "event",
+          "declaredIn": "Logistics.Parcels.ParcelStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/sagas/built-extensions/ParcelStateMachine.cs",
+              "line": 59
+            }
+          },
+          "message": "Logistics.Parcels.ParcelDelivered"
+        },
+        {
+          "name": "Lost",
+          "kind": "event",
+          "declaredIn": "Logistics.Parcels.ParcelStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/sagas/built-extensions/ParcelStateMachine.cs",
+              "line": 60
+            }
+          },
+          "message": "Logistics.Parcels.ParcelLost"
+        }
+      ],
+      "calls": [
+        {
+          "at": {
+            "file": "samples/sagas/built-extensions/ParcelStateMachine.cs",
+            "line": 44
+          },
+          "name": "MoveOn",
+          "method": "Logistics.Parcels.ParcelHandlers.MoveOn(MassTransit.EventActivityBinder<Logistics.Parcels.ParcelState, Logistics.Parcels.ParcelScanned>, MassTransit.State)",
+          "extension": true,
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/sagas/built-extensions/ParcelStateMachine.cs",
+              "line": 19
+            }
+          },
+          "sameArityOverloads": 1,
+          "followed": true
+        },
+        {
+          "at": {
+            "file": "samples/sagas/built-extensions/ParcelStateMachine.cs",
+            "line": 47
+          },
+          "name": "Complete",
+          "method": "Logistics.Parcels.ParcelHandlers.Complete(MassTransit.EventActivityBinder<Logistics.Parcels.ParcelState, Logistics.Parcels.ParcelDelivered>)",
+          "extension": true,
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/sagas/built-extensions/ParcelStateMachine.cs",
+              "line": 23
+            }
+          },
+          "sameArityOverloads": 1,
+          "followed": true
+        }
+      ],
+      "constants": [],
+      "durations": [],
+      "vars": []
+    }
+  ]
+}
+

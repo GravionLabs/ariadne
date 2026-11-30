@@ -1,0 +1,152 @@
+{
+  "project": "spikes/roslyn/projects/Sample.csproj",
+  "properties": {
+    "SampleDir": "samples\\sagas\\booking",
+    "StubFile": "spikes\\roslyn/results/stubs/02-sagas-booking.cs"
+  },
+  "msBuildMs": 1088,
+  "totalMs": 2215,
+  "compileErrors": [
+    "samples\\sagas\\booking\\BookingStateMachine.cs(27,28): error CS0029: Cannot implicitly convert type 'string' to 'int'",
+    "samples\\sagas\\booking\\BookingStateMachine.cs(27,28): error CS1662: Cannot convert lambda expression to intended delegate type because some of the return types in the block are not implicitly convertible to the delegate return type",
+    "samples\\sagas\\booking\\BookingStateMachine.cs(29,75): error CS1061: 'BookingRequested' does not contain a definition for 'BookingId' and no accessible extension method 'BookingId' accepting a first argument of type 'BookingRequested' could be found (are you missing a using directive or an assembly reference?)",
+    "samples\\sagas\\booking\\BookingStateMachine.cs(29,67): error CS1061: 'BookingState' does not contain a definition for 'Message' and no accessible extension method 'Message' accepting a first argument of type 'BookingState' could be found (are you missing a using directive or an assembly reference?)",
+    "samples\\sagas\\booking\\BookingStateMachine.cs(29,46): error CS1061: 'Event<BookingRequested>' does not contain a definition for 'CorrelateById' and no accessible extension method 'CorrelateById' accepting a first argument of type 'Event<BookingRequested>' could be found (are you missing a using directive or an assembly reference?)"
+  ],
+  "workspaceDiagnostics": [],
+  "sagas": [
+    {
+      "class": "Travel.Bookings.BookingStateMachine",
+      "at": {
+        "file": "samples/sagas/booking/BookingStateMachine.cs",
+        "line": 13
+      },
+      "instance": "Travel.Bookings.BookingState",
+      "baseChain": [
+        {
+          "type": "MassTransit.MassTransitStateMachine<Travel.Bookings.BookingState>",
+          "origin": {
+            "kind": "metadata",
+            "assembly": "MassTransit"
+          }
+        }
+      ],
+      "members": [
+        {
+          "name": "AwaitingPayment",
+          "kind": "state",
+          "declaredIn": "Travel.Bookings.BookingStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/sagas/booking/BookingStateMachine.cs",
+              "line": 15
+            }
+          }
+        },
+        {
+          "name": "Confirmed",
+          "kind": "state",
+          "declaredIn": "Travel.Bookings.BookingStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/sagas/booking/BookingStateMachine.cs",
+              "line": 16
+            }
+          }
+        },
+        {
+          "name": "Cancelled",
+          "kind": "state",
+          "declaredIn": "Travel.Bookings.BookingStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/sagas/booking/BookingStateMachine.cs",
+              "line": 17
+            }
+          }
+        },
+        {
+          "name": "BookingRequested",
+          "kind": "event",
+          "declaredIn": "Travel.Bookings.BookingStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/sagas/booking/BookingStateMachine.cs",
+              "line": 19
+            }
+          },
+          "message": "BookingRequested"
+        },
+        {
+          "name": "PaymentReceived",
+          "kind": "event",
+          "declaredIn": "Travel.Bookings.BookingStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/sagas/booking/BookingStateMachine.cs",
+              "line": 20
+            }
+          },
+          "message": "PaymentReceived"
+        },
+        {
+          "name": "CancelRequested",
+          "kind": "event",
+          "declaredIn": "Travel.Bookings.BookingStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/sagas/booking/BookingStateMachine.cs",
+              "line": 21
+            }
+          },
+          "message": "CancelRequested"
+        },
+        {
+          "name": "TripStarted",
+          "kind": "event",
+          "declaredIn": "Travel.Bookings.BookingStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/sagas/booking/BookingStateMachine.cs",
+              "line": 22
+            }
+          },
+          "message": "TripStarted"
+        },
+        {
+          "name": "Abort",
+          "kind": "event",
+          "declaredIn": "Travel.Bookings.BookingStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/sagas/booking/BookingStateMachine.cs",
+              "line": 23
+            }
+          },
+          "message": "Abort"
+        }
+      ],
+      "calls": [],
+      "constants": [],
+      "durations": [],
+      "vars": []
+    }
+  ]
+}
+

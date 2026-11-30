@@ -1,0 +1,166 @@
+{
+  "project": "spikes/roslyn/projects/Sample.csproj",
+  "properties": {
+    "SampleDir": "samples\\sagas\\order",
+    "StubFile": "spikes\\roslyn/results/stubs/07-sagas-order.cs"
+  },
+  "msBuildMs": 1110,
+  "totalMs": 2224,
+  "compileErrors": [
+    "samples\\sagas\\order\\OrderStateMachine.cs(18,85): error CS1061: 'OrderSubmitted' does not contain a definition for 'OrderId' and no accessible extension method 'OrderId' accepting a first argument of type 'OrderSubmitted' could be found (are you missing a using directive or an assembly reference?)",
+    "samples\\sagas\\order\\OrderStateMachine.cs(18,77): error CS1061: 'OrderState' does not contain a definition for 'Message' and no accessible extension method 'Message' accepting a first argument of type 'OrderState' could be found (are you missing a using directive or an assembly reference?)",
+    "samples\\sagas\\order\\OrderStateMachine.cs(18,44): error CS1061: 'Event<OrderSubmitted>' does not contain a definition for 'CorrelateById' and no accessible extension method 'CorrelateById' accepting a first argument of type 'Event<OrderSubmitted>' could be found (are you missing a using directive or an assembly reference?)",
+    "samples\\sagas\\order\\OrderStateMachine.cs(27,38): error CS1729: 'ReserveStock' does not contain a constructor that takes 1 arguments",
+    "samples\\sagas\\order\\OrderStateMachine.cs(32,38): error CS1729: 'ChargePayment' does not contain a constructor that takes 1 arguments"
+  ],
+  "workspaceDiagnostics": [],
+  "sagas": [
+    {
+      "class": "Shop.Orders.OrderStateMachine",
+      "at": {
+        "file": "samples/sagas/order/OrderStateMachine.cs",
+        "line": 12
+      },
+      "instance": "Shop.Orders.OrderState",
+      "baseChain": [
+        {
+          "type": "MassTransit.MassTransitStateMachine<Shop.Orders.OrderState>",
+          "origin": {
+            "kind": "metadata",
+            "assembly": "MassTransit"
+          }
+        }
+      ],
+      "members": [
+        {
+          "name": "ReservingStock",
+          "kind": "state",
+          "declaredIn": "Shop.Orders.OrderStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/sagas/order/OrderStateMachine.cs",
+              "line": 54
+            }
+          }
+        },
+        {
+          "name": "ChargingPayment",
+          "kind": "state",
+          "declaredIn": "Shop.Orders.OrderStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/sagas/order/OrderStateMachine.cs",
+              "line": 55
+            }
+          }
+        },
+        {
+          "name": "Shipping",
+          "kind": "state",
+          "declaredIn": "Shop.Orders.OrderStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/sagas/order/OrderStateMachine.cs",
+              "line": 56
+            }
+          }
+        },
+        {
+          "name": "OrderSubmitted",
+          "kind": "event",
+          "declaredIn": "Shop.Orders.OrderStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/sagas/order/OrderStateMachine.cs",
+              "line": 58
+            }
+          },
+          "message": "OrderSubmitted"
+        },
+        {
+          "name": "StockReserved",
+          "kind": "event",
+          "declaredIn": "Shop.Orders.OrderStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/sagas/order/OrderStateMachine.cs",
+              "line": 59
+            }
+          },
+          "message": "StockReserved"
+        },
+        {
+          "name": "StockUnavailable",
+          "kind": "event",
+          "declaredIn": "Shop.Orders.OrderStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/sagas/order/OrderStateMachine.cs",
+              "line": 60
+            }
+          },
+          "message": "StockUnavailable"
+        },
+        {
+          "name": "PaymentCharged",
+          "kind": "event",
+          "declaredIn": "Shop.Orders.OrderStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/sagas/order/OrderStateMachine.cs",
+              "line": 61
+            }
+          },
+          "message": "PaymentCharged"
+        },
+        {
+          "name": "PaymentFailed",
+          "kind": "event",
+          "declaredIn": "Shop.Orders.OrderStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/sagas/order/OrderStateMachine.cs",
+              "line": 62
+            }
+          },
+          "message": "PaymentFailed"
+        },
+        {
+          "name": "OrderShipped",
+          "kind": "event",
+          "declaredIn": "Shop.Orders.OrderStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/sagas/order/OrderStateMachine.cs",
+              "line": 63
+            }
+          },
+          "message": "OrderShipped"
+        }
+      ],
+      "calls": [],
+      "constants": [],
+      "durations": [],
+      "vars": []
+    }
+  ]
+}
+

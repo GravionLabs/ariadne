@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- SharedAsDll=true references the built Shared.dll (as a NuGet package would), else the project (source). -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <NoWarn>$(NoWarn);CS8618</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="MassTransit" Version="$(MassTransitVersion)" />
+    <ProjectReference Include="../../../src/Ariadne.Roslyn.Analyzers/Ariadne.Roslyn.Analyzers.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(SharedAsDll)' != 'true'">
+    <ProjectReference Include="../Shared/Shared.csproj" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(SharedAsDll)' == 'true'">
+    <Reference Include="Shared" HintPath="../Shared/bin/Debug/net10.0/Shared.dll" />
+  </ItemGroup>
+</Project>

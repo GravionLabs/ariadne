@@ -1,0 +1,420 @@
+{
+  "project": "spikes/roslyn/projects/Sample.csproj",
+  "properties": {
+    "SampleDir": "samples\\library\\payment-retries"
+  },
+  "msBuildMs": 1135,
+  "totalMs": 2346,
+  "compileErrors": [],
+  "workspaceDiagnostics": [],
+  "sagas": [
+    {
+      "class": "Acme.Payments.PaymentRetriesStateMachine",
+      "at": {
+        "file": "samples/library/payment-retries/PaymentRetriesStateMachine.cs",
+        "line": 10
+      },
+      "instance": "Acme.Payments.PaymentRetriesState",
+      "baseChain": [
+        {
+          "type": "MassTransit.MassTransitStateMachine<Acme.Payments.PaymentRetriesState>",
+          "origin": {
+            "kind": "metadata",
+            "assembly": "MassTransit"
+          }
+        }
+      ],
+      "members": [
+        {
+          "name": "CheckingFraud",
+          "kind": "state",
+          "declaredIn": "Acme.Payments.PaymentRetriesStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/library/payment-retries/PaymentRetriesStateMachine.cs",
+              "line": 114
+            }
+          }
+        },
+        {
+          "name": "InReview",
+          "kind": "state",
+          "declaredIn": "Acme.Payments.PaymentRetriesStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/library/payment-retries/PaymentRetriesStateMachine.cs",
+              "line": 115
+            }
+          }
+        },
+        {
+          "name": "Authorising",
+          "kind": "state",
+          "declaredIn": "Acme.Payments.PaymentRetriesStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/library/payment-retries/PaymentRetriesStateMachine.cs",
+              "line": 116
+            }
+          }
+        },
+        {
+          "name": "WaitingToRetry",
+          "kind": "state",
+          "declaredIn": "Acme.Payments.PaymentRetriesStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/library/payment-retries/PaymentRetriesStateMachine.cs",
+              "line": 117
+            }
+          }
+        },
+        {
+          "name": "Capturing",
+          "kind": "state",
+          "declaredIn": "Acme.Payments.PaymentRetriesStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/library/payment-retries/PaymentRetriesStateMachine.cs",
+              "line": 118
+            }
+          }
+        },
+        {
+          "name": "Captured",
+          "kind": "state",
+          "declaredIn": "Acme.Payments.PaymentRetriesStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/library/payment-retries/PaymentRetriesStateMachine.cs",
+              "line": 119
+            }
+          }
+        },
+        {
+          "name": "Refunding",
+          "kind": "state",
+          "declaredIn": "Acme.Payments.PaymentRetriesStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/library/payment-retries/PaymentRetriesStateMachine.cs",
+              "line": 120
+            }
+          }
+        },
+        {
+          "name": "Failed",
+          "kind": "state",
+          "declaredIn": "Acme.Payments.PaymentRetriesStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/library/payment-retries/PaymentRetriesStateMachine.cs",
+              "line": 121
+            }
+          }
+        },
+        {
+          "name": "PaymentRequested",
+          "kind": "event",
+          "declaredIn": "Acme.Payments.PaymentRetriesStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/library/payment-retries/PaymentRetriesStateMachine.cs",
+              "line": 123
+            }
+          },
+          "message": "Acme.Payments.PaymentRequested"
+        },
+        {
+          "name": "FraudCheckPassed",
+          "kind": "event",
+          "declaredIn": "Acme.Payments.PaymentRetriesStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/library/payment-retries/PaymentRetriesStateMachine.cs",
+              "line": 124
+            }
+          },
+          "message": "Acme.Payments.FraudCheckPassed"
+        },
+        {
+          "name": "FraudCheckHeld",
+          "kind": "event",
+          "declaredIn": "Acme.Payments.PaymentRetriesStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/library/payment-retries/PaymentRetriesStateMachine.cs",
+              "line": 125
+            }
+          },
+          "message": "Acme.Payments.FraudCheckHeld"
+        },
+        {
+          "name": "ReviewApproved",
+          "kind": "event",
+          "declaredIn": "Acme.Payments.PaymentRetriesStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/library/payment-retries/PaymentRetriesStateMachine.cs",
+              "line": 126
+            }
+          },
+          "message": "Acme.Payments.ReviewApproved"
+        },
+        {
+          "name": "ReviewRejected",
+          "kind": "event",
+          "declaredIn": "Acme.Payments.PaymentRetriesStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/library/payment-retries/PaymentRetriesStateMachine.cs",
+              "line": 127
+            }
+          },
+          "message": "Acme.Payments.ReviewRejected"
+        },
+        {
+          "name": "AuthorisationApproved",
+          "kind": "event",
+          "declaredIn": "Acme.Payments.PaymentRetriesStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/library/payment-retries/PaymentRetriesStateMachine.cs",
+              "line": 128
+            }
+          },
+          "message": "Acme.Payments.AuthorisationApproved"
+        },
+        {
+          "name": "AuthorisationFailed",
+          "kind": "event",
+          "declaredIn": "Acme.Payments.PaymentRetriesStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/library/payment-retries/PaymentRetriesStateMachine.cs",
+              "line": 129
+            }
+          },
+          "message": "Acme.Payments.AuthorisationFailed"
+        },
+        {
+          "name": "AuthorisationDeclined",
+          "kind": "event",
+          "declaredIn": "Acme.Payments.PaymentRetriesStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/library/payment-retries/PaymentRetriesStateMachine.cs",
+              "line": 130
+            }
+          },
+          "message": "Acme.Payments.AuthorisationDeclined"
+        },
+        {
+          "name": "ProviderTimedOut",
+          "kind": "event",
+          "declaredIn": "Acme.Payments.PaymentRetriesStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/library/payment-retries/PaymentRetriesStateMachine.cs",
+              "line": 131
+            }
+          },
+          "message": "Acme.Payments.ProviderTimedOut"
+        },
+        {
+          "name": "RetryDue",
+          "kind": "event",
+          "declaredIn": "Acme.Payments.PaymentRetriesStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/library/payment-retries/PaymentRetriesStateMachine.cs",
+              "line": 132
+            }
+          },
+          "message": "Acme.Payments.RetryDue"
+        },
+        {
+          "name": "CaptureCompleted",
+          "kind": "event",
+          "declaredIn": "Acme.Payments.PaymentRetriesStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/library/payment-retries/PaymentRetriesStateMachine.cs",
+              "line": 133
+            }
+          },
+          "message": "Acme.Payments.CaptureCompleted"
+        },
+        {
+          "name": "CaptureFailed",
+          "kind": "event",
+          "declaredIn": "Acme.Payments.PaymentRetriesStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/library/payment-retries/PaymentRetriesStateMachine.cs",
+              "line": 134
+            }
+          },
+          "message": "Acme.Payments.CaptureFailed"
+        },
+        {
+          "name": "RefundRequested",
+          "kind": "event",
+          "declaredIn": "Acme.Payments.PaymentRetriesStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/library/payment-retries/PaymentRetriesStateMachine.cs",
+              "line": 135
+            }
+          },
+          "message": "Acme.Payments.RefundRequested"
+        },
+        {
+          "name": "RefundCompleted",
+          "kind": "event",
+          "declaredIn": "Acme.Payments.PaymentRetriesStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/library/payment-retries/PaymentRetriesStateMachine.cs",
+              "line": 136
+            }
+          },
+          "message": "Acme.Payments.RefundCompleted"
+        },
+        {
+          "name": "SettlementClosed",
+          "kind": "event",
+          "declaredIn": "Acme.Payments.PaymentRetriesStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/library/payment-retries/PaymentRetriesStateMachine.cs",
+              "line": 137
+            }
+          },
+          "message": "Acme.Payments.SettlementClosed"
+        },
+        {
+          "name": "MerchantNotified",
+          "kind": "event",
+          "declaredIn": "Acme.Payments.PaymentRetriesStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/library/payment-retries/PaymentRetriesStateMachine.cs",
+              "line": 138
+            }
+          },
+          "message": "Acme.Payments.MerchantNotified"
+        }
+      ],
+      "calls": [],
+      "constants": [
+        {
+          "at": {
+            "file": "samples/library/payment-retries/PaymentRetriesStateMachine.cs",
+            "line": 66
+          },
+          "text": "MaxTries",
+          "value": "3",
+          "importerReads": false
+        },
+        {
+          "at": {
+            "file": "samples/library/payment-retries/PaymentRetriesStateMachine.cs",
+            "line": 69
+          },
+          "text": "MaxTries",
+          "value": "3",
+          "importerReads": false
+        },
+        {
+          "at": {
+            "file": "samples/library/payment-retries/PaymentRetriesStateMachine.cs",
+            "line": 72
+          },
+          "text": "MaxTries",
+          "value": "3",
+          "importerReads": false
+        },
+        {
+          "at": {
+            "file": "samples/library/payment-retries/PaymentRetriesStateMachine.cs",
+            "line": 75
+          },
+          "text": "MaxTries",
+          "value": "3",
+          "importerReads": false
+        }
+      ],
+      "durations": [
+        {
+          "at": {
+            "file": "samples/library/payment-retries/PaymentRetriesStateMachine.cs",
+            "line": 67
+          },
+          "text": "TimeSpan.FromMinutes(5)",
+          "value": "PT5M",
+          "importerReads": true
+        },
+        {
+          "at": {
+            "file": "samples/library/payment-retries/PaymentRetriesStateMachine.cs",
+            "line": 73
+          },
+          "text": "TimeSpan.FromMinutes(5)",
+          "value": "PT5M",
+          "importerReads": true
+        }
+      ],
+      "vars": []
+    }
+  ]
+}
+

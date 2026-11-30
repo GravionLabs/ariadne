@@ -1,0 +1,181 @@
+{
+  "project": "spikes/roslyn/projects/Sample.csproj",
+  "properties": {
+    "SampleDir": "samples\\sagas\\extensions"
+  },
+  "msBuildMs": 1096,
+  "totalMs": 2097,
+  "compileErrors": [],
+  "workspaceDiagnostics": [],
+  "sagas": [
+    {
+      "class": "Library.Loans.LoanStateMachine",
+      "at": {
+        "file": "samples/sagas/extensions/LoanStateMachine.cs",
+        "line": 17
+      },
+      "instance": "Library.Loans.LoanState",
+      "baseChain": [
+        {
+          "type": "MassTransit.MassTransitStateMachine<Library.Loans.LoanState>",
+          "origin": {
+            "kind": "metadata",
+            "assembly": "MassTransit"
+          }
+        }
+      ],
+      "members": [
+        {
+          "name": "OnLoan",
+          "kind": "state",
+          "declaredIn": "Library.Loans.LoanStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/sagas/extensions/LoanStateMachine.cs",
+              "line": 35
+            }
+          }
+        },
+        {
+          "name": "Closed",
+          "kind": "state",
+          "declaredIn": "Library.Loans.LoanStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/sagas/extensions/LoanStateMachine.cs",
+              "line": 36
+            }
+          }
+        },
+        {
+          "name": "Requested",
+          "kind": "event",
+          "declaredIn": "Library.Loans.LoanStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/sagas/extensions/LoanStateMachine.cs",
+              "line": 38
+            }
+          },
+          "message": "Library.Loans.LoanRequested"
+        },
+        {
+          "name": "Returned",
+          "kind": "event",
+          "declaredIn": "Library.Loans.LoanStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/sagas/extensions/LoanStateMachine.cs",
+              "line": 39
+            }
+          },
+          "message": "Library.Loans.BookReturned"
+        },
+        {
+          "name": "Overdue",
+          "kind": "event",
+          "declaredIn": "Library.Loans.LoanStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/sagas/extensions/LoanStateMachine.cs",
+              "line": 40
+            }
+          },
+          "message": "Library.Loans.LoanOverdue"
+        }
+      ],
+      "calls": [
+        {
+          "at": {
+            "file": "samples/sagas/extensions/LoanStateMachine.cs",
+            "line": 28
+          },
+          "name": "Lend",
+          "method": "Library.Loans.LoanHandlers.Lend(MassTransit.EventActivityBinder<Library.Loans.LoanState, Library.Loans.LoanRequested>, MassTransit.State)",
+          "extension": true,
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/sagas/extensions/LoanHandlers.cs",
+              "line": 9
+            }
+          },
+          "sameArityOverloads": 1,
+          "followed": true
+        },
+        {
+          "at": {
+            "file": "samples/sagas/extensions/LoanStateMachine.cs",
+            "line": 31
+          },
+          "name": "Close",
+          "method": "Library.Loans.LoanHandlers.Close<T>(MassTransit.EventActivityBinder<Library.Loans.LoanState, T>, MassTransit.State)",
+          "extension": true,
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/sagas/extensions/LoanHandlers.cs",
+              "line": 15
+            }
+          },
+          "sameArityOverloads": 1,
+          "followed": true
+        },
+        {
+          "at": {
+            "file": "samples/sagas/extensions/LoanStateMachine.cs",
+            "line": 32
+          },
+          "name": "Close",
+          "method": "Library.Loans.LoanHandlers.Close<T>(MassTransit.EventActivityBinder<Library.Loans.LoanState, T>, MassTransit.State, bool)",
+          "extension": true,
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/sagas/extensions/LoanHandlers.cs",
+              "line": 20
+            }
+          },
+          "sameArityOverloads": 1,
+          "followed": true
+        },
+        {
+          "at": {
+            "file": "samples/sagas/extensions/LoanHandlers.cs",
+            "line": 18
+          },
+          "name": "Close",
+          "method": "Library.Loans.LoanHandlers.Close<T>(MassTransit.EventActivityBinder<Library.Loans.LoanState, T>, MassTransit.State, bool)",
+          "extension": true,
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/sagas/extensions/LoanHandlers.cs",
+              "line": 20
+            }
+          },
+          "sameArityOverloads": 1,
+          "followed": true
+        }
+      ],
+      "constants": [],
+      "durations": [],
+      "vars": []
+    }
+  ]
+}
+

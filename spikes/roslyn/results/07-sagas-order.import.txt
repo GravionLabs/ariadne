@@ -1,0 +1,4 @@
+samples/sagas/order/OrderStateMachine.cs:34: warning: OrderStateMachine: OrderRejected on the way to the final state cannot be shown: nothing happens in a final state.
+samples/sagas/order/OrderStateMachine.cs:42: warning: OrderStateMachine: OrderRejected on the way to the final state cannot be shown: nothing happens in a final state.
+samples/sagas/order/OrderStateMachine.cs:47: warning: OrderStateMachine: OrderCompleted on the way to the final state cannot be shown: nothing happens in a final state.
+spikes/roslyn/results/07-sagas-order.import/OrderStateMachine.saga.yaml

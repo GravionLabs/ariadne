@@ -1,0 +1,11 @@
+public record ChargePayment;
+public record OrderCompleted;
+public record OrderRejected;
+public record OrderShipped;
+public record OrderSubmitted;
+public record PaymentCharged;
+public record PaymentFailed;
+public record ReserveStock;
+public record ShipOrder;
+public record StockReserved;
+public record StockUnavailable;

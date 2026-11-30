@@ -1,0 +1,308 @@
+{
+  "project": "spikes/roslyn/projects/Sample.csproj",
+  "properties": {
+    "SampleDir": "samples\\library\\order-fulfilment"
+  },
+  "msBuildMs": 1135,
+  "totalMs": 2312,
+  "compileErrors": [],
+  "workspaceDiagnostics": [],
+  "sagas": [
+    {
+      "class": "Acme.Orders.OrderFulfilmentStateMachine",
+      "at": {
+        "file": "samples/library/order-fulfilment/OrderFulfilmentStateMachine.cs",
+        "line": 10
+      },
+      "instance": "Acme.Orders.OrderFulfilmentState",
+      "baseChain": [
+        {
+          "type": "MassTransit.MassTransitStateMachine<Acme.Orders.OrderFulfilmentState>",
+          "origin": {
+            "kind": "metadata",
+            "assembly": "MassTransit"
+          }
+        }
+      ],
+      "members": [
+        {
+          "name": "ReservingStock",
+          "kind": "state",
+          "declaredIn": "Acme.Orders.OrderFulfilmentStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/library/order-fulfilment/OrderFulfilmentStateMachine.cs",
+              "line": 100
+            }
+          }
+        },
+        {
+          "name": "AwaitingPayment",
+          "kind": "state",
+          "declaredIn": "Acme.Orders.OrderFulfilmentStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/library/order-fulfilment/OrderFulfilmentStateMachine.cs",
+              "line": 101
+            }
+          }
+        },
+        {
+          "name": "ReleasingStock",
+          "kind": "state",
+          "declaredIn": "Acme.Orders.OrderFulfilmentStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/library/order-fulfilment/OrderFulfilmentStateMachine.cs",
+              "line": 102
+            }
+          }
+        },
+        {
+          "name": "Rejected",
+          "kind": "state",
+          "declaredIn": "Acme.Orders.OrderFulfilmentStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/library/order-fulfilment/OrderFulfilmentStateMachine.cs",
+              "line": 103
+            }
+          }
+        },
+        {
+          "name": "Shipping",
+          "kind": "state",
+          "declaredIn": "Acme.Orders.OrderFulfilmentStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/library/order-fulfilment/OrderFulfilmentStateMachine.cs",
+              "line": 104
+            }
+          }
+        },
+        {
+          "name": "Delayed",
+          "kind": "state",
+          "declaredIn": "Acme.Orders.OrderFulfilmentStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/library/order-fulfilment/OrderFulfilmentStateMachine.cs",
+              "line": 105
+            }
+          }
+        },
+        {
+          "name": "Delivered",
+          "kind": "state",
+          "declaredIn": "Acme.Orders.OrderFulfilmentStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/library/order-fulfilment/OrderFulfilmentStateMachine.cs",
+              "line": 106
+            }
+          }
+        },
+        {
+          "name": "Cancelling",
+          "kind": "state",
+          "declaredIn": "Acme.Orders.OrderFulfilmentStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/library/order-fulfilment/OrderFulfilmentStateMachine.cs",
+              "line": 107
+            }
+          }
+        },
+        {
+          "name": "OrderSubmitted",
+          "kind": "event",
+          "declaredIn": "Acme.Orders.OrderFulfilmentStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/library/order-fulfilment/OrderFulfilmentStateMachine.cs",
+              "line": 109
+            }
+          },
+          "message": "Acme.Orders.OrderSubmitted"
+        },
+        {
+          "name": "StockReserved",
+          "kind": "event",
+          "declaredIn": "Acme.Orders.OrderFulfilmentStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/library/order-fulfilment/OrderFulfilmentStateMachine.cs",
+              "line": 110
+            }
+          },
+          "message": "Acme.Orders.StockReserved"
+        },
+        {
+          "name": "StockReservationFailed",
+          "kind": "event",
+          "declaredIn": "Acme.Orders.OrderFulfilmentStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/library/order-fulfilment/OrderFulfilmentStateMachine.cs",
+              "line": 111
+            }
+          },
+          "message": "Acme.Orders.StockReservationFailed"
+        },
+        {
+          "name": "StockReleased",
+          "kind": "event",
+          "declaredIn": "Acme.Orders.OrderFulfilmentStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/library/order-fulfilment/OrderFulfilmentStateMachine.cs",
+              "line": 112
+            }
+          },
+          "message": "Acme.Orders.StockReleased"
+        },
+        {
+          "name": "PaymentCaptured",
+          "kind": "event",
+          "declaredIn": "Acme.Orders.OrderFulfilmentStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/library/order-fulfilment/OrderFulfilmentStateMachine.cs",
+              "line": 113
+            }
+          },
+          "message": "Acme.Orders.PaymentCaptured"
+        },
+        {
+          "name": "PaymentDeclined",
+          "kind": "event",
+          "declaredIn": "Acme.Orders.OrderFulfilmentStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/library/order-fulfilment/OrderFulfilmentStateMachine.cs",
+              "line": 114
+            }
+          },
+          "message": "Acme.Orders.PaymentDeclined"
+        },
+        {
+          "name": "ShipmentDelivered",
+          "kind": "event",
+          "declaredIn": "Acme.Orders.OrderFulfilmentStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/library/order-fulfilment/OrderFulfilmentStateMachine.cs",
+              "line": 115
+            }
+          },
+          "message": "Acme.Orders.ShipmentDelivered"
+        },
+        {
+          "name": "ShipmentTimedOut",
+          "kind": "event",
+          "declaredIn": "Acme.Orders.OrderFulfilmentStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/library/order-fulfilment/OrderFulfilmentStateMachine.cs",
+              "line": 116
+            }
+          },
+          "message": "Acme.Orders.ShipmentTimedOut"
+        },
+        {
+          "name": "ReturnWindowClosed",
+          "kind": "event",
+          "declaredIn": "Acme.Orders.OrderFulfilmentStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/library/order-fulfilment/OrderFulfilmentStateMachine.cs",
+              "line": 117
+            }
+          },
+          "message": "Acme.Orders.ReturnWindowClosed"
+        },
+        {
+          "name": "CustomerNotified",
+          "kind": "event",
+          "declaredIn": "Acme.Orders.OrderFulfilmentStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/library/order-fulfilment/OrderFulfilmentStateMachine.cs",
+              "line": 118
+            }
+          },
+          "message": "Acme.Orders.CustomerNotified"
+        },
+        {
+          "name": "OrderCancelled",
+          "kind": "event",
+          "declaredIn": "Acme.Orders.OrderFulfilmentStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/library/order-fulfilment/OrderFulfilmentStateMachine.cs",
+              "line": 119
+            }
+          },
+          "message": "Acme.Orders.OrderCancelled"
+        },
+        {
+          "name": "CancellationConfirmed",
+          "kind": "event",
+          "declaredIn": "Acme.Orders.OrderFulfilmentStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/library/order-fulfilment/OrderFulfilmentStateMachine.cs",
+              "line": 120
+            }
+          },
+          "message": "Acme.Orders.CancellationConfirmed"
+        }
+      ],
+      "calls": [],
+      "constants": [],
+      "durations": [],
+      "vars": []
+    }
+  ]
+}
+

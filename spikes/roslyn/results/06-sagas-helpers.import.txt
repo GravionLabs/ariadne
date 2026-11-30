@@ -1,0 +1,2 @@
+samples/sagas/helpers/TicketStateMachine.cs:32: warning: TicketStateMachine: TicketResolved on the way to the final state cannot be shown: nothing happens in a final state.
+spikes/roslyn/results/06-sagas-helpers.import/TicketStateMachine.saga.yaml

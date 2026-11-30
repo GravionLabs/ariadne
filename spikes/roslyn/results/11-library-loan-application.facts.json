@@ -1,0 +1,322 @@
+{
+  "project": "spikes/roslyn/projects/Sample.csproj",
+  "properties": {
+    "SampleDir": "samples\\library\\loan-application"
+  },
+  "msBuildMs": 1118,
+  "totalMs": 2335,
+  "compileErrors": [],
+  "workspaceDiagnostics": [],
+  "sagas": [
+    {
+      "class": "Acme.Lending.LoanApplicationStateMachine",
+      "at": {
+        "file": "samples/library/loan-application/LoanApplicationStateMachine.cs",
+        "line": 10
+      },
+      "instance": "Acme.Lending.LoanApplicationState",
+      "baseChain": [
+        {
+          "type": "MassTransit.MassTransitStateMachine<Acme.Lending.LoanApplicationState>",
+          "origin": {
+            "kind": "metadata",
+            "assembly": "MassTransit"
+          }
+        }
+      ],
+      "members": [
+        {
+          "name": "AwaitingChecks",
+          "kind": "state",
+          "declaredIn": "Acme.Lending.LoanApplicationStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/library/loan-application/LoanApplicationStateMachine.cs",
+              "line": 108
+            }
+          }
+        },
+        {
+          "name": "Scoring",
+          "kind": "state",
+          "declaredIn": "Acme.Lending.LoanApplicationStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/library/loan-application/LoanApplicationStateMachine.cs",
+              "line": 109
+            }
+          }
+        },
+        {
+          "name": "InManualReview",
+          "kind": "state",
+          "declaredIn": "Acme.Lending.LoanApplicationStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/library/loan-application/LoanApplicationStateMachine.cs",
+              "line": 110
+            }
+          }
+        },
+        {
+          "name": "OfferMade",
+          "kind": "state",
+          "declaredIn": "Acme.Lending.LoanApplicationStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/library/loan-application/LoanApplicationStateMachine.cs",
+              "line": 111
+            }
+          }
+        },
+        {
+          "name": "Disbursing",
+          "kind": "state",
+          "declaredIn": "Acme.Lending.LoanApplicationStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/library/loan-application/LoanApplicationStateMachine.cs",
+              "line": 112
+            }
+          }
+        },
+        {
+          "name": "Declined",
+          "kind": "state",
+          "declaredIn": "Acme.Lending.LoanApplicationStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/library/loan-application/LoanApplicationStateMachine.cs",
+              "line": 113
+            }
+          }
+        },
+        {
+          "name": "Withdrawn",
+          "kind": "state",
+          "declaredIn": "Acme.Lending.LoanApplicationStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/library/loan-application/LoanApplicationStateMachine.cs",
+              "line": 114
+            }
+          }
+        },
+        {
+          "name": "ApplicationSubmitted",
+          "kind": "event",
+          "declaredIn": "Acme.Lending.LoanApplicationStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/library/loan-application/LoanApplicationStateMachine.cs",
+              "line": 116
+            }
+          },
+          "message": "Acme.Lending.ApplicationSubmitted"
+        },
+        {
+          "name": "CreditCheckCompleted",
+          "kind": "event",
+          "declaredIn": "Acme.Lending.LoanApplicationStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/library/loan-application/LoanApplicationStateMachine.cs",
+              "line": 117
+            }
+          },
+          "message": "Acme.Lending.CreditCheckCompleted"
+        },
+        {
+          "name": "IdentityVerified",
+          "kind": "event",
+          "declaredIn": "Acme.Lending.LoanApplicationStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/library/loan-application/LoanApplicationStateMachine.cs",
+              "line": 118
+            }
+          },
+          "message": "Acme.Lending.IdentityVerified"
+        },
+        {
+          "name": "IncomeVerified",
+          "kind": "event",
+          "declaredIn": "Acme.Lending.LoanApplicationStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/library/loan-application/LoanApplicationStateMachine.cs",
+              "line": 119
+            }
+          },
+          "message": "Acme.Lending.IncomeVerified"
+        },
+        {
+          "name": "CreditCheckTimedOut",
+          "kind": "event",
+          "declaredIn": "Acme.Lending.LoanApplicationStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/library/loan-application/LoanApplicationStateMachine.cs",
+              "line": 120
+            }
+          },
+          "message": "Acme.Lending.CreditCheckTimedOut"
+        },
+        {
+          "name": "IdentityCheckTimedOut",
+          "kind": "event",
+          "declaredIn": "Acme.Lending.LoanApplicationStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/library/loan-application/LoanApplicationStateMachine.cs",
+              "line": 121
+            }
+          },
+          "message": "Acme.Lending.IdentityCheckTimedOut"
+        },
+        {
+          "name": "IncomeCheckTimedOut",
+          "kind": "event",
+          "declaredIn": "Acme.Lending.LoanApplicationStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/library/loan-application/LoanApplicationStateMachine.cs",
+              "line": 122
+            }
+          },
+          "message": "Acme.Lending.IncomeCheckTimedOut"
+        },
+        {
+          "name": "ScoringCompleted",
+          "kind": "event",
+          "declaredIn": "Acme.Lending.LoanApplicationStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/library/loan-application/LoanApplicationStateMachine.cs",
+              "line": 123
+            }
+          },
+          "message": "Acme.Lending.ScoringCompleted"
+        },
+        {
+          "name": "ReviewCompleted",
+          "kind": "event",
+          "declaredIn": "Acme.Lending.LoanApplicationStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/library/loan-application/LoanApplicationStateMachine.cs",
+              "line": 124
+            }
+          },
+          "message": "Acme.Lending.ReviewCompleted"
+        },
+        {
+          "name": "OfferAccepted",
+          "kind": "event",
+          "declaredIn": "Acme.Lending.LoanApplicationStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/library/loan-application/LoanApplicationStateMachine.cs",
+              "line": 125
+            }
+          },
+          "message": "Acme.Lending.OfferAccepted"
+        },
+        {
+          "name": "OfferExpired",
+          "kind": "event",
+          "declaredIn": "Acme.Lending.LoanApplicationStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/library/loan-application/LoanApplicationStateMachine.cs",
+              "line": 126
+            }
+          },
+          "message": "Acme.Lending.OfferExpired"
+        },
+        {
+          "name": "FundsDisbursed",
+          "kind": "event",
+          "declaredIn": "Acme.Lending.LoanApplicationStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/library/loan-application/LoanApplicationStateMachine.cs",
+              "line": 127
+            }
+          },
+          "message": "Acme.Lending.FundsDisbursed"
+        },
+        {
+          "name": "ApplicantNotified",
+          "kind": "event",
+          "declaredIn": "Acme.Lending.LoanApplicationStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/library/loan-application/LoanApplicationStateMachine.cs",
+              "line": 128
+            }
+          },
+          "message": "Acme.Lending.ApplicantNotified"
+        },
+        {
+          "name": "ChecksCompleted",
+          "kind": "event",
+          "declaredIn": "Acme.Lending.LoanApplicationStateMachine",
+          "origin": {
+            "kind": "this project",
+            "assembly": "Sample",
+            "source": {
+              "file": "samples/library/loan-application/LoanApplicationStateMachine.cs",
+              "line": 131
+            }
+          }
+        }
+      ],
+      "calls": [],
+      "constants": [],
+      "durations": [],
+      "vars": []
+    }
+  ]
+}
+
