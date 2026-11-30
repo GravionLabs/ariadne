@@ -1,4 +1,5 @@
 import { Provider } from '@angular/core';
+import { DOCUMENT_ID } from './document-id';
 import { DiagramExport } from './export/diagram-export';
 import { EmbeddedSync } from './host/embedded-sync';
 import { DocumentStart } from './document-start';
@@ -14,10 +15,12 @@ import { DraftStore } from './storage/draft-store';
 /**
  * The providers of one open document: its stores and the services that work on them, and the
  * editor state (selection, walkthrough, path, viewport) that must survive the editor being
- * recreated on a tab switch. The `DocumentRegistry` creates one injector from them per document.
+ * recreated on a tab switch. The `DocumentRegistry` creates one injector from them per document,
+ * `id` being the document's id.
  */
-export function documentProviders(): Provider[] {
+export function documentProviders(id: string): Provider[] {
   return [
+    { provide: DOCUMENT_ID, useValue: id },
     DiagramStore,
     DiagramDocument,
     DiagramExport,

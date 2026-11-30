@@ -7,7 +7,11 @@ import {
   inject,
   signal,
 } from '@angular/core';
+import { Diagram } from '@ariadne/core';
 import { DiagramDocument } from './storage/diagram-document';
+import { DraftStore } from './storage/draft-store';
+import { UNTITLED_NAME } from './storage/file-storage';
+import { newDocumentId } from './document-id';
 import { documentProviders } from './document-providers';
 
 /** One open document. Its stores live in `injector` and die with it. */
@@ -30,7 +34,6 @@ export class DocumentRegistry {
     documents: [],
     activeId: null,
   });
-  private nextId = 1;
 
   readonly documents = computed(() => this.state().documents);
   readonly activeId = computed(() => this.state().activeId);
@@ -44,13 +47,29 @@ export class DocumentRegistry {
     this.state().documents.some((d) => d.injector.get(DiagramDocument).dirty()),
   );
 
-  /** Opens an empty document and makes it the active one. */
-  open(): OpenDocument {
+  /**
+   * Opens a document and makes it the active one: an empty one, or with `diagram` (a restored
+   * draft, unsaved, under `name`). `id` keeps a restored document's id, so it writes its draft under
+   * the same key; without one, a new id is made that no open document has and that a draft left
+   * by an earlier session is not likely to have.
+   */
+  open(options: { id?: string; diagram?: Diagram; name?: string } = {}): OpenDocument {
+    const id = options.id ?? newDocumentId();
+    if (this.state().documents.some((d) => d.id === id)) {
+      throw new Error(`Document ${id} is already open.`);
+    }
     const document: OpenDocument = {
-      id: `doc-${this.nextId++}`,
+      id,
       kind: 'saga',
-      injector: createEnvironmentInjector(documentProviders(), this.parent),
+      injector: createEnvironmentInjector(documentProviders(id), this.parent),
     };
+    // Nothing else asks for it, and it has to watch the document from the start.
+    document.injector.get(DraftStore);
+    if (options.diagram) {
+      document.injector
+        .get(DiagramDocument)
+        .openDraft(options.diagram, options.name ?? UNTITLED_NAME);
+    }
     this.state.update(({ documents }) => ({
       documents: [...documents, document],
       activeId: document.id,

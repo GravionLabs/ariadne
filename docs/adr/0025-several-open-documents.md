@@ -86,7 +86,10 @@ Option 4.
 6. **Drafts:** `DraftStore` is per document, writes `ariadne:draft:<id>` while the document is dirty and removes
    the key on save, close or settle. A root `DraftRecovery` scans `ariadne:draft:*` at start, lists them in the
    banner and, on Restore, opens a document with the draft's id so it keeps writing under the same key. The old
-   key `ariadne:draft` is read once.
+   key `ariadne:draft` is read once: its draft is moved to a key of a new id when found. The banner lists every draft
+   with Restore and Discard each (and Restore all / Discard all); a record that cannot be parsed is reported through
+   `AppErrors.report` and still offers Discard. Restoring a draft is `DocumentRegistry.open({ id, diagram, name })`.
+   Ids are random (`doc-<uuid>`), so a new document never writes under the key of a draft that still waits.
 7. **Shell:** the file actions (New, Open, Save, Save as, Import, the `?sample=` link), the global shortcuts and
    `beforeunload` (warns when `anyDirty()`) move from the editor to the shell. Editor-local keys (F2, `?`, N, F, E,
    C, Delete, Ctrl+Z/Y, arrows) stay in `Editor.onKeydown`. Closing a dirty document asks Save / Discard / Cancel.
