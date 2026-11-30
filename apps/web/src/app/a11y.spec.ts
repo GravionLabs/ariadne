@@ -234,6 +234,7 @@ const VIEWS: View[] = [
             className: 'OrderStateMachine',
             name: 'OrderStateMachine',
             diagram: e.store.diagram(),
+            files: [],
             locations: { states: {}, transitions: {} },
           },
         ],

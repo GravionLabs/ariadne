@@ -32,6 +32,10 @@ When a diagram names its C# file (`saga.source`), saving either one compares the
 the **Problems** panel on both files, and a quick fix on the C# or the diagram updates the diagram from the code
 or opens a diff. A diagram that cannot be read is listed there too, on its line.
 
+Import, this comparison and **Go to code** read the C# file together with the other C# files of its project: the folder
+of the nearest `.csproj` (else the workspace folder), without `bin/`, `obj/` and generated files. That is how a state
+machine behind a base class or with extension methods in another file is read.
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../images/guide/vscode-problems-dark.png">
   <img alt="The Problems panel of VS Code listing an error in a diagram that cannot be read, and a warning on both the C# and the diagram that a transition from Shipping to the final state is in the code but not in the diagram" src="../images/guide/vscode-problems-light.png">

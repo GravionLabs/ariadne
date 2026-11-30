@@ -1,5 +1,5 @@
-import { access, mkdir, readFile, writeFile } from 'node:fs/promises';
-import { dirname } from 'node:path';
+import { access, mkdir, readFile, readdir, stat, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createCSharpParser } from '@ariadne/masstransit';
 import { Io, PNG_FONTS, run } from './cli';
@@ -20,6 +20,16 @@ const io: Io = {
       () => true,
       () => false,
     ),
+  list: async (path) => {
+    const info = await stat(path).catch(() => undefined);
+    if (!info?.isDirectory()) return undefined;
+    const entries = await readdir(path, { withFileTypes: true });
+    return entries.map((e) => ({
+      path: join(path, e.name),
+      name: e.name,
+      directory: e.isDirectory(),
+    }));
+  },
   stdout: (text) => process.stdout.write(text),
   stderr: (text) => process.stderr.write(text),
   // The build copies the fonts next to this file, like the grammar and the runtime.

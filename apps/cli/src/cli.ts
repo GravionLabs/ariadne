@@ -16,9 +16,11 @@ import {
 } from '@ariadne/core';
 import {
   CSharpParser,
+  FolderEntry,
   ImportResult,
   SourceFile,
   diffDiagrams,
+  findCSharpFiles,
   generateSaga,
   importSagas,
 } from '@ariadne/masstransit';
@@ -32,6 +34,8 @@ export interface Io {
   readStdin(): Promise<string>;
   /** Whether a file exists (convert does not overwrite one without --force). */
   exists(path: string): Promise<boolean>;
+  /** The entries of a folder; `undefined` when the path is not a folder (import and diff take both). */
+  list(path: string): Promise<FolderEntry[] | undefined>;
   stdout(text: string): void;
   stderr(text: string): void;
   /** The C# parser; loaded on demand, because only `import` and `diff` need it. */
@@ -56,8 +60,8 @@ Usage:
   ariadne lint <file…> [--format text|json] [--max-warnings <n>]
   ariadne export <file> --format mermaid|svg|png|md [-o <file>]
   ariadne generate <file> [-o <dir>]
-  ariadne import <file.cs…> [-o <dir>] [--format yaml|json]
-  ariadne diff <file> <file.cs…> [--class <name>]
+  ariadne import <file.cs|dir…> [-o <dir>] [--format yaml|json]
+  ariadne diff <file> <file.cs|dir…> [--class <name>]
   ariadne convert <file…> --to json|yaml [-o <file|dir>] [--force] [--merge]
 
 A <file> is a diagram as *.saga.yaml or *.saga.json; - reads it from the standard input.
@@ -72,11 +76,13 @@ Commands:
             generated is reported on the standard error.
   import    Read MassTransit saga state machines from C# files and write each as a *.saga.yaml file
             (*.saga.json with --format json) into the directory given with -o (default: the
-            current one). What could not be shown is reported on the standard error, with file and
+            current one). A directory is read with every *.cs below it (not bin/, obj/, *.g.cs,
+            *.Designer.cs), so base classes and extension methods in other files are found. What could not be shown is reported on the standard error, with file and
             line. Exits with 1 if no saga is found.
   diff      Compare a diagram with the C# that implements it: missing and extra states,
             transitions, sent and published messages. Exits with 1 when they differ, so it can
-            fail a CI build. --class picks the state machine when the files have several.
+            fail a CI build. --class picks the state machine when the files have several. Takes
+            C# files and directories like import.
   convert   Write each diagram in the other container, next to the file (order.saga.yaml becomes
             order.saga.json) or to -o: a file for one input, a directory for several; the standard
             input (-) goes to -o or the standard output. The source is kept. A file that is not
@@ -334,10 +340,24 @@ async function generateCommand(args: readonly string[], io: Io): Promise<number>
 
 // ---- import and diff
 
-/** Reads the C# files and finds the sagas in them; warnings go to the standard error. */
-async function readSagas(files: readonly string[], io: Io): Promise<ImportResult> {
+/** Reads the C# files (and the C# files under the folders) and finds the sagas in them; warnings go to the standard error. */
+async function readSagas(inputs: readonly string[], io: Io): Promise<ImportResult> {
+  const files: string[] = [];
+  for (const input of inputs) {
+    const entries = await io.list(input);
+    if (entries === undefined) {
+      files.push(input);
+      continue;
+    }
+    const found = await findCSharpFiles(
+      input.replace(/(?<=.)[\\/]+$/, ''),
+      async (folder) => (await io.list(folder)) ?? [],
+    );
+    for (const w of found.warnings) io.stderr(`${w.path}: warning: ${w.message}\n`);
+    files.push(...found.paths);
+  }
   const sources: SourceFile[] = [];
-  for (const path of files) sources.push({ path, content: await read(io, path) });
+  for (const path of new Set(files)) sources.push({ path, content: await read(io, path) });
   const result = importSagas(sources, await io.csharpParser());
   for (const w of result.warnings) io.stderr(`${w.path}:${w.line}: warning: ${w.message}\n`);
   return result;
@@ -348,7 +368,9 @@ async function importCommand(args: readonly string[], io: Io): Promise<number> {
     output: { type: 'string', short: 'o' },
     format: { type: 'string' },
   });
-  if (positionals.length === 0) throw new UsageError('import needs at least one C# file.');
+  if (positionals.length === 0) {
+    throw new UsageError('import needs at least one C# file or directory.');
+  }
   const format = values.format ?? 'yaml';
   if (format !== 'yaml' && format !== 'json') {
     throw new UsageError(`Unknown import format “${format}”: use yaml or json.`);
@@ -371,7 +393,7 @@ async function diffCommand(args: readonly string[], io: Io): Promise<number> {
   const { values, positionals } = options(args, { class: { type: 'string' } });
   const [file, ...code] = positionals;
   if (!file || code.length === 0) {
-    throw new UsageError('diff needs a diagram and at least one C# file.');
+    throw new UsageError('diff needs a diagram and at least one C# file or directory.');
   }
   const diagram = await loadDiagram(io, file);
   if (!diagram) return 1;

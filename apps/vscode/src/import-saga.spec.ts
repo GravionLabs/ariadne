@@ -2,6 +2,12 @@ import * as path from 'node:path';
 import { parseDiagram } from '@ariadne/core';
 import { createNodeParser } from '@ariadne/masstransit/node';
 import { decideImport, importFromCsharp } from './import-saga';
+import { readFileSync } from 'node:fs';
+
+const sample = (name: string) =>
+  readFileSync(path.resolve(__dirname, '../../../samples/sagas/base-class', name), 'utf8');
+const fancyCode = sample('FancyStateMachine.cs');
+const auditedCode = sample('AuditedStateMachine.cs');
 
 const SOURCE = `using MassTransit;
 
@@ -35,6 +41,23 @@ describe('importFromCsharp', () => {
   const dir = path.resolve('/work/docs');
   const file = path.resolve('/work/src/Sagas/OrderStateMachine.cs');
 
+  it('finds the base class in the project and shows only the state machines of the file', async () => {
+    const fancy = path.resolve('/work/src/Sagas/FancyStateMachine.cs');
+    const audited = path.resolve('/work/src/Common/AuditedStateMachine.cs');
+    const parser = await createNodeParser();
+    const alone = importFromCsharp(fancy, fancyCode, dir, parser);
+    expect(alone.warnings.map((w) => w.message).join('\n')).toMatch(/AuditedStateMachine/);
+
+    const project = [
+      { path: audited, content: auditedCode },
+      { path: file, content: SOURCE },
+    ];
+    const { diagrams, warnings } = importFromCsharp(fancy, fancyCode, dir, parser, project);
+    expect(warnings).toEqual([]);
+    expect(diagrams.map((d) => d.className)).toEqual(['FancyStateMachine']);
+    expect(diagrams[0]!.files).toEqual([fancy]);
+    expect(diagrams[0]!.diagram.edges.some((e) => e.event === 'FancyCancelled')).toBe(true);
+  });
   it('reads the state machine into a diagram that names its C# file', async () => {
     const { diagrams, warnings } = importFromCsharp(file, SOURCE, dir, await createNodeParser());
     expect(warnings).toEqual([]);
