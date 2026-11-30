@@ -1,5 +1,7 @@
 import { Injectable, inject, signal } from '@angular/core';
-import { DocumentRegistry } from '../document-registry';
+import { DocumentRegistry, OpenDocument } from '../document-registry';
+import { DiagramStore } from '../model/diagram-store';
+import { DiagramDocument } from './diagram-document';
 import { newDocumentId } from '../document-id';
 import { AppErrors } from '../error-handler';
 import { EditorHost } from '../host/editor-host';
@@ -51,8 +53,23 @@ export class DraftRecovery {
     // A draft that could not be moved off the old key must not be found again.
     if (item.key !== draftKey(draft.id)) removeStored(item.key);
     const open = this.registry.documents().find((d) => d.id === draft.id);
-    if (open) this.registry.activate(open.id);
-    else this.registry.open({ id: draft.id, diagram: draft.diagram, name: draft.name });
+    if (open) {
+      this.registry.activate(open.id);
+      return;
+    }
+    const start = this.pristineStart();
+    this.registry.open({ id: draft.id, diagram: draft.diagram, name: draft.name });
+    if (start) this.registry.close(start.id);
+  }
+
+  /** The only open document, when it is the untouched one the app started with. */
+  private pristineStart(): OpenDocument | null {
+    const [only, ...rest] = this.registry.documents();
+    if (!only || rest.length > 0) return null;
+    const file = only.injector.get(DiagramDocument);
+    const untouched =
+      !file.dirty() && file.file() === null && !only.injector.get(DiagramStore).canUndo();
+    return untouched ? only : null;
   }
 
   /** Throws a draft away. */

@@ -300,6 +300,7 @@ describe('DraftRecovery', () => {
     leaveDraft('a', 'order.saga.yaml', serializeDiagram(saga));
     const { recovery, registry } = recover();
     const own = registry.open();
+    edit(own);
 
     recovery.restore(recovery.found()[0]);
 
@@ -311,6 +312,37 @@ describe('DraftRecovery', () => {
     expect(fileOf(doc).name()).toBe('order.saga.yaml');
     expect(fileOf(doc).dirty()).toBe(true);
     expect(fileOf(doc).file()).toEqual({ name: 'order.saga.yaml' });
+  });
+
+  it('replaces the pristine start document, so no empty tab is left', () => {
+    leaveDraft('a');
+    leaveDraft('b');
+    const { recovery, registry } = recover();
+    registry.open();
+
+    recovery.restoreAll();
+
+    expect(registry.documents().map((d) => d.id)).toEqual(['a', 'b']);
+  });
+
+  it.each([
+    ['edited', async (doc: OpenDocument) => edit(doc)],
+    [
+      'saved',
+      async (doc: OpenDocument) => {
+        fileOf(doc).newDiagram();
+        await fileOf(doc).save();
+      },
+    ],
+  ])('keeps a start document that was %s', async (_what, touch) => {
+    leaveDraft('a');
+    const { recovery, registry } = recover();
+    const start = registry.open();
+    await touch(start);
+
+    recovery.restore(recovery.found()[0]);
+
+    expect(registry.documents().map((d) => d.id)).toEqual([start.id, 'a']);
   });
 
   it('keeps the restored document writing under the same key until it is saved', async () => {
