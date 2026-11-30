@@ -17,18 +17,6 @@
       @if (slot.templates(); as templates) {
         <ng-container [ngTemplateOutlet]="templates.pills" />
       }
-      <span class="file-name" [class.dirty]="dirty()" [title]="name()">
-        <app-icon name="file" />
-        <span class="file-label">{{ name() }}</span>
-        @if (dirty()) {
-          <span
-            class="dirty-dot"
-            role="img"
-            aria-label="Unsaved changes"
-            title="Unsaved changes"
-          ></span>
-        }
-      </span>
       <button
         type="button"
         class="menu-button collapse-a theme-toggle"

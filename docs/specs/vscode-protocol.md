@@ -74,6 +74,6 @@ from the workbench; the node and status colours stay Ariadne's.
   `default-src 'none'`; scripts by nonce and `'wasm-unsafe-eval'`; styles from the extension and
   inline (f-flow sets styles at run time); images, fonts and `fetch` only from the extension.
 - **No service worker** (the app has none).
-- **Embedded mode** (`EditorHost.embedded`): no file actions, export menu, file name, theme toggle
+- **Embedded mode** (`EditorHost.embedded`): no file actions, export menu, tab bar, theme toggle
   or undo/redo buttons; the editor's own undo history is off and Ctrl+Z, Ctrl+S, Ctrl+O are left to
   VS Code, which undoes and saves the document.

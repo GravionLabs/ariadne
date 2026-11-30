@@ -57,25 +57,35 @@ describe('App', () => {
     expect(el.querySelector('app-editor .topbar')).toBeNull();
   });
 
-  it('shows the name of the active document in the toolbar and marks unsaved changes', async () => {
+  it('shows the name of the active document and its unsaved marker in the tab bar only', async () => {
     const registry = TestBed.inject(DocumentRegistry);
     const first = registry.open();
     const second = registry.open();
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
     const el = fixture.nativeElement as HTMLElement;
-    const chip = () => el.querySelector('app-toolbar .file-name');
-    expect(chip()?.textContent?.trim()).toBe('untitled.saga.yaml');
-    expect(chip()?.querySelector('[aria-label="Unsaved changes"]')).toBeNull();
-    second.injector.get(DiagramDocument).openSample(emptyDiagram(), 'order.saga.yaml');
-    await fixture.whenStable();
-    fixture.detectChanges();
-    expect(chip()?.textContent?.trim()).toBe('order.saga.yaml');
-    expect(chip()?.querySelector('[aria-label="Unsaved changes"]')).toBeTruthy();
+    const tab = () => el.querySelector('app-tab-bar .tab.active');
+    const refresh = async () => {
+      await fixture.whenStable();
+      fixture.detectChanges();
+    };
+    expect(el.querySelector('app-toolbar .file-name')).toBeNull();
+    expect(tab()?.querySelector('.tab-name')?.textContent?.trim()).toBe('untitled.saga.yaml');
+    expect(tab()?.querySelector('.dirty-dot')).toBeNull();
+    const document2 = second.injector.get(DiagramDocument);
+    document2.openSample(emptyDiagram(), 'order.saga.yaml');
+    await refresh();
+    expect(tab()?.querySelector('.tab-name')?.textContent?.trim()).toBe('order.saga.yaml');
+    expect(tab()?.querySelector('.dirty-dot')).toBeTruthy();
     registry.activate(first.id);
-    await fixture.whenStable();
-    fixture.detectChanges();
-    expect(chip()?.textContent?.trim()).toBe('untitled.saga.yaml');
+    await refresh();
+    expect(tab()?.querySelector('.tab-name')?.textContent?.trim()).toBe('untitled.saga.yaml');
+    expect(tab()?.querySelector('.dirty-dot')).toBeNull();
+    registry.activate(second.id);
+    document2.newDiagram();
+    await refresh();
+    expect(tab()?.querySelector('.tab-name')?.textContent?.trim()).toBe('untitled.saga.yaml');
+    expect(tab()?.querySelector('.dirty-dot')).toBeNull();
   });
 
   describe('leaving the page', () => {
