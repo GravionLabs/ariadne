@@ -4,6 +4,7 @@
 - Date: 2026-10-03
 - Issues: #68, #69, #70, #71, #74, #76
 - Builds on: [ADR 0001](0001-flow-editor-foundations.md) (decision 1: the app owns the state in `DiagramStore`)
+- See also: [ADR 0025](0025-several-open-documents.md) (several open documents: one injector per document, so the root stores below become per-document)
 
 ## Context
 
