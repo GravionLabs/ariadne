@@ -11,7 +11,7 @@ describe('WalkthroughStore', () => {
   let diagram: DiagramStore;
 
   beforeEach(() => {
-    TestBed.configureTestingModule({ providers: [WalkthroughStore, ...provideDocument()] });
+    TestBed.configureTestingModule({ providers: provideDocument() });
     diagram = TestBed.inject(DiagramStore);
     walk = TestBed.inject(WalkthroughStore);
     diagram.load(parseDiagram(orderSaga));

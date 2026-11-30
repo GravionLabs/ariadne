@@ -2,6 +2,7 @@ import { CdkConnectedOverlay } from '@angular/cdk/overlay';
 import { NgTemplateOutlet } from '@angular/common';
 import {
   Component,
+  DestroyRef,
   ElementRef,
   Injector,
   TemplateRef,
@@ -35,6 +36,7 @@ import { ToolbarSlot } from '../toolbar-slot';
 import { ADD_POSITIONS, AddStepButton, NewStep } from './add-step-button';
 import { DiagramDetails } from './diagram-details';
 import { DiagramLayout } from './diagram-layout';
+import { DocumentView, Viewport } from './document-view';
 import { EditorStore } from './editor-store';
 import { PathPanel } from './path-panel';
 import { LayoutMenu } from './layout-menu';
@@ -113,10 +115,6 @@ const OBSCURING =
     // placed through fNodePosition, and the check misfires while the canvas pans or zooms (a 150 ms
     // CSS transition on the canvas, so every node reads as displaced by the length of the move).
     provideFFlow({ diagnostics: { maxNodePositionDrift: 0 } }, withA11y()),
-    DiagramLayout,
-    EditorStore,
-    PathStore,
-    WalkthroughStore,
   ],
   host: {
     '(window:keydown)': 'onKeydown($event)',
@@ -131,6 +129,7 @@ export class Editor {
   protected readonly ui = inject(EditorStore);
   protected readonly walk = inject(WalkthroughStore);
   protected readonly path = inject(PathStore);
+  private readonly view = inject(DocumentView);
   /** Walking through the saga or looking at a path: the diagram is read-only. */
   protected readonly walking = computed(() => this.walk.active() || this.path.active());
   protected readonly shortcutsDialog = viewChild.required(ShortcutsDialog);
@@ -154,7 +153,11 @@ export class Editor {
   private readonly canvasScale = signal(1);
   protected readonly gridVisible = computed(() => this.grid.visibleAt(this.canvasScale()));
   /** The layout options seen by the last relayout; a change means the whole graph moved. */
-  private lastLayoutKey: string | null = null;
+  private lastLayoutKey: string | null = this.view.layoutKey();
+  /** Where the canvas was left, applied when it is created; 
+ull for a first show (fit). */
+  protected readonly restored = this.view.viewport();
+  private lastViewport: Viewport | null = this.restored;
 
   /**
    * Everything that re-arranges the whole diagram, as one comparable value. Editing nodes or
@@ -234,6 +237,7 @@ export class Editor {
   constructor() {
     // Earlier versions kept view mode across sessions; the editor now always opens in edit mode.
     forget('hide-insert');
+    inject(DestroyRef).onDestroy(() => this.rememberView());
     // Runs after every relayout: fit or select once the new geometry is on the canvas.
     effect((onCleanup) => {
       this.layout.positions();
@@ -314,12 +318,38 @@ export class Editor {
     });
   }
 
+  /** The canvas is gone with the editor: what it showed is kept for the next one. */
+  private rememberView(): void {
+    const transform = this.canvas()?.transform;
+    const viewport = transform
+      ? {
+          scale: transform.scale,
+          position: {
+            x: transform.position.x + transform.scaledPosition.x,
+            y: transform.position.y + transform.scaledPosition.y,
+          },
+        }
+      : this.lastViewport;
+    this.view.remember(viewport, this.lastLayoutKey);
+  }
+
   protected onCanvasChange(event: FCanvasChangeEvent): void {
     this.canvasScale.set(event.scale);
+    this.lastViewport = { scale: event.scale, position: { ...event.position } };
   }
 
   protected onFirstRender(): void {
-    this.fitToScreen(false);
+    if (!this.restored) {
+      this.fitToScreen(false);
+      return;
+    }
+    // A remount: the viewport comes back as it was, the canvas selection is not part of it.
+    const nodes = new Set(this.store.nodes().map((n) => n.id));
+    const edges = new Set(this.store.edges().map((e) => e.id));
+    const { nodeIds, edgeIds } = this.ui.selection();
+    const selected = [nodeIds.filter((id) => nodes.has(id)), edgeIds.filter((id) => edges.has(id))];
+    if (selected[0].length + selected[1].length > 0)
+      this.flow()?.select(selected[0], selected[1], false);
   }
 
   /** "+" after a state: the picked state follows it. */
@@ -594,7 +624,7 @@ export class Editor {
   }
 
   /** The panel on the left of the canvas: the message catalog, the walkthrough or a path. */
-  protected readonly leftPanel = signal<'messages' | 'walkthrough' | 'path' | null>(null);
+  protected readonly leftPanel = this.view.leftPanel;
 
   /** The panels that open on the left; in a host they are buttons of the toolbox. */
   protected readonly panels = [
@@ -624,7 +654,7 @@ export class Editor {
   protected toggleMessages(): void {
     const opening = this.leftPanel() !== 'messages';
     this.closeLeftPanel();
-    if (opening) this.leftPanel.set('messages');
+    if (opening) this.view.setLeftPanel('messages');
   }
 
   protected toggleWalkthrough(): void {
@@ -632,7 +662,7 @@ export class Editor {
     this.closeLeftPanel();
     if (!opening) return;
     this.walk.start();
-    this.leftPanel.set('walkthrough');
+    this.view.setLeftPanel('walkthrough');
   }
 
   protected togglePath(): void {
@@ -640,7 +670,7 @@ export class Editor {
     this.closeLeftPanel();
     if (!opening) return;
     this.path.start();
-    this.leftPanel.set('path');
+    this.view.setLeftPanel('path');
   }
 
   /** Closes whichever panel is open; leaving a walkthrough or a path ends it and lets the diagram go. */
@@ -650,7 +680,7 @@ export class Editor {
       this.path.stop();
       this.ui.clearHighlight();
     }
-    this.leftPanel.set(null);
+    this.view.setLeftPanel(null);
   }
 
   protected toggleSource(): void {

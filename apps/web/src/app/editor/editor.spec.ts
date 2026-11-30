@@ -1,4 +1,5 @@
 import { provideDocument } from '../testing/document';
+import { DebugElement } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import {
@@ -20,7 +21,9 @@ import { Toolbar } from '../toolbar';
 import { Editor } from './editor';
 import { SIDES } from './node-card';
 import { EFConnectableSide } from '@foblex/flow';
+import { DocumentView } from './document-view';
 import { EditorStore } from './editor-store';
+import { WalkthroughStore } from './walkthrough-store';
 import { EditorHost } from '../host/editor-host';
 import './native-dialog.testing';
 import { parseDiagram, serializeDiagram } from '@ariadne/core';
@@ -2514,6 +2517,69 @@ edges:
     store.appendNode(store.nodes()[0].id, 'state');
     await flush();
     expect(fits()).toBe(2);
+  });
+
+  describe('a remount (a tab switch) of the same document', () => {
+    const canvasOf = (fixture: { debugElement: DebugElement }) =>
+      fixture.debugElement.query(By.directive(FCanvasComponent))
+        .componentInstance as FCanvasComponent;
+
+    it('comes back with the selection, the panel, the zoom and the position, and does not fit', async () => {
+      const { fixture, el, store, settle, select } = await setup();
+      const view = TestBed.inject(DocumentView);
+      const ui = TestBed.inject(EditorStore);
+      // Only a first show fits: nothing was shown before, so nothing is remembered yet.
+      expect(view.viewport()).toBeNull();
+      store.appendNode('start-1', 'state');
+      await settle();
+      await select(['state-1']);
+      [...el.querySelectorAll<HTMLButtonElement>('.menu-button')]
+        .find((b) => b.textContent?.trim() === 'Messages')!
+        .click();
+      await settle();
+      const canvas = canvasOf(fixture);
+      canvas.transform.scale = 0.6;
+      canvas.transform.position = { x: 40, y: -20 };
+
+      fixture.destroy();
+      expect(view.viewport()).toEqual({ scale: 0.6, position: { x: 40, y: -20 } });
+
+      const fit = vi.spyOn(FCanvasComponent.prototype, 'fitToScreen');
+      const again = TestBed.createComponent(Editor);
+      again.nativeElement.prepend(el.querySelector('app-toolbar') ?? '');
+      for (let i = 0; i < 3; i++) {
+        await again.whenStable();
+        again.detectChanges();
+      }
+      await new Promise((resolve) => setTimeout(resolve));
+
+      expect(ui.nodeIds()).toEqual(['state-1']);
+      expect(view.leftPanel()).toBe('messages');
+      expect(again.nativeElement.querySelector('app-catalog-panel')).not.toBeNull();
+      expect(canvasOf(again).transform.scale).toBe(0.6);
+      expect(canvasOf(again).transform.position).toEqual({ x: 40, y: -20 });
+      expect(ui.fitPending()).toBe(false);
+      expect(fit).not.toHaveBeenCalled();
+      fit.mockRestore();
+    });
+
+    it('keeps a walkthrough that was running', async () => {
+      const { fixture, el, settle } = await setup();
+      [...el.querySelectorAll<HTMLButtonElement>('.menu-button')]
+        .find((b) => b.textContent?.trim() === 'Walkthrough')!
+        .click();
+      await settle();
+      const walk = TestBed.inject(WalkthroughStore);
+      expect(walk.active()).toBe(true);
+      fixture.destroy();
+
+      const again = TestBed.createComponent(Editor);
+      again.detectChanges();
+      await again.whenStable();
+      again.detectChanges();
+      expect(walk.active()).toBe(true);
+      expect(again.nativeElement.querySelector('app-walkthrough-panel')).not.toBeNull();
+    });
   });
 
   it('offers to add the initial state when the diagram is empty', async () => {

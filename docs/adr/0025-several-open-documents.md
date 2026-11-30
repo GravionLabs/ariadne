@@ -62,14 +62,19 @@ Option 4.
    and by the specs, in `apps/web/src/app/testing/document.ts`):
    - `DiagramStore`, `DiagramDocument`, `DiagramExport` (no longer `providedIn: 'root'`);
    - `DraftStore`, one per document (see 6);
-   - the editor state: `EditorStore`, `PathStore`, `WalkthroughStore`, and the viewport, as a new `DocumentView`
-     store (`{ viewport, layoutKey }`). They were provided by `Editor` and died with it on a switch; selection, open
-     panels, a running walkthrough or path and the zoom/pan now survive it. `Editor` writes the viewport into
-     `DocumentView` when it is destroyed and applies it on the next mount instead of fitting. A fresh document, or a
-     layout change, still fits (`EditorStore.fitPending`); a remount never requests a fit.
+   - the editor state: `EditorStore`, `PathStore`, `WalkthroughStore`, `DiagramLayout` and a new `DocumentView`
+     store (`{ viewport, layoutKey, leftPanel }`). They were provided by `Editor` and died with it on a switch;
+     selection, the open left panel, a running walkthrough or path, the unfolded descriptions and the zoom/pan now
+     survive it. `DiagramLayout` moves because it holds state (`expanded`, the unfolded descriptions), and
+     `leftPanel` because it must agree with the walkthrough or path that is running. `Editor` writes the viewport
+     and the layout key into `DocumentView` when it is destroyed and applies them on the next mount (the viewport
+     as the canvas's `position` and `scale`) instead of fitting; the canvas selection is set again from
+     `EditorStore`. A fresh document (`viewport` is `null`), or a layout change, still fits
+     (`EditorStore.fitPending`); a remount never requests a fit.
 
    What stays as it is: `SourceSync` (provided by the source panel, which is recreated; its text is derived from
-   the store) and `DiagramLayout` (provided by the editor unless it turns out to hold state).
+   the store). The grid preference and the toolbar slot stay in the root; the editor re-registers its toolbar
+   controls on every mount.
 
 4. **What stays in the root injector:** `DocumentRegistry`, `FileStorage`, `EditorHost`, `Theme`, `AppErrors`,
    `DraftRecovery` (see 6). `withUndoRedo` reads `EditorHost` for its history limit; that resolves unchanged from a
