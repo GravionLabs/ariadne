@@ -121,6 +121,8 @@ describe('DocumentRegistry', () => {
     registry.close(b.id);
     expect(registry.documents()).toEqual([a, c]);
     expect(registry.active()).toBe(c);
+    // Destroyed after the next render, once no view of it is left.
+    TestBed.tick();
     expect(() => b.injector.get(DiagramStore)).toThrow(/destroyed/i);
 
     registry.close(a.id);

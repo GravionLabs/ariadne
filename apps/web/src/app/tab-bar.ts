@@ -10,6 +10,7 @@ import {
   viewChildren,
 } from '@angular/core';
 import { DocumentRegistry } from './document-registry';
+import { documentShortcutCode } from './document-shortcut';
 import { EditorHost } from './host/editor-host';
 import { Icon } from './editor/icon';
 import { DiagramDocument } from './storage/diagram-document';
@@ -19,6 +20,7 @@ import { UnsavedDialog } from './unsaved-dialog';
 @Component({
   selector: 'app-tab-bar',
   imports: [Icon, UnsavedDialog],
+  host: { '(window:keydown)': 'onWindowKeydown($event)' },
   templateUrl: './tab-bar.html',
   styleUrl: './tab-bar.scss',
 })
@@ -81,6 +83,35 @@ export class TabBar {
     if (this.registry.documents().length === 0) this.registry.open();
     this.focusId.set(this.registry.activeId());
     afterNextRender(() => this.tab(this.focusId())?.focus(), { injector: this.injector });
+  }
+
+  /**
+   * Alt+1..8 show tab n, Alt+9 the last tab (as in browsers), Alt+PageUp / Alt+PageDown the previous
+   * / next one (around the ends), Alt+W closes the active tab.
+   */
+  protected onWindowKeydown(event: KeyboardEvent): void {
+    if (this.embedded) return;
+    const code = documentShortcutCode(event);
+    if (!code) return;
+    const ids = this.registry.documents().map((d) => d.id);
+    const current = this.registry.activeId();
+    let target: string | undefined;
+    const digit = /^Digit([1-9])$/.exec(code);
+    if (digit) {
+      const n = Number(digit[1]);
+      target = n === 9 ? ids[ids.length - 1] : ids[n - 1];
+    } else if (code === 'PageUp' || code === 'PageDown') {
+      const step = code === 'PageUp' ? -1 : 1;
+      target = ids[(ids.indexOf(current ?? '') + step + ids.length) % ids.length];
+    } else if (code === 'KeyW') {
+      event.preventDefault();
+      if (current) void this.close(current);
+      return;
+    } else {
+      return;
+    }
+    event.preventDefault();
+    if (target) this.activate(target);
   }
 
   protected onKeydown(event: KeyboardEvent, id: string): void {

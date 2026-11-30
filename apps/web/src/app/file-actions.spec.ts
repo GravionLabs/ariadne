@@ -354,6 +354,110 @@ describe('The file actions of the shell', () => {
     });
   });
 
+  describe('Document shortcuts (Alt)', () => {
+    const press = (code: string, init: KeyboardEventInit = {}, target: EventTarget = window) => {
+      const event = new KeyboardEvent('keydown', {
+        code,
+        altKey: true,
+        bubbles: true,
+        cancelable: true,
+        ...init,
+      });
+      target.dispatchEvent(event);
+      return event;
+    };
+
+    async function threeTabs() {
+      const ctx = await render();
+      ctx.registry.open();
+      ctx.registry.open();
+      await ctx.settle();
+      return { ...ctx, ids: ctx.registry.documents().map((d) => d.id) };
+    }
+
+    it('switch to tab n with Alt+1..9, by code (Option+key types a character on macOS)', async () => {
+      const { registry, settle, ids } = await threeTabs();
+      expect(press('Digit1', { key: '¡' }).defaultPrevented).toBe(true);
+      expect(registry.activeId()).toBe(ids[0]);
+      press('Digit2');
+      expect(registry.activeId()).toBe(ids[1]);
+      press('Digit9');
+      expect(registry.activeId()).toBe(ids[2]);
+      press('Digit8');
+      expect(registry.activeId()).toBe(ids[2]);
+      await settle();
+    });
+
+    it('step to the previous and next tab with Alt+PageUp and Alt+PageDown, around the ends', async () => {
+      const { registry, ids } = await threeTabs();
+      press('PageDown');
+      expect(registry.activeId()).toBe(ids[0]);
+      press('PageUp');
+      expect(registry.activeId()).toBe(ids[2]);
+      press('PageUp');
+      expect(registry.activeId()).toBe(ids[1]);
+    });
+
+    it('close the active tab with Alt+W; a tab with unsaved changes asks first', async () => {
+      const { el, registry, settle, ids, active } = await threeTabs();
+      press('KeyW');
+      await settle();
+      expect(registry.documents().map((d) => d.id)).toEqual([ids[0], ids[1]]);
+      active().openSample(emptyDiagram(), 'a.saga.yaml');
+      await settle();
+      press('KeyW');
+      await settle();
+      const dialog = el.querySelector<HTMLDialogElement>('app-unsaved-dialog dialog')!;
+      expect(dialog.open).toBe(true);
+      expect(registry.documents()).toHaveLength(2);
+      [...dialog.querySelectorAll<HTMLButtonElement>('button')]
+        .find((b) => b.textContent?.trim() === 'Discard')!
+        .click();
+      await settle();
+      expect(registry.documents()).toHaveLength(1);
+    });
+
+    it('open the New dialog with Alt+N', async () => {
+      const { el, settle } = await render();
+      expect(press('KeyN').defaultPrevented).toBe(true);
+      await settle();
+      expect(el.querySelector('app-new-diagram-dialog dialog[open]')).toBeTruthy();
+    });
+
+    it('do nothing in a text field, with another modifier, or while a dialog is open', async () => {
+      const { el, registry, settle, ids } = await threeTabs();
+      const field = document.createElement('input');
+      el.append(field);
+      for (const code of ['Digit1', 'PageUp', 'KeyW', 'KeyN']) {
+        expect(press(code, {}, field).defaultPrevented).toBe(false);
+        expect(press(code, { ctrlKey: true }).defaultPrevented).toBe(false);
+        expect(press(code, { shiftKey: true }).defaultPrevented).toBe(false);
+      }
+      await settle();
+      expect(registry.activeId()).toBe(ids[2]);
+      expect(registry.documents()).toHaveLength(3);
+      expect(el.querySelector('dialog[open]')).toBeNull();
+      press('KeyN');
+      await settle();
+      expect(press('Digit1').defaultPrevented).toBe(false);
+      expect(registry.activeId()).toBe(ids[2]);
+    });
+
+    it('do nothing inside VS Code (embedded)', async () => {
+      const { el, registry, settle } = await render({ embedded: true });
+      registry.open();
+      await settle();
+      const before = registry.activeId();
+      for (const code of ['Digit1', 'PageUp', 'KeyW', 'KeyN']) {
+        expect(press(code).defaultPrevented).toBe(false);
+      }
+      await settle();
+      expect(registry.activeId()).toBe(before);
+      expect(registry.documents()).toHaveLength(2);
+      expect(el.querySelector('dialog[open]')).toBeNull();
+    });
+  });
+
   describe('inside VS Code (embedded)', () => {
     it('has no file actions and no tab bar, and leaves Ctrl+S and the address to the host', async () => {
       const { el, tabs } = await render({ embedded: true, start: '?sample=order' });

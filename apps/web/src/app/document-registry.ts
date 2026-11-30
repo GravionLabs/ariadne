@@ -2,6 +2,7 @@ import {
   EnvironmentInjector,
   Injectable,
   ProviderToken,
+  afterNextRender,
   computed,
   createEnvironmentInjector,
   inject,
@@ -91,7 +92,9 @@ export class DocumentRegistry {
     const rest = documents.filter((d) => d.id !== id);
     const next = activeId === id ? (rest[Math.min(index, rest.length - 1)]?.id ?? null) : activeId;
     this.state.set({ documents: rest, activeId: next });
-    documents[index].injector.destroy();
+    // The editor of the closed document is still mounted until the next render; destroying its
+    // injector first makes the editor read destroyed stores.
+    afterNextRender(() => documents[index].injector.destroy(), { injector: this.parent });
   }
 
   /** The active document's instance of `token`; a root consumer reads document state through this. */
