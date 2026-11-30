@@ -5,7 +5,7 @@ import { DocumentRegistry } from './document-registry';
 import { TabBar } from './tab-bar';
 import { By } from '@angular/platform-browser';
 import { FCanvasComponent, FDraggableDirective, FSelectionChangeEvent } from '@foblex/flow';
-import { parseDiagram } from '@ariadne/core';
+import { emptyDiagram, parseDiagram } from '@ariadne/core';
 import type { ImportResult } from '@ariadne/masstransit';
 import orderYaml from '../../../../docs/examples/order.saga.yaml';
 import { CODE_EDITOR_FACTORY } from './editor/code-editor';
@@ -19,6 +19,8 @@ import './editor/native-dialog.testing';
 import { CSHARP_IMPORTER } from './import/csharp-parser';
 import { DiagramStore } from './model/diagram-store';
 import { DiagramDocument } from './storage/diagram-document';
+import { DraftBanner } from './draft-banner';
+import { DRAFT_PREFIX, writeDraft } from './storage/draft-store';
 import { FileStorage } from './storage/file-storage';
 import { axeFindings } from './testing/axe';
 import { Theme, ThemeName } from './theme';
@@ -334,6 +336,47 @@ describe('accessibility of the tab bar', () => {
 
   it('has controls of at least 24×24 px', async () => {
     const el = await openTabs();
+    expect(smallTargets(el)).toEqual([]);
+  });
+});
+
+describe('accessibility of the draft banner with several drafts', () => {
+  async function openBanner() {
+    localStorage.clear();
+    for (const [id, name] of [
+      ['a', 'order.saga.yaml'],
+      ['b', 'payment.saga.yaml'],
+    ]) {
+      writeDraft(id, {
+        diagram: emptyDiagram(),
+        name,
+        savedAt: '2026-10-04T10:00:00.000Z',
+      });
+    }
+    localStorage.setItem(`${DRAFT_PREFIX}broken`, 'oops {');
+    await TestBed.configureTestingModule({
+      imports: [DraftBanner],
+      providers: [{ provide: FileStorage, useValue: {} }],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(DraftBanner);
+    await fixture.whenStable();
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  it.each(THEMES)('has no serious axe findings, %s theme', async (theme) => {
+    const el = await openBanner();
+    TestBed.inject(Theme).setHost(theme);
+    await TestBed.inject(ApplicationRef).whenStable();
+    expect(el.querySelectorAll('li')).toHaveLength(3);
+    expect(await axeFindings()).toEqual([]);
+  });
+
+  it('names each button after its draft and has controls of at least 24×24 px', async () => {
+    const el = await openBanner();
+    const labels = [...el.querySelectorAll('button')].map((b) => b.getAttribute('aria-label'));
+    expect(labels).toEqual(
+      expect.arrayContaining(['Restore order.saga.yaml', 'Discard payment.saga.yaml']),
+    );
     expect(smallTargets(el)).toEqual([]);
   });
 });

@@ -4,6 +4,8 @@ import type { EditorMessage, HostMessage } from '@ariadne/editor-protocol';
 import orderYaml from '../../../../../docs/examples/order.saga.yaml';
 import { DocumentRegistry } from '../document-registry';
 import { DiagramStore } from '../model/diagram-store';
+import { FileStorage } from '../storage/file-storage';
+import { NoFileStorage } from '../storage/no-file-storage';
 import { Theme } from '../theme';
 import { EditorHost } from './editor-host';
 import { EmbeddedSync } from './embedded-sync';
@@ -13,6 +15,7 @@ function setup(embedded = true) {
   let handler: (message: HostMessage) => void = () => {};
   TestBed.configureTestingModule({
     providers: [
+      { provide: FileStorage, useClass: NoFileStorage },
       {
         provide: EditorHost,
         useValue: {

@@ -1,14 +1,43 @@
-@if (drafts(); as store) {
-  @if (store.found(); as draft) {
-    <div class="banner" role="status">
-      <span class="text">
-        Unsaved changes to <strong>{{ draft.name }}</strong> from
-        {{ draft.savedAt | date: 'medium' }} were found.
-      </span>
-      <div class="actions">
-        <button type="button" class="primary" (click)="store.restore()">Restore</button>
-        <button type="button" (click)="store.discard()">Discard</button>
+@if (recovery.found().length > 0) {
+  <section class="banner" role="status" aria-label="Unsaved changes from an earlier session">
+    <ul class="list">
+      @for (item of recovery.found(); track item.key) {
+        <li class="item">
+          <span class="text">
+            @if (item.draft; as draft) {
+              Unsaved changes to <strong>{{ draft.name }}</strong> from
+              {{ draft.savedAt | date: 'medium' }} were found.
+            } @else {
+              A saved draft could not be read.
+            }
+          </span>
+          <span class="actions">
+            @if (item.draft; as draft) {
+              <button
+                type="button"
+                class="primary"
+                [attr.aria-label]="'Restore ' + draft.name"
+                (click)="recovery.restore(item)"
+              >
+                Restore
+              </button>
+            }
+            <button
+              type="button"
+              [attr.aria-label]="'Discard ' + (item.draft?.name ?? 'the unreadable draft')"
+              (click)="recovery.discard(item)"
+            >
+              Discard
+            </button>
+          </span>
+        </li>
+      }
+    </ul>
+    @if (recovery.found().length > 1) {
+      <div class="all">
+        <button type="button" class="primary" (click)="recovery.restoreAll()">Restore all</button>
+        <button type="button" (click)="recovery.discardAll()">Discard all</button>
       </div>
-    </div>
-  }
+    }
+  </section>
 }

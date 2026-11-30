@@ -1,6 +1,7 @@
 import { NgComponentOutlet } from '@angular/common';
 import { Component, EnvironmentInjector, ProviderToken, inject } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { emptyDiagram } from '@ariadne/core';
 import { DiagramExport } from './export/diagram-export';
 import { DocumentRegistry } from './document-registry';
 import { DiagramLayout } from './editor/diagram-layout';
@@ -133,6 +134,24 @@ describe('DocumentRegistry', () => {
     const b = registry.open();
     registry.close(a.id);
     expect(registry.active()).toBe(b);
+  });
+
+  it('opens a restored document with its own id, diagram and name, unsaved', () => {
+    const saga = { ...emptyDiagram(), name: 'Recovered' };
+    const a = registry.open({ id: 'kept', diagram: saga, name: 'order.saga.yaml' });
+    expect(a.id).toBe('kept');
+    expect(registry.activeId()).toBe('kept');
+    expect(storeOf('kept').diagram()).toEqual(saga);
+    const doc = a.injector.get(DiagramDocument);
+    expect(doc.name()).toBe('order.saga.yaml');
+    expect(doc.dirty()).toBe(true);
+  });
+
+  it('makes ids that differ from each other, and refuses an id that is open', () => {
+    const ids = [registry.open().id, registry.open().id];
+    expect(new Set(ids).size).toBe(2);
+    expect(() => registry.open({ id: ids[0] })).toThrow(/already open/);
+    expect(registry.documents()).toHaveLength(2);
   });
 
   it('activate ignores an unknown id', () => {
