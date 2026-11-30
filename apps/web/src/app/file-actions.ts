@@ -1,5 +1,6 @@
 import { Component, computed, inject, viewChild } from '@angular/core';
 import { DocumentRegistry, OpenDocument } from './document-registry';
+import { documentShortcutCode } from './document-shortcut';
 import { DocumentStart } from './document-start';
 import { Icon } from './editor/icon';
 import { ImportDialog } from './editor/import-dialog';
@@ -115,7 +116,14 @@ export class FileActions {
   }
 
   protected onKeydown(event: KeyboardEvent): void {
-    if (this.embedded || !(event.ctrlKey || event.metaKey)) return;
+    if (this.embedded) return;
+    // Alt+N: the same as New; the tab keys are the tab bar's.
+    if (documentShortcutCode(event) === 'KeyN') {
+      void this.newDiagram();
+      event.preventDefault();
+      return;
+    }
+    if (!(event.ctrlKey || event.metaKey)) return;
     const key = event.key?.toLowerCase();
     if (key !== 's' && key !== 'o') return;
     // The field the user is in applies its edit first.

@@ -154,6 +154,7 @@ describe('DraftStore', () => {
     edit(b);
 
     registry.close(a.id);
+    TestBed.tick();
 
     expect(storedKeys()).toEqual([draftKey(b.id)]);
   });

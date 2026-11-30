@@ -21,6 +21,16 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
     ],
   },
   {
+    title: 'Documents',
+    shortcuts: [
+      { keys: 'Alt+1..8', does: 'Show the tab with that number' },
+      { keys: 'Alt+9', does: 'Show the last tab' },
+      { keys: 'Alt+PageUp, Alt+PageDown', does: 'Show the previous or next tab' },
+      { keys: 'Alt+W', does: 'Close the tab (asks first when it has unsaved changes)' },
+      { keys: 'Alt+N', does: 'New diagram, in a new tab' },
+    ],
+  },
+  {
     title: 'Edit',
     shortcuts: [
       { keys: 'Ctrl+Z', does: 'Undo' },

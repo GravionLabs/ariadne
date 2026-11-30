@@ -101,7 +101,7 @@ Option 4.
    `TemplateRef`s it registers on creation and clears on destruction; the templates keep the editor's injector. The
    embedded build has no toolbar.
 8. **Tab shortcuts**, matched on `event.code` (so macOS Option+key, which produces a character, still works):
-   `Alt+1..9` switch to tab n, `Alt+PageUp` / `Alt+PageDown` previous / next, `Alt+W` close, `Alt+N` new.
+   `Alt+1..8` switch to tab n, `Alt+9` to the last tab, `Alt+PageUp` / `Alt+PageDown` previous / next, `Alt+W` close, `Alt+N` new.
    Browsers reserve `Ctrl+N`, `Ctrl+W`, `Ctrl+Shift+W`, `Ctrl+PageUp/PageDown` and `Ctrl+1..9`; a page cannot
    prevent them, so they are not used. None of the Alt keys fires inside a text field. `Ctrl+S`, `Ctrl+Shift+S` and
    `Ctrl+O` stay.
