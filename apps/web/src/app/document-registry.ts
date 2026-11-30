@@ -8,7 +8,7 @@ import {
   signal,
 } from '@angular/core';
 import { DiagramDocument } from './storage/diagram-document';
-import { provideDocument } from './testing/document';
+import { documentProviders } from './document-providers';
 
 /** One open document. Its stores live in `injector` and die with it. */
 export interface OpenDocument {
@@ -49,7 +49,7 @@ export class DocumentRegistry {
     const document: OpenDocument = {
       id: `doc-${this.nextId++}`,
       kind: 'saga',
-      injector: createEnvironmentInjector(provideDocument(), this.parent),
+      injector: createEnvironmentInjector(documentProviders(), this.parent),
     };
     this.state.update(({ documents }) => ({
       documents: [...documents, document],
