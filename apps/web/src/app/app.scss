@@ -1,4 +1,11 @@
 :host {
-  display: block;
+  display: flex;
+  flex-direction: column;
   height: 100vh;
+}
+
+// The editor fills what the tab bar leaves.
+.stage {
+  flex: 1;
+  min-height: 0;
 }

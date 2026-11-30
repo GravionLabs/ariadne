@@ -76,6 +76,12 @@ with its line and column and the diagram keeps its last valid state.
   <img alt="The Source panel beside the diagram. A mistake in the YAML, a node type that is not one (starting), is underlined where it is, and the panel under the text names it while the diagram keeps its last valid state" src="../images/guide/source-error-light.png">
 </picture>
 
+## The tab bar
+
+A tab above the editor shows the open file, with a dot while it has unsaved changes. Close it with its
+close button, a middle click or `Delete` (`←`/`→`, `Home` and `End` move between tabs); an unsaved file
+asks first. Closing the last tab leaves an empty untitled file.
+
 ## Next
 
 [Modelling sagas](modelling.md)

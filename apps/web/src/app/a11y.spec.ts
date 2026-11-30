@@ -1,5 +1,8 @@
 import { provideDocument } from './testing/document';
 import { TestBed } from '@angular/core/testing';
+import { ApplicationRef } from '@angular/core';
+import { DocumentRegistry } from './document-registry';
+import { TabBar } from './tab-bar';
 import { By } from '@angular/platform-browser';
 import { FCanvasComponent, FDraggableDirective, FSelectionChangeEvent } from '@foblex/flow';
 import { parseDiagram } from '@ariadne/core';
@@ -14,6 +17,7 @@ import { SamplesDialog } from './editor/samples-dialog';
 import './editor/native-dialog.testing';
 import { CSHARP_IMPORTER } from './import/csharp-parser';
 import { DiagramStore } from './model/diagram-store';
+import { DiagramDocument } from './storage/diagram-document';
 import { FileStorage } from './storage/file-storage';
 import { axeFindings } from './testing/axe';
 import { Theme, ThemeName } from './theme';
@@ -286,6 +290,38 @@ describe.each(THEMES)('accessibility, %s theme', (theme) => {
 });
 
 // ---- WCAG 2.2 criteria that axe cannot see in jsdom
+
+describe('accessibility of the tab bar', () => {
+  async function openTabs() {
+    localStorage.clear();
+    await TestBed.configureTestingModule({
+      imports: [TabBar],
+      providers: [{ provide: FileStorage, useValue: {} }],
+    }).compileComponents();
+    const registry = TestBed.inject(DocumentRegistry);
+    registry.open();
+    const second = registry.open();
+    second.injector.get(DiagramDocument);
+    second.injector.get(DiagramStore).addNode('state');
+    const fixture = TestBed.createComponent(TabBar);
+    await fixture.whenStable();
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  it.each(THEMES)('has no serious axe findings, %s theme', async (theme) => {
+    const el = await openTabs();
+    TestBed.inject(Theme).setHost(theme);
+    await TestBed.inject(ApplicationRef).whenStable();
+    expect(el.querySelectorAll('[role=tab]')).toHaveLength(2);
+    expect(el.querySelector('.dirty-dot')).not.toBeNull();
+    expect(await axeFindings()).toEqual([]);
+  });
+
+  it('has controls of at least 24×24 px', async () => {
+    const el = await openTabs();
+    expect(smallTargets(el)).toEqual([]);
+  });
+});
 
 /** Targets smaller than this, declared in CSS, fail 2.5.8 (target size, minimum). */
 const MIN_TARGET = 24;

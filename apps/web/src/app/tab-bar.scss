@@ -1,0 +1,144 @@
+:host {
+  display: block;
+  flex: none;
+}
+
+.bar {
+  display: flex;
+  align-items: flex-end;
+  padding: 4px 14px 0;
+  background: var(--c-surface-2);
+  border-bottom: 1px solid var(--c-border);
+}
+
+.tabs {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: flex-end;
+  gap: 2px;
+  min-width: 0;
+  overflow: auto hidden;
+  scrollbar-width: none;
+}
+
+// The right end is for the shell's own actions (#458).
+.end {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  min-height: 32px;
+}
+
+.tab {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  max-width: 240px;
+  color: var(--c-text-subtle);
+  background: transparent;
+  border: 1px solid transparent;
+  border-bottom: 0;
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
+  transition:
+    background-color var(--transition-fast),
+    color var(--transition-fast);
+
+  &:hover {
+    background: var(--c-surface-3);
+  }
+
+  &.active {
+    color: var(--c-text);
+    background: var(--c-surface-1);
+    border-color: var(--c-border);
+    box-shadow: inset 0 2px 0 var(--c-primary);
+  }
+}
+
+.tab-button {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  min-height: 32px;
+  padding: 0 4px 0 12px;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 2px solid var(--c-focus);
+    outline-offset: -2px;
+  }
+}
+
+.tab-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+// The close button and the dirty dot share one slot, so the tab never changes its width.
+.slot {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin-right: 4px;
+}
+
+.close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+
+  app-icon {
+    width: 14px;
+    height: 14px;
+  }
+
+  &:hover {
+    background: var(--c-surface-3);
+  }
+
+  // A dirty tab shows its dot until the pointer or the focus is on the tab.
+  &.dirty {
+    opacity: 0;
+  }
+}
+
+.tab:hover .close.dirty,
+.tab:focus-within .close.dirty,
+.close.dirty:focus-visible {
+  opacity: 1;
+}
+
+.dirty-dot {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  width: 8px;
+  height: 8px;
+  background: var(--c-compensation);
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.tab:hover .dirty-dot,
+.tab:focus-within .dirty-dot {
+  visibility: hidden;
+}
