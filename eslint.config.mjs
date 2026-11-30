@@ -18,7 +18,6 @@ export default tseslint.config(
       '**/test-results/**',
       '**/.vscode-test/**',
       '**/dist-test/**',
-      'dotnet/**',
       // The lint probe breaks rules on purpose; lint-probe/check.mjs lints it with --no-ignore.
       'lint-probe/**',
     ],

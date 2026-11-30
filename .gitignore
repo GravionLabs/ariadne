@@ -62,7 +62,3 @@ lint-probe/.oxlintrc.probe.json
 
 # git worktrees
 .worktrees/
-
-# .NET (dotnet/)
-dotnet/**/bin/
-dotnet/**/obj/

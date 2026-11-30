@@ -4,7 +4,6 @@ Saga/flow diagram editor: Angular + Foblex f-flow, optional Tauri 2 desktop shel
 
 - **Package manager: pnpm only.** Never npm/yarn.
 - pnpm workspace: the Angular app is `apps/web`, shared libraries go to `packages/*` (see `docs/adr/0006-typescript-monorepo.md`). Run `build`, `test`, `lint` and `format` from the root; packages never import from `apps/`, and `@ariadne/core` has no framework dependency.
-- The .NET part (a library that reads built MassTransit state machines, [ADR 0031](docs/adr/0031-dotnet-library.md)) lives in `dotnet/` with its own solution `dotnet/Ariadne.slnx`; the root `pnpm` scripts do not build or test it. Its commands, from the root: `dotnet build dotnet/Ariadne.slnx`, `dotnet test dotnet/Ariadne.slnx`, `dotnet format dotnet/Ariadne.slnx --verify-no-changes`. It shares `docs/specs/saga.schema.json` and the golden files in `samples/` with the TypeScript side; a format change touches both.
 - Lint and format: oxlint (type-aware, `.oxlintrc.json`) lints `.ts`/`.js`, ESLint only the Angular `.html` templates, oxfmt formats (`.oxfmtrc.json`); one root config each. Templates live in `.html` files (an inline `template:` outside specs fails `pnpm lint`). A disabled rule or an `oxlint-disable-next-line` names its reason. See CONTRIBUTING.md, "Code style".
 - Native features (file open/save) go behind a `FileStorage` interface; the web build must work without Tauri.
 - Work is tracked as Epic → Feature → PBI → Task (Bug → Task) using GitHub **native sub-issues**, not markdown checklists. Issue templates are inherited from `GravionLabs/.github`.
@@ -24,4 +23,4 @@ pnpm lint
 pnpm format:check
 ```
 
-`pnpm format` fixes the formatting. When you change `dotnet/`, also run the three `dotnet` commands above (needs the .NET SDK pinned in CI). One package only: `pnpm --filter <name> test` (e.g. `@ariadne/core`, `@ariadne/web`, `ariadne-vscode`).
+`pnpm format` fixes the formatting. One package only: `pnpm --filter <name> test` (e.g. `@ariadne/core`, `@ariadne/web`, `ariadne-vscode`).
