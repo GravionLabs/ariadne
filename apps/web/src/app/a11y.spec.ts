@@ -221,6 +221,13 @@ const VIEWS: View[] = [
     },
   },
   {
+    name: 'the grid menu',
+    shown: '.cdk-overlay-pane [role=menuitemcheckbox]',
+    show: async (e) => {
+      await e.click(e.el.querySelector<HTMLButtonElement>('app-grid-menu button')!);
+    },
+  },
+  {
     name: 'the new diagram dialog',
     shown: 'app-new-diagram-dialog dialog[open]',
     show: async (e) => {

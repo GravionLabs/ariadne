@@ -55,6 +55,11 @@ Nothing is positioned by hand; the layout follows the structure. The **layout** 
 the direction) chooses which way the flow runs (top to bottom, bottom to top, left to right or right to left) and how
 much room it gets (compact, normal or spacious). Both are saved with the diagram and undone like any edit.
 
+The **grid** button next to the zoom buttons in the toolbox shows or hides the dots in the background and sets how far
+apart they are (dense, normal or wide). It is a view setting of yours, not part of the diagram: it applies to every
+open diagram, is remembered in the browser, and leaves exported images alone. When you zoom out so far that the dots
+would be closer than 8 pixels, they disappear.
+
 ![Drawing a saga from scratch: a new saga is named, a state is added with the plus button and named, a second state follows, and the transition between them gets its event](../images/guide/draw-a-saga.gif)
 
 ## Save

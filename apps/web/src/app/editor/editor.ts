@@ -14,6 +14,7 @@ import {
   viewChild,
 } from '@angular/core';
 import {
+  FCanvasChangeEvent,
   FCanvasComponent,
   FCreateConnectionEvent,
   FDeleteSelectedEvent,
@@ -25,6 +26,7 @@ import {
   withA11y,
 } from '@foblex/flow';
 import { DocumentStart } from '../document-start';
+import { GridPreference } from '../grid-preference';
 import { EditorHost } from '../host/editor-host';
 import { EmbeddedSync } from '../host/embedded-sync';
 import { DiagramStore } from '../model/diagram-store';
@@ -36,6 +38,7 @@ import { DiagramLayout } from './diagram-layout';
 import { EditorStore } from './editor-store';
 import { PathPanel } from './path-panel';
 import { LayoutMenu } from './layout-menu';
+import { GridMenu } from './grid-menu';
 import { PathTimeline } from './path-timeline';
 import { PathStore } from './path-store';
 import { WalkthroughPanel } from './walkthrough-panel';
@@ -90,6 +93,7 @@ const OBSCURING =
     PathPanel,
     PathTimeline,
     LayoutMenu,
+    GridMenu,
     WalkthroughPanel,
     DiagramDetails,
     ExportMenu,
@@ -146,6 +150,9 @@ export class Editor {
   private readonly flow = viewChild(FFlowComponent);
   private readonly canvas = viewChild(FCanvasComponent);
   private readonly zoom = viewChild(FZoomDirective);
+  protected readonly grid = inject(GridPreference);
+  private readonly canvasScale = signal(1);
+  protected readonly gridVisible = computed(() => this.grid.visibleAt(this.canvasScale()));
   /** The layout options seen by the last relayout; a change means the whole graph moved. */
   private lastLayoutKey: string | null = null;
 
@@ -305,6 +312,10 @@ export class Editor {
     effect(() => {
       if (!this.walk.valid()) untracked(() => this.closeLeftPanel());
     });
+  }
+
+  protected onCanvasChange(event: FCanvasChangeEvent): void {
+    this.canvasScale.set(event.scale);
   }
 
   protected onFirstRender(): void {

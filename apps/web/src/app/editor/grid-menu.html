@@ -1,0 +1,61 @@
+<button
+  #origin="cdkOverlayOrigin"
+  type="button"
+  class="icon-button"
+  cdkOverlayOrigin
+  aria-haspopup="menu"
+  [attr.aria-expanded]="isOpen()"
+  [attr.aria-label]="summary()"
+  [title]="summary()"
+  [class.active]="isOpen()"
+  (click)="toggle()"
+>
+  <app-icon [name]="grid.shown() ? 'grid' : 'gridOff'" />
+</button>
+
+<ng-template
+  cdkConnectedOverlay
+  [cdkConnectedOverlayOrigin]="origin"
+  [cdkConnectedOverlayOpen]="isOpen()"
+  [cdkConnectedOverlayPositions]="positions"
+  [cdkConnectedOverlayHasBackdrop]="true"
+  [cdkConnectedOverlayPush]="true"
+  [cdkConnectedOverlayViewportMargin]="12"
+  cdkConnectedOverlayBackdropClass="cdk-overlay-transparent-backdrop"
+  (backdropClick)="close()"
+  (detach)="close()"
+  (overlayKeydown)="onOverlayKeydown($event)"
+>
+  <section class="menu grid-menu" role="menu" aria-label="Grid">
+    <button
+      type="button"
+      role="menuitemcheckbox"
+      class="item"
+      [attr.aria-checked]="grid.shown()"
+      (click)="grid.setShown(!grid.shown())"
+    >
+      <span class="no-icon"></span><span>Show grid</span>
+      @if (grid.shown()) {
+        <app-icon class="check" name="ok" />
+      }
+    </button>
+    <div role="group" class="group" aria-label="Grid size">
+      <header aria-hidden="true">Grid size</header>
+      @for (size of sizes; track size.id) {
+        <button
+          type="button"
+          role="menuitemradio"
+          class="item"
+          [attr.aria-checked]="grid.size() === size.id"
+          [attr.data-size]="size.id"
+          (click)="grid.setSize(size.id)"
+        >
+          <span class="no-icon"></span><span>{{ size.label }}</span>
+          @if (grid.size() === size.id) {
+            <app-icon class="check" name="ok" />
+          }
+        </button>
+      }
+    </div>
+  </section>
+</ng-template>
