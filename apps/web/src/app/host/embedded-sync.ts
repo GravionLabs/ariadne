@@ -12,7 +12,7 @@ import { EditorHost } from './editor-host';
  * the user makes goes back as `edit` with the whole deterministic text. Nothing happens in a
  * standalone editor.
  */
-@Injectable({ providedIn: 'root' })
+@Injectable()
 export class EmbeddedSync {
   private readonly host = inject(EditorHost);
   private readonly store = inject(DiagramStore);

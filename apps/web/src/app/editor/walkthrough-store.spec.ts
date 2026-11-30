@@ -1,3 +1,4 @@
+import { provideDocument } from '../testing/document';
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { DiagramStore } from '../model/diagram-store';
@@ -10,7 +11,7 @@ describe('WalkthroughStore', () => {
   let diagram: DiagramStore;
 
   beforeEach(() => {
-    TestBed.configureTestingModule({ providers: [WalkthroughStore] });
+    TestBed.configureTestingModule({ providers: [WalkthroughStore, ...provideDocument()] });
     diagram = TestBed.inject(DiagramStore);
     walk = TestBed.inject(WalkthroughStore);
     diagram.load(parseDiagram(orderSaga));

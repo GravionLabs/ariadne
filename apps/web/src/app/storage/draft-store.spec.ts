@@ -1,12 +1,14 @@
 import { TestBed } from '@angular/core/testing';
 import { Component } from '@angular/core';
 import { emptyDiagram, serializeDiagram } from '@ariadne/core';
+import { DocumentRegistry } from '../document-registry';
 import { DraftBanner } from '../draft-banner';
 import { EditorHost } from '../host/editor-host';
 import { DiagramStore } from '../model/diagram-store';
 import { DiagramDocument } from './diagram-document';
 import { DRAFT_DELAY_MS, DRAFT_KEY, DraftStore } from './draft-store';
 import { FileRef, FileStorage } from './file-storage';
+import { provideDocument } from '../testing/document';
 
 class FakeStorage extends FileStorage {
   open = vi.fn(async () => null);
@@ -25,6 +27,7 @@ const stored = () => {
 function setup(options: { embedded?: boolean } = {}) {
   TestBed.configureTestingModule({
     providers: [
+      ...provideDocument(),
       { provide: FileStorage, useClass: FakeStorage },
       ...(options.embedded
         ? [{ provide: EditorHost, useValue: { embedded: true, post() {}, listen: () => () => {} } }]
@@ -307,10 +310,12 @@ describe('DraftBanner', () => {
     TestBed.configureTestingModule({
       providers: [{ provide: FileStorage, useClass: FakeStorage }],
     });
+    TestBed.inject(DocumentRegistry).open();
     const fixture = TestBed.createComponent(Host);
     await fixture.whenStable();
     return fixture;
   };
+  const document = () => TestBed.inject(DocumentRegistry).active()!.injector.get(DiagramDocument);
   const element = (fixture: { nativeElement: unknown }) => fixture.nativeElement as HTMLElement;
   const button = (fixture: { nativeElement: unknown }, label: string) =>
     [...element(fixture).querySelectorAll('button')].find((b) => b.textContent?.trim() === label)!;
@@ -332,8 +337,8 @@ describe('DraftBanner', () => {
     await fixture.whenStable();
 
     expect(element(fixture).querySelector('.banner')).toBeNull();
-    expect(TestBed.inject(DiagramDocument).name()).toBe('order.saga.yaml');
-    expect(TestBed.inject(DiagramDocument).dirty()).toBe(true);
+    expect(document().name()).toBe('order.saga.yaml');
+    expect(document().dirty()).toBe(true);
   });
 
   it('Discard removes the draft and the banner', async () => {
@@ -345,6 +350,6 @@ describe('DraftBanner', () => {
 
     expect(element(fixture).querySelector('.banner')).toBeNull();
     expect(localStorage.getItem(DRAFT_KEY)).toBeNull();
-    expect(TestBed.inject(DiagramDocument).dirty()).toBe(false);
+    expect(document().dirty()).toBe(false);
   });
 });

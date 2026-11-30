@@ -1,3 +1,4 @@
+import { provideDocument } from '../testing/document';
 import { TestBed } from '@angular/core/testing';
 import { DiagramStore } from '../model/diagram-store';
 import { DiagramDocument } from '../storage/diagram-document';
@@ -35,7 +36,7 @@ describe('DiagramExport', () => {
   beforeEach(() => {
     exportFile.mockReset().mockImplementation(async (_b: Blob, name: string) => ({ name }));
     TestBed.configureTestingModule({
-      providers: [{ provide: FileStorage, useValue: { exportFile } }],
+      providers: [...provideDocument(), { provide: FileStorage, useValue: { exportFile } }],
     });
     TestBed.inject(DiagramStore);
     doc = TestBed.inject(DiagramDocument);

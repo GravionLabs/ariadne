@@ -1,3 +1,4 @@
+import { provideDocument } from '../testing/document';
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { DiagramStore } from '../model/diagram-store';
@@ -11,7 +12,7 @@ describe('EditorStore', () => {
   let edgeId: string;
 
   beforeEach(() => {
-    TestBed.configureTestingModule({ providers: [EditorStore] });
+    TestBed.configureTestingModule({ providers: [EditorStore, ...provideDocument()] });
     diagram = TestBed.inject(DiagramStore);
     editor = TestBed.inject(EditorStore);
     startId = diagram.addNode('start');

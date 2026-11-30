@@ -1,3 +1,4 @@
+import { provideDocument } from '../testing/document';
 import { TestBed } from '@angular/core/testing';
 import { DiagramStore } from '../model/diagram-store';
 import { DiagramDocument } from './diagram-document';
@@ -31,7 +32,9 @@ describe('DiagramDocument', () => {
 
   beforeEach(() => {
     storage = new FakeFileStorage();
-    TestBed.configureTestingModule({ providers: [{ provide: FileStorage, useValue: storage }] });
+    TestBed.configureTestingModule({
+      providers: [...provideDocument(), { provide: FileStorage, useValue: storage }],
+    });
     store = TestBed.inject(DiagramStore);
     doc = TestBed.inject(DiagramDocument);
   });
@@ -254,7 +257,9 @@ describe('DiagramDocument', () => {
 
 describe('DiagramDocument.newDiagram with details', () => {
   it('starts a clean diagram with the given name and description', () => {
-    TestBed.configureTestingModule({ providers: [{ provide: FileStorage, useValue: {} }] });
+    TestBed.configureTestingModule({
+      providers: [...provideDocument(), { provide: FileStorage, useValue: {} }],
+    });
     const store = TestBed.inject(DiagramStore);
     const doc = TestBed.inject(DiagramDocument);
     store.addNode('state');

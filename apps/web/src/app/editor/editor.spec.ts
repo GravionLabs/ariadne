@@ -1,3 +1,4 @@
+import { provideDocument } from '../testing/document';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import {
@@ -76,6 +77,7 @@ describe('Editor', () => {
     await TestBed.configureTestingModule({
       imports: [Editor],
       providers: [
+        ...provideDocument(),
         { provide: FileStorage, useValue: storage },
         { provide: CODE_EDITOR_FACTORY, useValue: editorFactory },
         { provide: CSHARP_IMPORTER, useValue: options.importer ?? realImporter },

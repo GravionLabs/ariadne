@@ -1,3 +1,4 @@
+import { provideDocument } from '../testing/document';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { HostMessage } from '@ariadne/editor-protocol';
@@ -91,6 +92,7 @@ describe('Editor in a host', () => {
     await TestBed.configureTestingModule({
       imports: [Editor],
       providers: [
+        ...provideDocument(),
         { provide: EditorHost, useValue: host },
         { provide: FileStorage, useClass: NoFileStorage },
       ],

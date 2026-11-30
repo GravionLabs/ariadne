@@ -21,7 +21,7 @@ export function exportFileName(diagramName: string, extension: ExportExtension):
 }
 
 /** Exports the diagram as an image through {@link FileStorage}. */
-@Injectable({ providedIn: 'root' })
+@Injectable()
 export class DiagramExport {
   private readonly store = inject(DiagramStore);
   private readonly document = inject(DiagramDocument);

@@ -1,3 +1,4 @@
+import { provideDocument } from '../testing/document';
 import { TestBed } from '@angular/core/testing';
 import { DiagramStore } from './diagram-store';
 import { Diagram } from '@ariadne/core';
@@ -9,7 +10,7 @@ describe('DiagramStore', () => {
   let store: DiagramStore;
 
   beforeEach(() => {
-    TestBed.configureTestingModule({});
+    TestBed.configureTestingModule({ providers: provideDocument() });
     store = TestBed.inject(DiagramStore);
   });
 
@@ -443,6 +444,7 @@ describe('DiagramStore in an embedded editor', () => {
   it('keeps no undo history: the host undoes on the document', () => {
     TestBed.configureTestingModule({
       providers: [
+        ...provideDocument(),
         {
           provide: EditorHost,
           useValue: { embedded: true, post: () => {}, listen: () => () => {} },

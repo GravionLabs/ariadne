@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { App } from './app';
+import { DocumentRegistry } from './document-registry';
 import { BrowserFileStorage } from './storage/browser-file-storage';
 import { FileStorage } from './storage/file-storage';
 
@@ -19,6 +20,7 @@ describe('App', () => {
   });
 
   it('renders the title and the editor canvas', async () => {
+    TestBed.inject(DocumentRegistry).open();
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
     const el = fixture.nativeElement as HTMLElement;

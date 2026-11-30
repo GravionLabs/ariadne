@@ -1,4 +1,5 @@
 import { ApplicationRef } from '@angular/core';
+import { provideDocument } from '../testing/document';
 import { TestBed } from '@angular/core/testing';
 import { Diagram } from '@ariadne/core';
 import { expectWithinBudget, largeSaga, measureAsync } from '@ariadne/core/testing';
@@ -37,6 +38,7 @@ async function openEditor(diagram: Diagram) {
   await TestBed.configureTestingModule({
     imports: [Editor],
     providers: [
+      ...provideDocument(),
       {
         provide: FileStorage,
         useValue: {

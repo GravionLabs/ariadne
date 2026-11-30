@@ -1,4 +1,6 @@
-<app-editor />
+@if (registry.active(); as document) {
+  <ng-container [ngComponentOutlet]="editor" [ngComponentOutletInjector]="document.injector" />
+}
 <app-demo-notice />
 <app-draft-banner />
 <app-error-banner />
