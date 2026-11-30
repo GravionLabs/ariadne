@@ -138,7 +138,7 @@ async function pick(
   if (named) return named;
   if (diagrams.length === 1) return diagrams[0];
   const choice = await vscode.window.showQuickPick(
-    diagrams.map((d) => ({ label: d.className, diagram: d })),
+    diagrams.map((d) => ({ label: d.name, diagram: d })),
     { placeHolder: 'Which state machine?' },
   );
   return choice?.diagram;

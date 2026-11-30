@@ -232,6 +232,7 @@ const VIEWS: View[] = [
         sagas: [
           {
             className: 'OrderStateMachine',
+            name: 'OrderStateMachine',
             diagram: e.store.diagram(),
             locations: { states: {}, transitions: {} },
           },

@@ -228,7 +228,35 @@ describe('importSagas on small sagas', () => {
     }));
     const result = importSagas([...one, ...two], parser);
     expect(result.sagas.map((s) => s.className)).toEqual(['DemoStateMachine', 'OtherStateMachine']);
+    expect(result.sagas.map((s) => s.name)).toEqual(['DemoStateMachine', 'OtherStateMachine']);
     expect(edgesOf(result.sagas[1].diagram)).toEqual(['Initial -Stop-> Waiting']);
+  });
+
+  it('keeps classes with the same name in different namespaces apart, and merges partial parts', () => {
+    const machine = (ns: string, body: string) => `namespace ${ns} {
+      partial class OrderStateMachine : MassTransitStateMachine<S> {
+        public State A { get; set; }
+        public Event<E> E { get; set; }
+        OrderStateMachine() { ${body} }
+      } }`;
+    const result = importSagas(
+      [
+        { path: 'Shop/Order.cs', content: machine('Shop', 'Initially(When(E).TransitionTo(A));') },
+        {
+          path: 'Shop/Order.More.cs',
+          content:
+            'namespace Shop { partial class OrderStateMachine { public State B { get; set; } } }',
+        },
+        { path: 'Billing/Order.cs', content: machine('Billing', 'During(A, When(E).Finalize());') },
+      ],
+      parser,
+    );
+    expect(result.sagas.map((s) => [s.name, s.diagram.saga?.namespace])).toEqual([
+      ['Shop.OrderStateMachine', 'Shop'],
+      ['Billing.OrderStateMachine', 'Billing'],
+    ]);
+    expect(result.sagas[0].diagram.nodes.map((n) => n.name)).toEqual(['Initial', 'A', 'B']);
+    expect(edgesOf(result.sagas[1].diagram)).toEqual(['A -E-> Final']);
   });
 
   it('reads classes that are no saga as nothing, without warnings', () => {
@@ -360,13 +388,12 @@ describe('importSagas on small sagas', () => {
     ]);
   });
 
-  it('reads If and IfElse as guarded transitions, the rest being the way out', () => {
+  it('reads If and IfElse as guarded transitions, the rest of an IfElse being the way out', () => {
     const d = only(
       importSagas(
         saga(`Initially(When(Start)
             .Publish(ctx => new B())
-            .If(ctx => ctx.Message.Big, then => then.Send(ctx => new A()).TransitionTo(Working))
-            .TransitionTo(Waiting));
+            .If(ctx => ctx.Message.Big, then => then.Send(ctx => new A()).TransitionTo(Working)));
           During(Working,
             When(Next).IfElse(ctx => ctx.Message.Fast,
               yes => yes.TransitionTo(Waiting),
@@ -376,7 +403,6 @@ describe('importSagas on small sagas', () => {
     );
     expect(edgesOf(d)).toEqual([
       'Initial -Start [ctx.Message.Big]-> Working',
-      'Initial -Start [!(ctx.Message.Big)]-> Waiting',
       'Working -Next [ctx.Message.Fast]-> Waiting',
       'Working -Next [!(ctx.Message.Fast)]-> Final',
     ]);
@@ -384,6 +410,29 @@ describe('importSagas on small sagas', () => {
       { kind: 'event', name: 'B' },
       { kind: 'command', name: 'A' },
     ]);
+  });
+
+  it('reads a TransitionTo after an If as the one way out: the If only passes through', () => {
+    const result = importSagas(
+      saga(`Initially(When(Start)
+            .Publish(ctx => new B())
+            .If(ctx => ctx.Message.Big, then => then.Send(ctx => new A()).TransitionTo(Working))
+            .Publish(ctx => new C())
+            .TransitionTo(Waiting));`),
+      parser,
+    );
+    const d = only(result);
+    expect(edgesOf(d)).toEqual(['Initial -Start-> Waiting']);
+    expect(d.nodes.find((n) => n.name === 'Waiting')?.activities).toEqual([
+      { kind: 'event', name: 'B' },
+      { kind: 'command', name: 'A' },
+      { kind: 'event', name: 'C' },
+    ]);
+    expect(messages(result)).toEqual([
+      'DemoStateMachine: When ctx.Message.Big holds, the saga passes through Working on its way to Waiting: drawn as one transition.',
+      'DemoStateMachine: A only when ctx.Message.Big holds: shown as always.',
+    ]);
+    expect(result.warnings.map((w) => w.line)).toEqual([16, 16]);
   });
 
   it('warns about an If that cannot be read or is nested, and about code in a branch', () => {
@@ -670,6 +719,114 @@ describe('importSagas on small sagas', () => {
     expect(messages(result)).toContain(
       'DemoStateMachine: The state Inherited is not declared in the given files.',
     );
+  });
+
+  it('takes the names before the first handler of During as states, declared or not', () => {
+    const result = importSagas(
+      saga(`During(Inherited, Working, When(Next).TransitionTo(Waiting));
+        During(Base.Other, Ignore(Stop));`),
+      parser,
+    );
+    const d = only(result);
+    expect(edgesOf(d)).toEqual(['Inherited -Next-> Waiting', 'Working -Next-> Waiting']);
+    expect(d.nodes.find((n) => n.name === 'Other')?.ignores).toEqual(['Stop']);
+    expect(messages(result)).toEqual([
+      'DemoStateMachine: The state Inherited is not declared in the given files.',
+      'DemoStateMachine: The state Other is not declared in the given files.',
+    ]);
+    expect(result.warnings.map((w) => w.line)).toEqual([14, 15]);
+  });
+
+  it('reads the helper methods the constructor calls, in order, and calls qualified with this', () => {
+    const result = importSagas(
+      saga(
+        'this.Initially(When(Start).TransitionTo(Working)); ConfigureStates();',
+        `void ConfigureStates() { this.During(Working, When(Next).TransitionTo(Waiting)); this.More(); }
+         void More() => During(Waiting, When(Stop).Finalize());`,
+      ),
+      parser,
+    );
+    expect(edgesOf(only(result))).toEqual([
+      'Initial -Start-> Working',
+      'Working -Next-> Waiting',
+      'Waiting -Stop-> Final',
+    ]);
+    expect(result.warnings).toEqual([]);
+  });
+
+  it('reads a helper method in another part of a partial class', () => {
+    const result = importSagas(
+      [
+        {
+          path: 'P.cs',
+          content: `partial class P : MassTransitStateMachine<S> {
+            public State A { get; set; }
+            public Event<E> E { get; set; }
+            P() { Configure(); }
+          }`,
+        },
+        {
+          path: 'P.Setup.cs',
+          content: 'partial class P { void Configure() { Initially(When(E).TransitionTo(A)); } }',
+        },
+      ],
+      parser,
+    );
+    expect(edgesOf(only(result))).toEqual(['Initial -E-> A']);
+  });
+
+  it('stops following helper methods at the depth limit, and says so', () => {
+    const result = importSagas(
+      saga('Initially(When(Start).TransitionTo(Working)); Loop();', 'void Loop() => Loop();'),
+      parser,
+    );
+    expect(messages(result)).toEqual([
+      'DemoStateMachine: Loop(…) is more than 6 helper methods deep: it is not read.',
+    ]);
+  });
+
+  it('warns, with the line, about each statement of the constructor it does not read', () => {
+    const result = importSagas(
+      saga(`foreach (var s in new[] { 1 }) { During(Working, When(Next).TransitionTo(Waiting)); }
+        if (true) { }
+        void Local() { }
+        // a comment is fine
+        ;`),
+      parser,
+    );
+    expect(messages(result)).toEqual([
+      'DemoStateMachine: This loop is not read: what it declares is missing from the diagram.',
+      'DemoStateMachine: This if statement is not read: what it declares is missing from the diagram.',
+      'DemoStateMachine: This local function is not read: what it declares is missing from the diagram.',
+    ]);
+    expect(result.warnings.map((w) => w.line)).toEqual([14, 15, 16]);
+  });
+
+  it('does not draw a transition out of the final state, and says so', () => {
+    const result = importSagas(
+      saga(`Initially(When(Start).TransitionTo(Working));
+        During(Final, When(Next).TransitionTo(Working));`),
+      parser,
+    );
+    const d = only(result);
+    expect(edgesOf(d)).toEqual(['Initial -Start-> Working']);
+    expect(d.edges.every((e) => e.source)).toBe(true);
+    expect(messages(result)).toEqual([
+      'DemoStateMachine: When(Next) leaves the final state, which a diagram cannot show: not drawn.',
+    ]);
+  });
+
+  it('keeps an Ignore with a filter, and says that it is conditional', () => {
+    const result = importSagas(
+      saga(`Initially(When(Start).TransitionTo(Working));
+        During(Working, Ignore(Next, x => x.Message.Late));`),
+      parser,
+    );
+    expect(only(result).nodes.find((n) => n.name === 'Working')?.ignores).toEqual(['Next']);
+    expect(messages(result)).toEqual([
+      'DemoStateMachine: Ignore(Next, …) ignores Next only when its filter holds; the diagram shows it as always ignored.',
+    ]);
+    expect(result.warnings.map((w) => w.line)).toEqual([15]);
   });
 
   it('warns about a handler it cannot read, and a message type it cannot find', () => {

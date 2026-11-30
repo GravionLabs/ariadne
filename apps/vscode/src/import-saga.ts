@@ -10,7 +10,9 @@ import { relativePosix } from './paths';
 /** A diagram read from the code of a state machine, ready to be written. */
 export interface ImportedDiagram {
   className: string;
-  /** `OrderStateMachine.saga.yaml` */
+  /** The class name, with its namespace when another saga of the file has the same class name. */
+  name: string;
+  /** `OrderStateMachine.saga.yaml`; `Shop.OrderStateMachine.saga.yaml` when the class name is not distinct. */
   fileName: string;
   /** The file's text; the diagram names its C# file in `saga.source`. */
   text: string;
@@ -45,7 +47,8 @@ export function importFromCsharp(
       const diagram: Diagram = { ...saga.diagram, saga: { ...saga.diagram.saga, source } };
       return {
         className: saga.className,
-        fileName: `${saga.className}.saga.yaml`,
+        name: saga.name,
+        fileName: `${saga.name}.saga.yaml`,
         text: serializeDiagram(diagram),
         diagram,
         locations: saga.locations,
