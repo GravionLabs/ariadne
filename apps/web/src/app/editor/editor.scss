@@ -4,7 +4,7 @@
   height: 100%;
 }
 
-// Top bar: brand, file actions, file name.
+// Top bar: brand, editor controls, file name. The file actions are the shell's (app-file-actions).
 
 .topbar {
   // The buttons give way as the window narrows (#390): their labels go, then the file name; as a last
@@ -49,11 +49,6 @@
   width: 1px;
   height: 22px;
   background: var(--c-border);
-}
-
-.file-actions {
-  display: flex;
-  gap: 2px;
 }
 
 // Also the trigger inside <app-export-menu>, which has its own encapsulation.

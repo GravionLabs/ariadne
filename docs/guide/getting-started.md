@@ -80,7 +80,13 @@ with its line and column and the diagram keeps its last valid state.
 
 A tab above the editor shows the open file, with a dot while it has unsaved changes. Close it with its
 close button, a middle click or `Delete` (`←`/`→`, `Home` and `End` move between tabs); an unsaved file
-asks first. Closing the last tab leaves an empty untitled file.
+asks first: **Save**, **Discard** or **Cancel**. Closing the last tab leaves an empty untitled file.
+
+The file actions sit at the right end of the tab bar: **New**, **Samples…**, **Open…**, **Import C#…**,
+**Save** and **Save as…**. New, Samples, Open and Import C# each open their file in a tab of its own, so
+the file you were working on stays open. Opening a file that is already open shows its tab instead of
+opening it twice. **Save** and **Save as…** (`Ctrl+S`, `Ctrl+Shift+S`) write the file of the tab that is
+shown. Closing the browser tab or window while any file has unsaved changes asks for confirmation first.
 
 ## Next
 

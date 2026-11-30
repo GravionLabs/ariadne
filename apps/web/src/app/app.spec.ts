@@ -42,4 +42,26 @@ describe('App', () => {
     await fixture.whenStable();
     expect(document.title).toBe('order.saga.yaml – Ariadne');
   });
+
+  describe('leaving the page', () => {
+    const leave = () => {
+      const event = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+
+    it('asks only while some document has unsaved changes, whichever tab is shown', async () => {
+      const registry = TestBed.inject(DocumentRegistry);
+      const first = registry.open();
+      registry.open();
+      const fixture = TestBed.createComponent(App);
+      await fixture.whenStable();
+      expect(leave()).toBe(false);
+      first.injector.get(DiagramDocument).openSample(emptyDiagram(), 'order.saga.yaml');
+      expect(registry.active()).not.toBe(first);
+      expect(leave()).toBe(true);
+      registry.close(first.id);
+      expect(leave()).toBe(false);
+    });
+  });
 });

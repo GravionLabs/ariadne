@@ -7,65 +7,14 @@
 
     <span class="topbar-divider" aria-hidden="true"></span>
 
-    <nav class="file-actions" aria-label="File">
-      <button
-        type="button"
-        class="menu-button collapse-b"
-        (click)="newDiagram()"
-        title="New diagram"
-      >
-        <app-icon name="newFile" /><span class="label">New</span>
-      </button>
-      <button
-        type="button"
-        class="menu-button collapse-b"
-        (click)="openSample()"
-        title="Open a sample saga"
-      >
-        <app-icon name="samples" /><span class="label">Samples…</span>
-      </button>
-      <button
-        type="button"
-        class="menu-button collapse-b"
-        (click)="open()"
-        title="Open a YAML diagram (Ctrl+O)"
-      >
-        <app-icon name="open" /><span class="label">Open…</span>
-      </button>
-      <button
-        type="button"
-        class="menu-button"
-        (click)="importCsharp()"
-        title="Build a diagram from MassTransit saga state machines in C# files"
-      >
-        <app-icon name="code" /><span class="label">Import<span class="more"> C#…</span></span>
-      </button>
-      <button
-        type="button"
-        class="menu-button"
-        (click)="generateCsharp()"
-        title="Generate a MassTransit saga state machine in C# from this diagram"
-      >
-        <app-icon name="code" /><span class="label">Generate<span class="more"> C#…</span></span>
-      </button>
-      <button
-        type="button"
-        class="menu-button"
-        [class.primary]="file.dirty()"
-        (click)="file.save()"
-        title="Save (Ctrl+S)"
-      >
-        <app-icon name="save" /><span class="label">Save</span>
-      </button>
-      <button
-        type="button"
-        class="menu-button collapse-b"
-        (click)="file.saveAs()"
-        title="Save as (Ctrl+Shift+S)"
-      >
-        <app-icon name="saveAs" /><span class="label">Save as…</span>
-      </button>
-    </nav>
+    <button
+      type="button"
+      class="menu-button"
+      (click)="generateCsharp()"
+      title="Generate a MassTransit saga state machine in C# from this diagram"
+    >
+      <app-icon name="code" /><span class="label">Generate<span class="more"> C#…</span></span>
+    </button>
 
     <app-export-menu />
 
@@ -546,8 +495,5 @@
   }
 </div>
 
-<app-new-diagram-dialog />
-<app-samples-dialog />
-<app-import-dialog />
 <app-generate-dialog />
 <app-shortcuts-dialog />

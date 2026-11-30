@@ -136,10 +136,13 @@ export const DiagramDocument = signalStore(
         replace(updateDetails(emptyDiagram(), details), null);
       },
 
-      /** Returns false if the user cancelled or the file was invalid. */
-      open(): Promise<boolean> {
+      /**
+       * Reads `picked`, a file the shell has already asked for, or asks the storage for one. Returns
+       * false if the user cancelled or the file was invalid.
+       */
+      open(picked?: OpenedFile): Promise<boolean> {
         return run(async () => {
-          const opened = await storage.open();
+          const opened = picked ?? (await storage.open());
           if (!opened) return false;
           if (isJsonText(opened.content)) return openJson(opened);
           const { diagram: parsed, notes } = parseDiagramWithNotes(opened.content);

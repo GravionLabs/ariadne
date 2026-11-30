@@ -3,15 +3,16 @@ import { DocumentRegistry } from './document-registry';
 import { EditorHost } from './host/editor-host';
 import { DiagramStore } from './model/diagram-store';
 import { DiagramDocument } from './storage/diagram-document';
-import { FileStorage } from './storage/file-storage';
+import { FileRef, FileStorage } from './storage/file-storage';
 import { TabBar } from './tab-bar';
+import './editor/native-dialog.testing';
 
 class NoStorage extends FileStorage {
   open = vi.fn(async () => null);
   openFiles = vi.fn(async () => null);
   saveFiles = vi.fn(async () => true);
   save = vi.fn(async () => null);
-  saveAs = vi.fn(async () => null);
+  saveAs = vi.fn<(content: string, name: string) => Promise<FileRef | null>>(async () => null);
   exportFile = vi.fn(async () => null);
 }
 
@@ -117,20 +118,62 @@ describe('TabBar', () => {
     expect(tabs()).toHaveLength(1);
   });
 
-  it('asks before it closes a dirty document, and keeps it on cancel', async () => {
-    const doc = registry.open();
-    registry.open();
-    dirty(doc.id);
-    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(false);
-    const { el, settle } = await render();
-    el.querySelectorAll<HTMLButtonElement>('.close')[0].click();
-    await settle();
-    expect(confirmSpy).toHaveBeenCalledWith('Discard unsaved changes to untitled.saga.yaml?');
-    expect(registry.documents()).toHaveLength(2);
-    confirmSpy.mockReturnValue(true);
-    el.querySelectorAll<HTMLButtonElement>('.close')[0].click();
-    await settle();
-    expect(registry.documents()).toHaveLength(1);
+  describe('closing a document with unsaved changes', () => {
+    /** Closes the first tab and answers the dialog it opens with `label`. */
+    async function closeAndAnswer(label: string | null) {
+      const doc = registry.open();
+      registry.open();
+      dirty(doc.id);
+      const ctx = await render();
+      ctx.el.querySelectorAll<HTMLButtonElement>('.close')[0].click();
+      await ctx.settle();
+      const dialog = ctx.el.querySelector<HTMLDialogElement>('app-unsaved-dialog dialog')!;
+      expect(dialog.open).toBe(true);
+      expect(dialog.textContent).toContain('untitled.saga.yaml has unsaved changes');
+      if (label) {
+        [...dialog.querySelectorAll<HTMLButtonElement>('button')]
+          .find((b) => b.textContent?.trim() === label)!
+          .click();
+      } else {
+        dialog.close();
+      }
+      await ctx.settle();
+      expect(dialog.open).toBe(false);
+      return { doc, ...ctx };
+    }
+
+    it('keeps the document on Cancel', async () => {
+      await closeAndAnswer('Cancel');
+      expect(registry.documents()).toHaveLength(2);
+    });
+
+    it('keeps the document on Escape', async () => {
+      await closeAndAnswer(null);
+      expect(registry.documents()).toHaveLength(2);
+    });
+
+    it('closes it without saving on Discard', async () => {
+      await closeAndAnswer('Discard');
+      expect(registry.documents()).toHaveLength(1);
+      expect(TestBed.inject(FileStorage).saveAs).not.toHaveBeenCalled();
+    });
+
+    it('writes the document on Save, and then closes it', async () => {
+      const storage = TestBed.inject(FileStorage) as NoStorage;
+      storage.saveAs.mockResolvedValue({ name: 'saved.saga.yaml' });
+      const { doc } = await closeAndAnswer('Save');
+      expect(storage.saveAs).toHaveBeenCalledWith(
+        expect.stringContaining('version: 3'),
+        'untitled.saga.yaml',
+      );
+      expect(registry.documents().some((d) => d.id === doc.id)).toBe(false);
+    });
+
+    it('keeps the document, and shows it, when saving was cancelled', async () => {
+      const { doc } = await closeAndAnswer('Save');
+      expect(registry.documents()).toHaveLength(2);
+      expect(registry.activeId()).toBe(doc.id);
+    });
   });
 
   it('shows a dot while a document is dirty', async () => {

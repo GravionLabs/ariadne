@@ -1,0 +1,36 @@
+@if (!embedded) {
+  <nav class="file-actions" aria-label="File">
+    <button type="button" class="menu-button" (click)="newDiagram()" title="New diagram">
+      <app-icon name="newFile" /><span class="label">New</span>
+    </button>
+    <button type="button" class="menu-button" (click)="openSample()" title="Open a sample saga">
+      <app-icon name="samples" /><span class="label">Samples…</span>
+    </button>
+    <button type="button" class="menu-button" (click)="open()" title="Open a YAML diagram (Ctrl+O)">
+      <app-icon name="open" /><span class="label">Open…</span>
+    </button>
+    <button
+      type="button"
+      class="menu-button"
+      (click)="importCsharp()"
+      title="Build a diagram from MassTransit saga state machines in C# files"
+    >
+      <app-icon name="code" /><span class="label">Import C#…</span>
+    </button>
+    <button
+      type="button"
+      class="menu-button"
+      [class.primary]="dirty()"
+      (click)="save()"
+      title="Save (Ctrl+S)"
+    >
+      <app-icon name="save" /><span class="label">Save</span>
+    </button>
+    <button type="button" class="menu-button" (click)="saveAs()" title="Save as (Ctrl+Shift+S)">
+      <app-icon name="saveAs" /><span class="label">Save as…</span>
+    </button>
+  </nav>
+}
+<app-new-diagram-dialog />
+<app-samples-dialog />
+<app-import-dialog />

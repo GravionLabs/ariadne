@@ -105,17 +105,15 @@ describe('Editor in a host', () => {
     return fixture;
   }
 
-  it('shows the file actions, export and undo on its own', async () => {
+  it('shows export and undo on its own', async () => {
     const el = (await render(false)).nativeElement as HTMLElement;
-    expect(el.querySelector('nav.file-actions')).not.toBeNull();
     expect(el.querySelector('app-export-menu')).not.toBeNull();
     expect(el.querySelector('[aria-label="Undo"]')).not.toBeNull();
   });
 
-  it('hides the file actions, export, file name, theme toggle and undo inside a host', async () => {
+  it('hides export, file name, theme toggle and undo inside a host', async () => {
     const fixture = await render(true);
     const el = fixture.nativeElement as HTMLElement;
-    expect(el.querySelector('nav.file-actions')).toBeNull();
     expect(el.querySelector('app-export-menu')).toBeNull();
     expect(el.querySelector('.file-name')).toBeNull();
     expect(el.querySelector('.theme-toggle')).toBeNull();

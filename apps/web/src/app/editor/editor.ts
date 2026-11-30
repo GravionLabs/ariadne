@@ -23,6 +23,7 @@ import {
   provideFFlow,
   withA11y,
 } from '@foblex/flow';
+import { DocumentStart } from '../document-start';
 import { EditorHost } from '../host/editor-host';
 import { EmbeddedSync } from '../host/embedded-sync';
 import { DiagramStore } from '../model/diagram-store';
@@ -42,15 +43,8 @@ import { ExportMenu } from './export-menu';
 import { Icon } from './icon';
 import { StatePrompt } from './state-prompt';
 import { Inspector } from './inspector';
-import { SagaImport } from '../import/saga-import';
 import { CatalogPanel } from './catalog-panel';
-import { AppErrors } from '../error-handler';
-import { takeStartParams } from '../sample-link';
-import { findSample, sampleDiagram } from '../samples';
 import { GenerateDialog } from './generate-dialog';
-import { ImportDialog } from './import-dialog';
-import { NewDiagramDialog } from './new-diagram-dialog';
-import { SamplesDialog } from './samples-dialog';
 import { ShortcutsDialog } from './shortcuts-dialog';
 import { ProblemsMenu } from './problems-menu';
 import { SourcePanel } from './source-panel';
@@ -78,6 +72,7 @@ import {
   SLOT_SIZE,
 } from '@ariadne/core';
 import { attributeSelector } from './selector';
+import { isTextEntry } from './text-entry';
 
 const FIT_PADDING = { x: 80, y: 80 };
 
@@ -101,9 +96,6 @@ const OBSCURING =
     Icon,
     Inspector,
     GenerateDialog,
-    ImportDialog,
-    NewDiagramDialog,
-    SamplesDialog,
     ShortcutsDialog,
     NodeCard,
     ProblemsMenu,
@@ -123,7 +115,6 @@ const OBSCURING =
   ],
   host: {
     '(window:keydown)': 'onKeydown($event)',
-    '(window:beforeunload)': 'onBeforeUnload($event)',
   },
   selector: 'app-editor',
   styleUrl: './editor.scss',
@@ -137,18 +128,13 @@ export class Editor {
   protected readonly path = inject(PathStore);
   /** Walking through the saga or looking at a path: the diagram is read-only. */
   protected readonly walking = computed(() => this.walk.active() || this.path.active());
-  private readonly newDialog = viewChild.required(NewDiagramDialog);
-  private readonly samplesDialog = viewChild.required(SamplesDialog);
   protected readonly shortcutsDialog = viewChild.required(ShortcutsDialog);
-  private readonly importDialog = viewChild.required(ImportDialog);
   private readonly generateDialog = viewChild.required(GenerateDialog);
-  private readonly sagaImport = inject(SagaImport);
   protected readonly layout = inject(DiagramLayout);
   protected readonly theme = inject(Theme);
   /** Inside a host (VS Code): it owns files, saving and undo; those controls are not shown. */
   protected readonly embedded = inject(EditorHost).embedded;
   protected readonly sync = inject(EmbeddedSync);
-  private readonly errors = inject(AppErrors);
   protected readonly appendTypes = APPEND_TYPES;
   protected readonly slotSize = SLOT_SIZE;
   protected readonly inputId = inputId;
@@ -291,8 +277,13 @@ export class Editor {
     effect(() => {
       if (this.sync.opened() > 0) untracked(() => this.afterReplace());
     });
-    // A link such as `?sample=order` opens that sample (not in a host, which owns the document).
-    if (!this.embedded) void this.openSampleFromUrl();
+    // The shell asked for the example path of a sample (`?sample=order&path=example`).
+    const startPath = inject(DocumentStart).takePath();
+    if (startPath) {
+      this.togglePath();
+      this.path.setView('both');
+      this.path.setText(startPath);
+    }
     // The text was edited while walking and the path no longer holds: the walk is over.
     // Walking through or viewing a path makes the diagram read-only: an open field is dropped.
     effect(() => {
@@ -457,78 +448,6 @@ export class Editor {
     this.ui.selectNode(this.store.addNode('any'));
   }
 
-  /** Asks for the saga's name (and description) first, so a new diagram never starts unnamed. */
-  protected async newDiagram(): Promise<void> {
-    if (!this.confirmDiscard()) return;
-    const details = await this.newDialog().open();
-    if (!details) return;
-    this.file.newDiagram(details);
-    this.afterReplace();
-  }
-
-  /** Opens a sample as an unsaved copy, under the name of the sample's file. */
-  protected async openSample(): Promise<void> {
-    if (!this.confirmDiscard()) return;
-    const sample = await this.samplesDialog().open();
-    if (!sample) return;
-    this.file.openSample(sampleDiagram(sample), sample.fileName);
-    this.afterReplace();
-  }
-
-  /**
-   * `?sample=<id>` in the address: opens that sample like Samples does; `&path=example` also shows the
-   * path of its example instance, on the diagram and as a timeline. What cannot be opened is said so.
-   */
-  private async openSampleFromUrl(): Promise<void> {
-    const { sample: id, path } = takeStartParams();
-    if (!id) return;
-    const sample = await findSample(id);
-    if (!sample) {
-      this.errors.report(`There is no sample ${id}.`);
-      return;
-    }
-    this.file.openSample(sampleDiagram(sample), sample.fileName);
-    this.afterReplace();
-    if (!path) return;
-    if (path !== 'example' || !sample.path) {
-      this.errors.report(
-        path === 'example'
-          ? `The sample ${id} has no example path.`
-          : `There is no path “${path}”: use path=example.`,
-      );
-      return;
-    }
-    if (this.leftPanel() !== 'path') this.togglePath();
-    this.path.setView('both');
-    this.path.setText(sample.path);
-  }
-
-  protected async open(): Promise<void> {
-    if (this.confirmDiscard() && (await this.file.open())) this.afterReplace();
-  }
-
-  /**
-   * Builds a diagram from MassTransit saga state machines in C# files. Everything happens here in
-   * the browser; the diagram opens as a new, unsaved one, after the user has seen what was found
-   * and what could not be shown.
-   */
-  protected async importCsharp(): Promise<void> {
-    const files = await this.sagaImport.pick();
-    if (!files) return;
-    this.file.setNotice('Reading the C# files…');
-    try {
-      const result = await this.sagaImport.read(files);
-      this.file.setNotice(null);
-      const saga = await this.importDialog().open(result, files.length);
-      if (!saga || !this.confirmDiscard()) return;
-      this.file.openImported(saga.diagram);
-      this.afterReplace();
-    } catch (e) {
-      this.file.setNotice(null);
-      this.file.setError(`The C# files could not be read: ${(e as Error).message}`);
-    }
-  }
-
   /** Shows the C# for the diagram: generated here, in the browser, and not written anywhere yet. */
   protected async generateCsharp(): Promise<void> {
     try {
@@ -544,14 +463,6 @@ export class Editor {
     if (this.walking()) this.closeLeftPanel();
     this.clearSelection();
     this.ui.requestFit();
-  }
-
-  private confirmDiscard(): boolean {
-    return !this.file.dirty() || confirm(`Discard unsaved changes to ${this.file.name()}?`);
-  }
-
-  protected onBeforeUnload(event: BeforeUnloadEvent): void {
-    if (!this.embedded && this.file.dirty()) event.preventDefault();
   }
 
   protected onSelection(event: FSelectionChangeEvent): void {
@@ -616,21 +527,12 @@ export class Editor {
       event.preventDefault();
       return;
     }
-    // The host handles save, open and undo itself, on the document.
+    // The host handles undo itself, on the document.
     if (this.embedded || !(event.ctrlKey || event.metaKey)) return;
     const key = event.key?.toLowerCase();
     // Typing in a text field has its own undo history, and Ctrl+Z there must not undo the diagram.
-    const typing = isTextEntry(event.target);
-    if (key === 's' || key === 'o') {
-      this.commitTyping(event.target);
-      if (key === 'o') void this.open();
-      else if (event.shiftKey) void this.file.saveAs();
-      else void this.file.save();
-    } else if (typing) {
-      return;
-    } else if (this.walking()) {
-      return;
-    } else if (key === 'z' && !event.shiftKey) this.store.undo();
+    if (isTextEntry(event.target) || this.walking()) return;
+    if (key === 'z' && !event.shiftKey) this.store.undo();
     else if ((key === 'z' && event.shiftKey) || key === 'y') this.store.redo();
     else return;
     event.preventDefault();
@@ -645,17 +547,6 @@ export class Editor {
     else if (edge) this.startEditing('edge', edge.id);
     else return;
     event.preventDefault();
-  }
-
-  /**
-   * Saving or opening while a field has an edit that is not applied yet (the inspector commits on
-   * blur, the source editor after a pause): leave the field first, then come back to it.
-   */
-  private commitTyping(target: EventTarget | null): void {
-    if (!isTextEntry(target)) return;
-    const field = target as HTMLElement;
-    field.blur();
-    queueMicrotask(() => field.focus());
   }
 
   /**
@@ -895,11 +786,4 @@ function remember(key: string, value: string): void {
   } catch {
     // Not remembered: fine.
   }
-}
-
-function isTextEntry(target: EventTarget | null): boolean {
-  return (
-    target instanceof HTMLElement &&
-    (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))
-  );
 }

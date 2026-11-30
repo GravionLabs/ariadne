@@ -17,6 +17,7 @@ import {
 interface FileHandle {
   readonly name: string;
   getFile(): Promise<File>;
+  isSameEntry?(other: FileHandle): Promise<boolean>;
   createWritable(): Promise<{
     write(data: string | Blob): Promise<void>;
     close(): Promise<void>;
@@ -38,10 +39,19 @@ interface FileSystemAccessWindow {
   showSaveFilePicker(options?: FilePickerOptions): Promise<FileHandle>;
 }
 
-interface BrowserFileRef extends FileRef {
-  readonly handle?: FileHandle;
-  /** `lastModified` of the file when it was opened or last saved by us: to notice other writers. */
-  readonly modified?: number;
+/** A file of the File System Access API; the handle keeps the place to save in and tells the same file. */
+class BrowserFileRef implements FileRef {
+  constructor(
+    readonly name: string,
+    readonly handle?: FileHandle,
+    /** `lastModified` of the file when it was opened or last saved by us: to notice other writers. */
+    readonly modified?: number,
+  ) {}
+
+  async sameAs(other: FileRef): Promise<boolean | undefined> {
+    const theirs = (other as Partial<BrowserFileRef>).handle;
+    return this.handle?.isSameEntry && theirs ? this.handle.isSameEntry(theirs) : undefined;
+  }
 }
 
 // The pickers keep their "All files" option, so older `.yaml` / `.yml` diagrams can still be opened.
@@ -82,7 +92,7 @@ export class BrowserFileStorage extends FileStorage {
       const file = await handle.getFile();
       const content = await file.text();
       return {
-        ref: { name: handle.name, handle, modified: file.lastModified } as BrowserFileRef,
+        ref: new BrowserFileRef(handle.name, handle, file.lastModified),
         content,
       };
     }
@@ -115,7 +125,7 @@ export class BrowserFileStorage extends FileStorage {
     if (!handle) return this.saveAs(content, ref.name);
     if (modified !== undefined && !(await this.confirmOverwrite(handle, modified))) return null;
     await write(handle, content);
-    return { name: ref.name, handle, modified: await modifiedOf(handle) } as BrowserFileRef;
+    return new BrowserFileRef(ref.name, handle, await modifiedOf(handle));
   }
 
   async saveAs(content: string, suggestedName: string): Promise<FileRef | null> {
@@ -125,7 +135,7 @@ export class BrowserFileStorage extends FileStorage {
       const handle = await cancelled(fs.showSaveFilePicker({ suggestedName, types: PICKER_TYPES }));
       if (!handle) return null;
       await write(handle, content);
-      return { name: handle.name, handle, modified: await modifiedOf(handle) } as BrowserFileRef;
+      return new BrowserFileRef(handle.name, handle, await modifiedOf(handle));
     }
     this.download(content, suggestedName);
     return { name: suggestedName };

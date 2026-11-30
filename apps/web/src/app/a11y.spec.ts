@@ -1,5 +1,5 @@
 import { provideDocument } from './testing/document';
-import { TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ApplicationRef } from '@angular/core';
 import { DocumentRegistry } from './document-registry';
 import { TabBar } from './tab-bar';
@@ -10,6 +10,7 @@ import type { ImportResult } from '@ariadne/masstransit';
 import orderYaml from '../../../../docs/examples/order.saga.yaml';
 import { CODE_EDITOR_FACTORY } from './editor/code-editor';
 import { Editor } from './editor/editor';
+import { FileActions } from './file-actions';
 import { GenerateDialog } from './editor/generate-dialog';
 import { ImportDialog } from './editor/import-dialog';
 import { NewDiagramDialog } from './editor/new-diagram-dialog';
@@ -49,7 +50,7 @@ async function openEditor() {
     destroy: () => {},
   });
   await TestBed.configureTestingModule({
-    imports: [Editor],
+    imports: [Editor, FileActions],
     providers: [
       ...provideDocument(),
       { provide: FileStorage, useValue: storage },
@@ -59,10 +60,14 @@ async function openEditor() {
   }).compileComponents();
   const fixture = TestBed.createComponent(Editor);
   const el = fixture.nativeElement as HTMLElement;
+  // The shell's file actions and their dialogs sit next to the editor.
+  let shell: ComponentFixture<FileActions> | undefined;
+  const actions = () => (shell ??= TestBed.createComponent(FileActions));
   const settle = async () => {
     for (let i = 0; i < 3; i++) {
       await fixture.whenStable();
       fixture.detectChanges();
+      shell?.detectChanges();
     }
   };
   await settle();
@@ -83,7 +88,7 @@ async function openEditor() {
     button.click();
     await settle();
   };
-  return { fixture, el, store, settle, select, topButton, click };
+  return { fixture, actions, el, store, settle, select, topButton, click };
 }
 
 type Editor_ = Awaited<ReturnType<typeof openEditor>>;
@@ -217,7 +222,7 @@ const VIEWS: View[] = [
     name: 'the new diagram dialog',
     shown: 'app-new-diagram-dialog dialog[open]',
     show: async (e) => {
-      void e.fixture.debugElement.query(By.directive(NewDiagramDialog)).componentInstance.open();
+      void e.actions().debugElement.query(By.directive(NewDiagramDialog)).componentInstance.open();
       await e.settle();
     },
   },
@@ -225,7 +230,7 @@ const VIEWS: View[] = [
     name: 'the samples dialog',
     shown: 'app-samples-dialog dialog[open]',
     show: async (e) => {
-      void e.fixture.debugElement.query(By.directive(SamplesDialog)).componentInstance.open();
+      void e.actions().debugElement.query(By.directive(SamplesDialog)).componentInstance.open();
       await e.settle();
     },
   },
@@ -246,8 +251,9 @@ const VIEWS: View[] = [
         ],
         warnings: [{ path: 'OrderStateMachine.cs', line: 12, message: 'Then(…) runs code.' }],
       };
-      void e.fixture.debugElement
-        .query(By.directive(ImportDialog))
+      void e
+        .actions()
+        .debugElement.query(By.directive(ImportDialog))
         .componentInstance.open(result, 1);
       await e.settle();
     },

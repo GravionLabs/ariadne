@@ -116,6 +116,17 @@ describe('DiagramDocument', () => {
     expect(doc.dirty()).toBe(false);
   });
 
+  it('reads a file the shell has already picked, without asking the storage', async () => {
+    const picked = {
+      ref: { name: 'picked.saga.yaml' },
+      content: serializeDiagram(store.diagram()),
+    };
+    expect(await doc.open(picked)).toBe(true);
+    expect(storage.open).not.toHaveBeenCalled();
+    expect(doc.name()).toBe('picked.saga.yaml');
+    expect(doc.dirty()).toBe(false);
+  });
+
   describe('files from before activities moved to states (format version 2)', () => {
     const v2 = [
       'version: 2',
