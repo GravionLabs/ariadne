@@ -1,88 +1,59 @@
-@if (!embedded) {
-  <header class="topbar">
-    <div class="brand">
-      <img class="brand-mark" src="favicon.svg" alt="" width="28" height="28" />
-      <h1>Ariadne</h1>
-    </div>
+<!-- The editor's controls of the shell's toolbar (ToolbarSlot): rendered there, run here. -->
+<ng-template #toolbarStart>
+  <button
+    type="button"
+    class="menu-button"
+    (click)="generateCsharp()"
+    title="Generate a MassTransit saga state machine in C# from this diagram"
+  >
+    <app-icon name="code" /><span class="label">Generate<span class="more"> C#…</span></span>
+  </button>
 
-    <span class="topbar-divider" aria-hidden="true"></span>
+  <app-export-menu />
+</ng-template>
 
-    <button
-      type="button"
-      class="menu-button"
-      (click)="generateCsharp()"
-      title="Generate a MassTransit saga state machine in C# from this diagram"
-    >
-      <app-icon name="code" /><span class="label">Generate<span class="more"> C#…</span></span>
-    </button>
-
-    <app-export-menu />
-
-    <div class="topbar-end">
-      <ng-container [ngTemplateOutlet]="pills" />
-      <span class="file-name" [class.dirty]="file.dirty()" [title]="file.name()">
-        <app-icon name="file" />
-        <span class="file-label">{{ file.name() }}</span>
-        @if (file.dirty()) {
-          <span
-            class="dirty-dot"
-            role="img"
-            aria-label="Unsaved changes"
-            title="Unsaved changes"
-          ></span>
-        }
-      </span>
-      <button
-        type="button"
-        class="menu-button collapse-a theme-toggle"
-        (click)="theme.toggle()"
-        [title]="theme.isDark() ? 'Switch to the light theme' : 'Switch to the dark theme'"
-      >
-        <app-icon name="theme" /><span class="label">{{ theme.isDark() ? 'Light' : 'Dark' }}</span>
-      </button>
-      <button
-        type="button"
-        class="menu-button collapse-a"
-        [class.active]="leftPanel() === 'walkthrough'"
-        [attr.aria-pressed]="leftPanel() === 'walkthrough'"
-        (click)="toggleWalkthrough()"
-        title="Step through the saga event by event"
-      >
-        <app-icon name="play" /><span class="label">Walkthrough</span>
-      </button>
-      <button
-        type="button"
-        class="menu-button collapse-a"
-        [class.active]="leftPanel() === 'path'"
-        [attr.aria-pressed]="leftPanel() === 'path'"
-        (click)="togglePath()"
-        title="Show the path a saga instance took"
-      >
-        <app-icon name="path" /><span class="label">Path</span>
-      </button>
-      <button
-        type="button"
-        class="menu-button collapse-a"
-        [class.active]="leftPanel() === 'messages'"
-        [attr.aria-pressed]="leftPanel() === 'messages'"
-        (click)="toggleMessages()"
-        title="List the commands and events of the saga and where they are used"
-      >
-        <app-icon name="event" /><span class="label">Messages</span>
-      </button>
-      <button
-        type="button"
-        class="menu-button collapse-a source-toggle"
-        [class.active]="sourceOpen()"
-        [attr.aria-pressed]="sourceOpen()"
-        (click)="toggleSource()"
-        title="Show or hide the diagram as YAML, next to the canvas"
-      >
-        <app-icon name="code" /><span class="label">Source</span>
-      </button>
-    </div>
-  </header>
-}
+<ng-template #toolbarTools>
+  <button
+    type="button"
+    class="menu-button collapse-a"
+    [class.active]="leftPanel() === 'walkthrough'"
+    [attr.aria-pressed]="leftPanel() === 'walkthrough'"
+    (click)="toggleWalkthrough()"
+    title="Step through the saga event by event"
+  >
+    <app-icon name="play" /><span class="label">Walkthrough</span>
+  </button>
+  <button
+    type="button"
+    class="menu-button collapse-a"
+    [class.active]="leftPanel() === 'path'"
+    [attr.aria-pressed]="leftPanel() === 'path'"
+    (click)="togglePath()"
+    title="Show the path a saga instance took"
+  >
+    <app-icon name="path" /><span class="label">Path</span>
+  </button>
+  <button
+    type="button"
+    class="menu-button collapse-a"
+    [class.active]="leftPanel() === 'messages'"
+    [attr.aria-pressed]="leftPanel() === 'messages'"
+    (click)="toggleMessages()"
+    title="List the commands and events of the saga and where they are used"
+  >
+    <app-icon name="event" /><span class="label">Messages</span>
+  </button>
+  <button
+    type="button"
+    class="menu-button collapse-a source-toggle"
+    [class.active]="sourceOpen()"
+    [attr.aria-pressed]="sourceOpen()"
+    (click)="toggleSource()"
+    title="Show or hide the diagram as YAML, next to the canvas"
+  >
+    <app-icon name="code" /><span class="label">Source</span>
+  </button>
+</ng-template>
 
 <!-- Notices and errors about the document: in the top bar, or floating over the canvas in a host. -->
 <ng-template #pills>

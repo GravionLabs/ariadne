@@ -1,5 +1,8 @@
+@use './menu-button';
+
 :host {
   display: flex;
+  flex: none;
   align-items: center;
 }
 
@@ -8,79 +11,16 @@
   gap: 2px;
 }
 
-.menu-button {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: 6px;
-  height: 28px;
-  padding: 0 10px;
-  color: var(--c-text);
-  background: transparent;
-  border: 1px solid transparent;
-  border-radius: var(--radius-md);
-  font: inherit;
-  font-size: 13px;
-  font-weight: 500;
-  white-space: nowrap;
-  cursor: pointer;
-  transition:
-    background-color var(--transition-fast),
-    color var(--transition-fast),
-    border-color var(--transition-fast);
+@include menu-button.menu-button;
 
-  app-icon {
-    width: 18px;
-    height: 18px;
-    color: var(--c-text-subtle);
-    transition: color var(--transition-fast);
-  }
-
-  &:hover {
-    background: var(--c-surface-3);
-
-    app-icon {
-      color: var(--c-text);
-    }
-  }
-
-  &:focus-visible {
-    outline: 2px solid var(--c-focus);
-    outline-offset: 1px;
-  }
-
-  // Unsaved changes: Save is the action to take.
-  &.primary {
-    color: var(--c-on-primary);
-    background: var(--c-primary);
-    border-color: var(--c-primary);
-
-    app-icon {
-      color: var(--c-on-primary);
-    }
-
-    &:hover {
-      background: var(--c-primary-hover);
-    }
-  }
-}
-
-@mixin visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
-// On a narrow window the labels go; they stay the accessible name.
-@media (max-width: 1199px) {
+// On a narrow window the labels go; they stay the accessible name (#390).
+@container topbar (max-width: 1199px) {
   .menu-button .label {
-    @include visually-hidden;
+    @include menu-button.visually-hidden;
   }
+}
 
+@container topbar (max-width: 799px) {
   .menu-button {
     padding: 0 7px;
   }

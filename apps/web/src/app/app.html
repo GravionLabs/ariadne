@@ -1,4 +1,5 @@
-<app-tab-bar><app-file-actions /></app-tab-bar>
+<app-toolbar />
+<app-tab-bar />
 <div class="stage">
   @if (registry.active(); as document) {
     <ng-container [ngComponentOutlet]="editor" [ngComponentOutletInjector]="document.injector" />

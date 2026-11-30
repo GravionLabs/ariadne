@@ -4,6 +4,7 @@ import { By } from '@angular/platform-browser';
 import { HostMessage } from '@ariadne/editor-protocol';
 import { Editor } from '../editor/editor';
 import { DiagramStore } from '../model/diagram-store';
+import { Toolbar } from '../toolbar';
 import { FileStorage } from '../storage/file-storage';
 import { NoFileStorage } from '../storage/no-file-storage';
 import { BrowserEditorHost, EditorHost } from './editor-host';
@@ -90,17 +91,21 @@ describe('Editor in a host', () => {
   async function render(embedded: boolean) {
     const host = { embedded, post: vi.fn(), listen: () => () => {} };
     await TestBed.configureTestingModule({
-      imports: [Editor],
+      imports: [Editor, Toolbar],
       providers: [
         ...provideDocument(),
         { provide: EditorHost, useValue: host },
         { provide: FileStorage, useClass: NoFileStorage },
       ],
     }).compileComponents();
+    // The toolbar is the shell's; the editor puts its controls into it.
+    const toolbar = TestBed.createComponent(Toolbar);
     const fixture = TestBed.createComponent(Editor);
+    (fixture.nativeElement as HTMLElement).prepend(toolbar.nativeElement);
     for (let i = 0; i < 3; i++) {
       await fixture.whenStable();
       fixture.detectChanges();
+      toolbar.detectChanges();
     }
     return fixture;
   }

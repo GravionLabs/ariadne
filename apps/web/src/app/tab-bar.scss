@@ -21,16 +21,6 @@
   scrollbar-width: none;
 }
 
-// The right end is for the shell's own actions (#458).
-.end {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
-  min-height: 32px;
-}
-
 .tab {
   position: relative;
   display: inline-flex;

@@ -6,13 +6,13 @@ import { DocumentRegistry } from './document-registry';
 import { DraftBanner } from './draft-banner';
 import { Editor } from './editor/editor';
 import { ErrorBanner } from './error-banner';
-import { FileActions } from './file-actions';
 import { EditorHost } from './host/editor-host';
 import { DiagramDocument } from './storage/diagram-document';
 import { TabBar } from './tab-bar';
+import { Toolbar } from './toolbar';
 
 @Component({
-  imports: [NgComponentOutlet, DemoNotice, DraftBanner, ErrorBanner, FileActions, TabBar],
+  imports: [NgComponentOutlet, DemoNotice, DraftBanner, ErrorBanner, TabBar, Toolbar],
   host: { '(window:beforeunload)': 'onBeforeUnload($event)' },
   selector: 'app-root',
   styleUrl: './app.scss',

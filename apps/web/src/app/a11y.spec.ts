@@ -1,5 +1,5 @@
 import { provideDocument } from './testing/document';
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { TestBed } from '@angular/core/testing';
 import { ApplicationRef } from '@angular/core';
 import { DocumentRegistry } from './document-registry';
 import { TabBar } from './tab-bar';
@@ -10,7 +10,7 @@ import type { ImportResult } from '@ariadne/masstransit';
 import orderYaml from '../../../../docs/examples/order.saga.yaml';
 import { CODE_EDITOR_FACTORY } from './editor/code-editor';
 import { Editor } from './editor/editor';
-import { FileActions } from './file-actions';
+import { Toolbar } from './toolbar';
 import { GenerateDialog } from './editor/generate-dialog';
 import { ImportDialog } from './editor/import-dialog';
 import { NewDiagramDialog } from './editor/new-diagram-dialog';
@@ -50,7 +50,7 @@ async function openEditor() {
     destroy: () => {},
   });
   await TestBed.configureTestingModule({
-    imports: [Editor, FileActions],
+    imports: [Editor, Toolbar],
     providers: [
       ...provideDocument(),
       { provide: FileStorage, useValue: storage },
@@ -58,16 +58,18 @@ async function openEditor() {
       { provide: CSHARP_IMPORTER, useValue: () => Promise.reject(new Error('not used')) },
     ],
   }).compileComponents();
+  // The shell's toolbar sits in front of the editor (a new component removes the root elements of
+  // the earlier ones, so it is created first).
+  const toolbar = TestBed.createComponent(Toolbar);
   const fixture = TestBed.createComponent(Editor);
   const el = fixture.nativeElement as HTMLElement;
-  // The shell's file actions and their dialogs sit next to the editor.
-  let shell: ComponentFixture<FileActions> | undefined;
-  const actions = () => (shell ??= TestBed.createComponent(FileActions));
+  el.prepend(toolbar.nativeElement);
+  const actions = () => toolbar;
   const settle = async () => {
     for (let i = 0; i < 3; i++) {
       await fixture.whenStable();
       fixture.detectChanges();
-      shell?.detectChanges();
+      toolbar.detectChanges();
     }
   };
   await settle();

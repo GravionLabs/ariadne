@@ -15,6 +15,7 @@ import { DiagramDocument } from '../storage/diagram-document';
 import { FileStorage, TextFile } from '../storage/file-storage';
 import type { Mock } from 'vitest';
 import { CODE_EDITOR_FACTORY, CodeEditor, CodeEditorOptions } from './code-editor';
+import { Toolbar } from '../toolbar';
 import { Editor } from './editor';
 import { SIDES } from './node-card';
 import { EFConnectableSide } from '@foblex/flow';
@@ -86,14 +87,19 @@ describe('Editor', () => {
       ],
     }).compileComponents();
     if (options.startPath) TestBed.inject(DocumentStart).showPath(options.startPath);
+    // The toolbar belongs to the shell; it sits in front of the editor, as on the page. (A new
+    // component removes the root elements of the earlier ones, so it is created first.)
+    const toolbar = TestBed.createComponent(Toolbar);
     const fixture = TestBed.createComponent(Editor);
     const el = fixture.nativeElement as HTMLElement;
+    el.prepend(toolbar.nativeElement);
     const store = TestBed.inject(DiagramStore);
     /** Lets the async layout finish and renders the result. */
     const settle = async () => {
       for (let i = 0; i < 3; i++) {
         await fixture.whenStable();
         fixture.detectChanges();
+        toolbar.detectChanges();
       }
     };
     await settle();
@@ -1319,7 +1325,9 @@ describe('Editor', () => {
   describe('the top bar on a narrow window', () => {
     it('keeps every label as the accessible name, even when it is hidden, and never wraps one', async () => {
       const { el } = await setup();
-      const buttons = [...el.querySelectorAll<HTMLButtonElement>('header.topbar button')];
+      const buttons = [...el.querySelectorAll<HTMLButtonElement>('header.topbar button')].filter(
+        (b) => !b.closest('dialog'),
+      );
       expect(buttons.length).toBeGreaterThan(5);
       for (const button of buttons) {
         const name =
@@ -2468,18 +2476,6 @@ edges:
     await settle();
     expect(store.nodes().map((n) => n.type)).toEqual(['start']);
     expect(el.querySelector('.empty-state')).toBeNull();
-  });
-
-  it('shows the file name and marks unsaved changes', async () => {
-    const { el, store, settle } = await setup();
-    expect(el.querySelector('.file-name')?.textContent?.trim()).toBe('untitled.saga.yaml');
-    expect(el.querySelector('[aria-label="Unsaved changes"]')).toBeNull();
-    store.appendNode('start-1', 'state');
-    await settle();
-    expect(el.querySelector('[aria-label="Unsaved changes"]')).toBeTruthy();
-    TestBed.inject(DiagramDocument).newDiagram();
-    await settle();
-    expect(el.querySelector('[aria-label="Unsaved changes"]')).toBeNull();
   });
 
   it('shows file errors and lets them be dismissed', async () => {

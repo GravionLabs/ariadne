@@ -4,6 +4,7 @@ import {
   Component,
   ElementRef,
   Injector,
+  TemplateRef,
   afterNextRender,
   computed,
   effect,
@@ -28,7 +29,7 @@ import { EditorHost } from '../host/editor-host';
 import { EmbeddedSync } from '../host/embedded-sync';
 import { DiagramStore } from '../model/diagram-store';
 import { DiagramDocument } from '../storage/diagram-document';
-import { Theme } from '../theme';
+import { ToolbarSlot } from '../toolbar-slot';
 import { ADD_POSITIONS, AddStepButton, NewStep } from './add-step-button';
 import { DiagramDetails } from './diagram-details';
 import { DiagramLayout } from './diagram-layout';
@@ -131,7 +132,6 @@ export class Editor {
   protected readonly shortcutsDialog = viewChild.required(ShortcutsDialog);
   private readonly generateDialog = viewChild.required(GenerateDialog);
   protected readonly layout = inject(DiagramLayout);
-  protected readonly theme = inject(Theme);
   /** Inside a host (VS Code): it owns files, saving and undo; those controls are not shown. */
   protected readonly embedded = inject(EditorHost).embedded;
   protected readonly sync = inject(EmbeddedSync);
@@ -162,6 +162,10 @@ export class Editor {
     clamp(Number(remembered('source-width')) || SOURCE_DEFAULT_WIDTH, SOURCE_MIN_WIDTH, 4000),
   );
   private readonly body = viewChild<ElementRef<HTMLElement>>('body');
+  private readonly toolbarStart = viewChild<TemplateRef<unknown>>('toolbarStart');
+  private readonly toolbarPills = viewChild<TemplateRef<unknown>>('pills');
+  private readonly toolbarTools = viewChild<TemplateRef<unknown>>('toolbarTools');
+  private readonly toolbarSlot = inject(ToolbarSlot);
 
   /** Events the saga publishes itself; every other event comes from outside. */
   /** The events each join waits for (those of its incoming transitions). */
@@ -286,6 +290,15 @@ export class Editor {
     }
     // The text was edited while walking and the path no longer holds: the walk is over.
     // Walking through or viewing a path makes the diagram read-only: an open field is dropped.
+    // The editor's own controls go into the shell's toolbar (a host has none).
+    effect((onCleanup) => {
+      const start = this.toolbarStart();
+      const pills = this.toolbarPills();
+      const tools = this.toolbarTools();
+      if (this.embedded || !start || !pills || !tools) return;
+      this.toolbarSlot.set(this, { start, pills, tools });
+      onCleanup(() => this.toolbarSlot.clear(this));
+    });
     effect(() => {
       if (this.walking()) untracked(() => this.ui.stopEditing());
     });
