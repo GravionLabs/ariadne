@@ -455,6 +455,15 @@ describe('ariadne, files it cannot use', () => {
       expect(t.disk.has('d/OrderStateMachine.saga.yaml')).toBe(true);
       expect(await t.run('import', 'OrderStateMachine.cs', '--format', 'xml')).toBe(2);
     });
+
+    it('import writes sagas of the same class name in different namespaces to distinct files', async () => {
+      const other = orderCode.replace(/namespace\s+[\w.]+/, 'namespace Billing');
+      const t = setup({ 'OrderStateMachine.cs': orderCode, 'Billing.cs': other });
+      expect(await t.run('import', 'OrderStateMachine.cs', 'Billing.cs', '-o', 'd')).toBe(0);
+      const written = [...t.disk.keys()].filter((k) => k.startsWith('d/')).sort();
+      expect(written).toHaveLength(2);
+      expect(written).toContain('d/Billing.OrderStateMachine.saga.yaml');
+    });
   });
 
   describe('convert', () => {

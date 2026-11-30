@@ -360,7 +360,7 @@ async function importCommand(args: readonly string[], io: Io): Promise<number> {
   }
   const dir = (values.output ?? '.').replace(/[\\/]+$/, '');
   for (const saga of sagas) {
-    const path = `${dir}/${saga.className}.saga.${format}`;
+    const path = `${dir}/${saga.name}.saga.${format}`;
     await write(io, path, serializeDiagram(saga.diagram, { format }));
     io.stdout(`${path}\n`);
   }

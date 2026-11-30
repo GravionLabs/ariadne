@@ -44,6 +44,11 @@ export interface SourceLocation {
 export interface ImportedSaga {
   /** The state machine class, e.g. `OrderStateMachine`. */
   className: string;
+  /**
+   * The class name, with its namespace when another saga of the same import has the same class
+   * name (`Shop.Orders.OrderStateMachine`): distinct within one import, e.g. for a file name.
+   */
+  name: string;
   diagram: Diagram;
   /** Where each state (by node id) and transition (by edge id) is in the code. */
   locations: {
@@ -62,6 +67,8 @@ export const IMPORT_LIMITS = { maxFileBytes: 2_000_000 } as const;
 
 const INITIAL = 'Initial';
 const FINAL = 'Final';
+/** How deep helper methods are followed: a method calling a method … six levels. */
+const MAX_DEPTH = 6;
 
 /** A class as written in one file (a partial class has several). */
 interface ClassPart {
@@ -110,13 +117,19 @@ export function importSagas(files: readonly SourceFile[], parser: CSharpParser):
   }
 
   const sagas: ImportedSaga[] = [];
-  for (const [name, parts] of classes) {
+  for (const parts of classes.values()) {
+    const name = nameOf(parts[0].node.childForFieldName('name'))!;
     const instanceType = sagaInstanceType(parts);
     if (instanceType === undefined) {
       warnForUnknownBase(name, parts, warnings);
       continue;
     }
     sagas.push(new SagaReader(name, instanceType, parts, warnings).read());
+  }
+  for (const saga of sagas) {
+    const namespace = saga.diagram.saga?.namespace;
+    const shared = sagas.filter((s) => s.className === saga.className).length > 1;
+    if (shared && namespace) saga.name = `${namespace}.${saga.className}`;
   }
   return { sagas, warnings };
 }
@@ -132,7 +145,9 @@ function collectClasses(
   for (const [index, child] of children.entries()) {
     if (child.type === 'class_declaration') {
       const name = nameOf(child.childForFieldName('name'));
-      if (name) into.set(name, [...(into.get(name) ?? []), { path, node: child, namespace }]);
+      // The parts of a partial class are in one namespace; the same name elsewhere is another class.
+      const key = `${namespace ?? ''}|${name}`;
+      if (name) into.set(key, [...(into.get(key) ?? []), { path, node: child, namespace }]);
       // Nested classes are not state machines of their own here.
     } else if (child.type === 'namespace_declaration') {
       const ns = child.childForFieldName('name')?.text;
@@ -180,7 +195,10 @@ function warnForUnknownBase(name: string, parts: readonly ClassPart[], warnings:
     if (!base) continue;
     const usesDsl = [...descendants(part.node)].some((n) => {
       const call = callOf(n);
-      return !call?.receiver && ['Initially', 'During', 'DuringAny'].includes(call?.name ?? '');
+      return (
+        (!call?.receiver || call.receiver.type === 'this') &&
+        ['Initially', 'During', 'DuringAny'].includes(call?.name ?? '')
+      );
     });
     if (usesDsl) {
       warnings.push({
@@ -293,7 +311,7 @@ const UNSUPPORTED = new Set(['IfAsync', 'IfElseAsync', 'Switch']);
 class SagaReader {
   private readonly states = new Map<string, SourceLocation>();
   private readonly events = new Map<string, { messageType: string; correlation?: string }>();
-  private readonly methods = new Map<string, SyntaxNode>();
+  private readonly methods = new Map<string, { node: SyntaxNode; part: ClassPart }>();
   private readonly transitions: Transition[] = [];
   private readonly enterActivities = new Map<string, Activity[]>();
   private readonly enterRequests = new Map<string, string[]>();
@@ -305,6 +323,8 @@ class SagaReader {
   private readonly composites = new Map<string, { events: string[]; at: SourceLocation }>();
   private readonly ignores = new Map<string, string[]>();
   private readonly said = new Set<string>();
+  /** States named in `During(…)` that are not declared in the given files, and where. */
+  private readonly used = new Map<string, SourceLocation>();
   private stateProperty: string | undefined;
   private usesAny = false;
   private usesFinal = false;
@@ -325,13 +345,15 @@ class SagaReader {
           this.readMember(member, part);
         } else if (member.type === 'method_declaration') {
           const name = nameOf(member.childForFieldName('name'));
-          if (name && !this.methods.has(name)) this.methods.set(name, member);
+          if (name && !this.methods.has(name)) this.methods.set(name, { node: member, part });
         } else if (member.type === 'constructor_declaration') {
           constructors.push({ part, node: member });
         }
       }
     }
-    for (const { part, node } of constructors) this.readConstructor(node, part);
+    for (const { part, node } of constructors) {
+      this.readStatements(node.childForFieldName('body')?.namedChildren ?? [], part, 0);
+    }
     return this.build();
   }
 
@@ -368,58 +390,87 @@ class SagaReader {
 
   // ---- the constructor
 
-  private readConstructor(ctor: SyntaxNode, part: ClassPart): void {
-    const body = ctor.childForFieldName('body');
-    for (const statement of body?.namedChildren ?? []) {
-      const call = callOf(
-        statement.type === 'expression_statement' ? (statement.namedChildren[0] ?? null) : null,
-      );
-      if (!call || call.receiver) continue;
-      const at = { path: part.path, line: callLine(call) };
-      switch (call.name) {
-        case 'InstanceState':
-          this.readInstanceState(call);
+  /**
+   * The statements of the constructor, or of a helper method it calls (`ConfigureStates();`),
+   * which are read in its place. `this.During(…)` is `During(…)`.
+   */
+  private readStatements(statements: readonly SyntaxNode[], part: ClassPart, depth: number): void {
+    for (const statement of statements) {
+      if (statement.type === 'comment' || statement.type === 'empty_statement') continue;
+      const expression =
+        statement.type === 'expression_statement' ? (statement.namedChildren[0] ?? null) : null;
+      if (!expression && statement.type !== 'invocation_expression') {
+        this.warn(
+          { path: part.path, line: line(statement) },
+          `This ${statementKind(statement)} is not read: what it declares is missing from the diagram.`,
+        );
+        continue;
+      }
+      const call = callOf(expression ?? statement);
+      if (!call || (call.receiver && call.receiver.type !== 'this')) continue;
+      this.readStatement(call, part, depth);
+    }
+  }
+
+  private readStatement(call: Call, part: ClassPart, depth: number): void {
+    const at = { path: part.path, line: callLine(call) };
+    switch (call.name) {
+      case 'InstanceState':
+        this.readInstanceState(call);
+        break;
+      case 'Event':
+        this.readEvent(call);
+        break;
+      case 'Initially':
+        this.readBlock([INITIAL], call.args, at);
+        break;
+      case 'During':
+        this.readDuring(call, at);
+        break;
+      case 'DuringAny':
+        this.usesAny = true;
+        this.readBlock(['*'], call.args, at);
+        break;
+      case 'WhenEnter':
+        this.readWhenEnter(call, at);
+        break;
+      case 'Request':
+        this.readRequest(call, at);
+        break;
+      case 'Schedule':
+        this.readSchedule(call, at);
+        break;
+      case 'SetCompletedWhenFinalized':
+      case 'SetCompleted':
+        break;
+      case 'CompositeEvent':
+        this.readComposite(call, at);
+        break;
+      case 'WhenLeave':
+      case 'WhenEnterAny':
+      case 'WhenLeaveAny':
+      case 'BeforeEnter':
+      case 'AfterLeave':
+      case 'Finally':
+      case 'Fault':
+      case 'OnUnhandledEvent':
+        this.warn(at, `${call.name}(…) is not shown in the diagram yet.`);
+        break;
+      default: {
+        const method = this.methods.get(call.name);
+        if (!method) break;
+        if (depth >= MAX_DEPTH) {
+          this.warn(
+            at,
+            `${call.name}(…) is more than ${MAX_DEPTH} helper methods deep: it is not read.`,
+          );
           break;
-        case 'Event':
-          this.readEvent(call);
-          break;
-        case 'Initially':
-          this.readBlock([INITIAL], call.args, at);
-          break;
-        case 'During':
-          this.readDuring(call, at);
-          break;
-        case 'DuringAny':
-          this.usesAny = true;
-          this.readBlock(['*'], call.args, at);
-          break;
-        case 'WhenEnter':
-          this.readWhenEnter(call, at);
-          break;
-        case 'Request':
-          this.readRequest(call, at);
-          break;
-        case 'Schedule':
-          this.readSchedule(call, at);
-          break;
-        case 'SetCompletedWhenFinalized':
-        case 'SetCompleted':
-          break;
-        case 'CompositeEvent':
-          this.readComposite(call, at);
-          break;
-        case 'WhenLeave':
-        case 'WhenEnterAny':
-        case 'WhenLeaveAny':
-        case 'BeforeEnter':
-        case 'AfterLeave':
-        case 'Finally':
-        case 'Fault':
-        case 'OnUnhandledEvent':
-          this.warn(at, `${call.name}(…) is not shown in the diagram yet.`);
-          break;
-        default:
-          break;
+        }
+        const arrow = method.node.namedChildren.find((c) => c.type === 'arrow_expression_clause');
+        const body = arrow
+          ? arrow.namedChildren
+          : method.node.childForFieldName('body')?.namedChildren;
+        this.readStatements(body ?? [], method.part, depth + 1);
       }
     }
   }
@@ -538,11 +589,17 @@ class SagaReader {
     this.events.set(name, known);
   }
 
+  /** `During(A, B, When(E)…)`: the names before the first handler are states, declared or not. */
   private readDuring(call: Call, at: SourceLocation): void {
     const sources: string[] = [];
     let rest = call.args;
-    while (rest.length > 0 && this.isStateRef(rest[0])) {
-      sources.push(lastName(rest[0])!);
+    while (rest.length > 0 && ['identifier', 'member_access_expression'].includes(rest[0].type)) {
+      const name = lastName(rest[0]);
+      if (!name) break;
+      sources.push(name);
+      if (![INITIAL, FINAL].includes(name) && !this.states.has(name) && !this.used.has(name)) {
+        this.used.set(name, at);
+      }
       rest = rest.slice(1);
     }
     if (sources.length === 0) {
@@ -550,12 +607,6 @@ class SagaReader {
       return;
     }
     this.readBlock(sources, rest, at);
-  }
-
-  private isStateRef(node: SyntaxNode): boolean {
-    if (node.type !== 'identifier' && node.type !== 'member_access_expression') return false;
-    const name = lastName(node);
-    return !!name && (name === INITIAL || name === FINAL || this.states.has(name));
   }
 
   private readBlock(sources: string[], handlers: SyntaxNode[], at: SourceLocation): void {
@@ -571,6 +622,12 @@ class SagaReader {
       const first = chain.calls[0];
       if (first.name === 'Ignore') {
         const event = lastName(first.args[0] ?? null);
+        if (event && first.args.length > 1) {
+          this.warn(
+            { path: at.path, line: callLine(first) },
+            `Ignore(${event}, …) ignores ${event} only when its filter holds; the diagram shows it as always ignored.`,
+          );
+        }
         for (const source of sources) {
           if (event && source !== '*' && source !== INITIAL) {
             this.ignores.set(source, [...(this.ignores.get(source) ?? []), event]);
@@ -616,18 +673,47 @@ class SagaReader {
     const timers: Pick<Timer, 'action' | 'name'>[] = [];
     const slips: RoutingSlip[] = [];
     const branches: Branch[] = [];
+    // The branches of `If` calls no transition has followed yet, and where their activities go.
+    let pending: { branch: Branch; place: SourceLocation; index: number }[] = [];
+    // `If(c, b => b.TransitionTo(A)).TransitionTo(B)`: MassTransit runs the activities in order, so
+    // the saga ends in B either way (passing through A when c holds).
+    const passOver = (to: string | undefined) => {
+      for (const { branch, place, index } of pending.reverse()) {
+        branches.splice(branches.indexOf(branch), 1);
+        activities.splice(index, 0, ...branch.activities);
+        if (branch.target) {
+          this.warn(
+            place,
+            `When ${branch.guard} holds, the saga passes through ${branch.target} on its way to ${to ?? 'the next state'}: drawn as one transition.`,
+          );
+        }
+        if (branch.activities.length) {
+          this.warn(
+            place,
+            `${branch.activities.map((a) => a.name).join(', ')} only when ${branch.guard} holds: shown as always.`,
+          );
+        }
+      }
+      pending = [];
+    };
     for (const call of calls) {
       const place = { path: at.path, line: callLine(call) };
       const slip = this.slipIn(call);
       if (slip) {
         slips.push(slip);
       } else if (call.name === 'If' || call.name === 'IfElse') {
-        branches.push(...this.readIf(call, place));
+        const read = this.readIf(call, place);
+        branches.push(...read);
+        if (call.name === 'If') {
+          pending.push(...read.map((branch) => ({ branch, place, index: activities.length })));
+        }
       } else if (call.name === 'TransitionTo') {
         target = lastName(call.args[0] ?? null) ?? undefined;
         if (!target) this.warn(place, 'TransitionTo(…) names no state that could be read.');
+        passOver(target);
       } else if (call.name === 'Finalize') {
         target = FINAL;
+        passOver(target);
       } else if (['Send', 'SendAsync', 'Publish', 'PublishAsync'].includes(call.name)) {
         const activity = this.activityOf(call, place);
         if (activity) activities.push(activity);
@@ -814,7 +900,7 @@ class SagaReader {
    * replaced by that method's body (its parameter standing for the chain passed in).
    */
   private flatten(node: SyntaxNode | null, depth: number): Chain | null {
-    if (!node || depth > 6) return null;
+    if (!node || depth > MAX_DEPTH) return null;
     if (node.type === 'parenthesized_expression')
       return this.flatten(node.namedChildren[0] ?? null, depth);
     const call = callOf(node);
@@ -824,7 +910,9 @@ class SagaReader {
       return { calls: [...(before?.calls ?? []), call] };
     }
     const method = this.methods.get(call.name);
-    if (method && !['When', 'Ignore'].includes(call.name)) return this.inline(method, call, depth);
+    if (method && !['When', 'Ignore'].includes(call.name)) {
+      return this.inline(method.node, call, depth);
+    }
     return { calls: [call] };
   }
 
@@ -903,6 +991,13 @@ class SagaReader {
         }
       }
     }
+    // A state named in During(…) that has no transition (only Ignore, or nothing read).
+    for (const [name, at] of this.used) {
+      if (this.states.has(name)) continue;
+      this.states.set(name, at);
+      stateNames.push(name);
+      this.warn(at, `The state ${name} is not declared in the given files.`);
+    }
     for (const name of stateNames) {
       const id = uniqueId(`state-${slug(name)}`, nodes);
       ids.set(name, id);
@@ -963,6 +1058,13 @@ class SagaReader {
     const timing = new Map<string, string[][]>();
     const edges: DiagramEdge[] = [];
     for (const t of flow) {
+      if (t.source === FINAL && t.target !== undefined) {
+        this.warn(
+          t.at,
+          `When(${t.event}) leaves the final state, which a diagram cannot show: not drawn.`,
+        );
+        continue;
+      }
       const source = ids.get(t.source)!;
       const target = t.target === undefined ? t.source : t.target;
       if (t.source === '*' && t.target === undefined) {
@@ -1097,7 +1199,7 @@ class SagaReader {
       nodes,
       edges,
     };
-    return { className: this.className, diagram, locations };
+    return { className: this.className, name: this.className, diagram, locations };
   }
 
   // ---- joins
@@ -1192,6 +1294,14 @@ function messageTypeIn(args: readonly SyntaxNode[]): string | undefined {
 
 const short = (text: string) =>
   (text.length > 60 ? `${text.slice(0, 57)}…` : text).replace(/\s+/g, ' ');
+
+/** `loop` for a `foreach_statement`, `local function` for a `local_function_statement`. */
+function statementKind(statement: SyntaxNode): string {
+  if (/^(for|foreach|while|do)_statement$/.test(statement.type)) return 'loop';
+  if (statement.type === 'local_function_statement') return 'local function';
+  if (statement.type === 'local_declaration_statement') return 'local variable';
+  return statement.type.replace(/_/g, ' ');
+}
 
 const slug = (name: string): string =>
   name

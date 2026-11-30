@@ -9,13 +9,16 @@ your machine, for the command line): source code is never sent anywhere.
 what it found. Pick a saga and choose **Open as new diagram**.
 
 What is read: `Initially`, `During`, `DuringAny` and `WhenEnter`; `When(Event)` with an optional filter (shown as a
-guard); `If` and `IfElse` (a transition for each branch, each with its guard); `TransitionTo`, `Finalize` and
+guard); `If` and `IfElse` (a transition for each branch, each with its guard; a `TransitionTo` after an `If` is the
+one way out, since the saga passes through the branch's state); `TransitionTo`, `Finalize` and
 `Ignore`; `Send` and `Publish` (shown as activities of the target state); `Request` with its answers
 `Name.Completed`, `.Faulted` and `.TimeoutExpired`; `Schedule` and `Unschedule` with `Name.Received`;
 `CompositeEvent` (a join); a routing slip built with `RoutingSlipBuilder` in `Then`/`ThenAsync`, with Courier's
 `RoutingSlipCompleted` and `RoutingSlipFaulted` shown as `Name.Completed` and `Name.Faulted` of the slip the state
 started (the name is a `// Routing slip: Name` comment, else the builder's variable; an activity compensates when its
-line ends in `// compensates`); helper methods of the same class; partial classes spread over several files;
+line ends in `// compensates`); helper methods of the same class, also ones the constructor calls as a statement
+(six levels deep), and calls written as `this.During(…)`; partial classes spread over several files (classes with the
+same name in different namespaces are separate sagas, written to `Namespace.Class.saga.yaml`);
 `Event(() => E, x => x.CorrelateById(...))`.
 
 What is not drawn is listed as a **warning with file and line**:
@@ -26,6 +29,8 @@ What is not drawn is listed as a **warning with file and line**:
 - anything sent, published, requested or scheduled on the way into the final state, because nothing happens in a
   final state;
 - transitions into one state that do different things, because the diagram shows what happens on the state;
+- a statement of the constructor that is not a call (a loop, an `if`, a local function), a transition out of the
+  final state, the filter of `Ignore(E, filter)` and a state used in `During` but not declared in the given files;
 - a member of a `CompositeEvent` that moves the saga on instead of staying in its state, and a base class that
   cannot be resolved.
 

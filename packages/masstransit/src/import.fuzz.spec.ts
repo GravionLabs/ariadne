@@ -84,7 +84,7 @@ describe('odd but valid C#', () => {
     [
       'generic helpers and expression-bodied members',
       ['generic-and-expression-bodied.cs'],
-      [['ExpressionStateMachine', ['Initial', 'Working']]],
+      [['ExpressionStateMachine', ['Initial', 'Working', 'Final']]],
     ],
     [
       'attributes, #if and #region',
