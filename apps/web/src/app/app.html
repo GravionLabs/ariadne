@@ -1,6 +1,9 @@
-@if (registry.active(); as document) {
-  <ng-container [ngComponentOutlet]="editor" [ngComponentOutletInjector]="document.injector" />
-}
+<app-tab-bar />
+<div class="stage">
+  @if (registry.active(); as document) {
+    <ng-container [ngComponentOutlet]="editor" [ngComponentOutletInjector]="document.injector" />
+  }
+</div>
 <app-demo-notice />
 <app-draft-banner />
 <app-error-banner />
