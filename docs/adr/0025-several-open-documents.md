@@ -1,6 +1,6 @@
 # ADR 0025: Several open documents, one injector per document
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-11-30
 - Issues: #433, #427, #428, #429, #430, #431, #432, #458
 - Builds on: [ADR 0004](0004-ngrx-signal-store.md) (it already planned for several open diagrams)

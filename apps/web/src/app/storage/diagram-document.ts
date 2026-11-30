@@ -25,7 +25,6 @@ interface DocumentState {
 
 /** The diagram file being edited: new/open/save through {@link FileStorage}. */
 export const DiagramDocument = signalStore(
-  { providedIn: 'root' },
   withState<DocumentState>(() => ({
     file: null,
     saved: inject(DiagramStore).diagram(),

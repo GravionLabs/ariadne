@@ -34,7 +34,6 @@ export type {
 
 /** App-owned diagram state (f-flow's "classic" mode): all edits go through this store. */
 export const DiagramStore = signalStore(
-  { providedIn: 'root' },
   withState<{ diagram: Diagram }>({ diagram: emptyDiagram() }),
   // The host of an embedded editor undoes on the document, so there is one history, not two.
   withUndoRedo<'diagram', Diagram>('diagram', {

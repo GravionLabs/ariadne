@@ -1,3 +1,4 @@
+import { provideDocument } from '../testing/document';
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { DiagramStore } from '../model/diagram-store';
@@ -13,6 +14,7 @@ describe('DiagramDetails', () => {
   const refresh = () => TestBed.tick();
 
   beforeEach(() => {
+    TestBed.configureTestingModule({ providers: provideDocument() });
     store = TestBed.inject(DiagramStore);
     const fixture = TestBed.createComponent(DiagramDetails);
     host = fixture.nativeElement;

@@ -1,3 +1,4 @@
+import { provideDocument } from './testing/document';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { FCanvasComponent, FDraggableDirective, FSelectionChangeEvent } from '@foblex/flow';
@@ -46,6 +47,7 @@ async function openEditor() {
   await TestBed.configureTestingModule({
     imports: [Editor],
     providers: [
+      ...provideDocument(),
       { provide: FileStorage, useValue: storage },
       { provide: CODE_EDITOR_FACTORY, useValue: codeEditor },
       { provide: CSHARP_IMPORTER, useValue: () => Promise.reject(new Error('not used')) },

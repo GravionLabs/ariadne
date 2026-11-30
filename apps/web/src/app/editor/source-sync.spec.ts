@@ -1,3 +1,4 @@
+import { provideDocument } from '../testing/document';
 import { TestBed } from '@angular/core/testing';
 import { DiagramStore } from '../model/diagram-store';
 import { DiagramDocument } from '../storage/diagram-document';
@@ -20,6 +21,7 @@ describe('SourceSync', () => {
     vi.useFakeTimers();
     TestBed.configureTestingModule({
       providers: [
+        ...provideDocument(),
         SourceSync,
         { provide: FileStorage, useValue: { open: vi.fn(), save: vi.fn(), saveAs: vi.fn() } },
       ],

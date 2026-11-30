@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { parseDiagram, serializeDiagram } from '@ariadne/core';
 import type { EditorMessage, HostMessage } from '@ariadne/editor-protocol';
 import orderYaml from '../../../../../docs/examples/order.saga.yaml';
+import { DocumentRegistry } from '../document-registry';
 import { DiagramStore } from '../model/diagram-store';
 import { Theme } from '../theme';
 import { EditorHost } from './editor-host';
@@ -25,8 +26,11 @@ function setup(embedded = true) {
       },
     ],
   });
-  const sync = TestBed.inject(EmbeddedSync);
-  const store = TestBed.inject(DiagramStore);
+  // As the embedded build starts: the registry opens its single document, then the sync starts.
+  const registry = TestBed.inject(DocumentRegistry);
+  const { injector } = registry.open();
+  const sync = injector.get(EmbeddedSync);
+  const store = injector.get(DiagramStore);
   sync.start();
   const send = (message: HostMessage) => {
     handler(message);
@@ -35,7 +39,7 @@ function setup(embedded = true) {
   const init = (text: string) =>
     send({ v: 1, type: 'init', text, theme: 'dark', settings: { autoLayout: true } });
   const edits = () => posted.filter((m) => m.type === 'edit');
-  return { sync, store, posted, send, init, edits };
+  return { registry, sync, store, posted, send, init, edits };
 }
 
 describe('EmbeddedSync', () => {
@@ -54,6 +58,14 @@ describe('EmbeddedSync', () => {
     expect(store.diagram()).toEqual(parseDiagram(orderYaml));
     expect(edits()).toEqual([]);
     expect(sync.opened()).toBe(1);
+  });
+
+  it('lands init in the single document created at start', () => {
+    const { registry, init } = setup();
+    init(orderYaml);
+    expect(registry.documents().length).toBe(1);
+    const active = registry.active()!.injector;
+    expect(active.get(DiagramStore).diagram()).toEqual(parseDiagram(orderYaml));
   });
 
   it('applies the theme of the host', () => {

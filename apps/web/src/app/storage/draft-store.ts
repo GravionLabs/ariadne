@@ -36,7 +36,7 @@ export const DRAFT_DELAY_MS = 1000;
  * last one to write wins, which is fine for a safety net. Storage can be missing, full or blocked
  * (private windows): then nothing is kept and nothing is shown.
  */
-@Injectable({ providedIn: 'root' })
+@Injectable()
 export class DraftStore {
   private readonly file = inject(DiagramDocument);
   private readonly store = inject(DiagramStore);

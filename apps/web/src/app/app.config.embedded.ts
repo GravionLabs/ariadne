@@ -5,6 +5,7 @@ import {
   provideAppInitializer,
   provideBrowserGlobalErrorListeners,
 } from '@angular/core';
+import { DocumentRegistry } from './document-registry';
 import { AppErrorHandler } from './error-handler';
 import { EmbeddedSync } from './host/embedded-sync';
 import { EditorHost } from './host/editor-host';
@@ -17,8 +18,8 @@ export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
     { provide: ErrorHandler, useClass: AppErrorHandler },
-    // Listen before the first message can arrive, then say `ready`.
-    provideAppInitializer(() => inject(EmbeddedSync).start()),
+    // The one document exists before the host's first message can arrive: open it, listen, then say `ready`.
+    provideAppInitializer(() => inject(DocumentRegistry).open().injector.get(EmbeddedSync).start()),
     // A factory, not `useClass`: a subclass would inherit the default provider of EditorHost.
     { provide: EditorHost, useFactory: () => new VsCodeEditorHost() },
     // The host owns the files; the file actions are not shown.
