@@ -116,11 +116,10 @@ describe('Editor in a host', () => {
     expect(el.querySelector('[aria-label="Undo"]')).not.toBeNull();
   });
 
-  it('hides export, file name, theme toggle and undo inside a host', async () => {
+  it('hides export, theme toggle and undo inside a host', async () => {
     const fixture = await render(true);
     const el = fixture.nativeElement as HTMLElement;
     expect(el.querySelector('app-export-menu')).toBeNull();
-    expect(el.querySelector('.file-name')).toBeNull();
     expect(el.querySelector('.theme-toggle')).toBeNull();
     expect(el.querySelector('[aria-label="Undo"]')).toBeNull();
     expect(el.querySelector('[aria-label="Redo"]')).toBeNull();

@@ -62,45 +62,6 @@
   margin-left: auto;
 }
 
-.file-name {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  max-width: 320px;
-  height: 30px;
-  padding: 0 12px 0 8px;
-  color: var(--c-text-subtle);
-  background: var(--c-surface-2);
-  border: 1px solid var(--c-border);
-  border-radius: 999px;
-  font-size: 13px;
-
-  app-icon {
-    flex: none;
-    width: 16px;
-    height: 16px;
-  }
-
-  &.dirty {
-    color: var(--c-text);
-  }
-}
-
-.file-label {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.dirty-dot {
-  flex: none;
-  width: 8px;
-  height: 8px;
-  background: var(--c-compensation);
-  border-radius: 50%;
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--c-compensation) 20%, transparent);
-}
-
 // 1600 px leaves room for fonts wider than the system font (the guide's screenshots use DejaVu).
 @container topbar (max-width: 1599px) {
   .collapse-a .label {
@@ -111,10 +72,6 @@
 @container topbar (max-width: 1199px) {
   .topbar-end {
     gap: 6px;
-  }
-
-  .file-name {
-    max-width: 160px;
   }
 }
 
@@ -127,7 +84,6 @@
     @include menu-button.visually-hidden;
   }
 
-  .file-name,
   .topbar-divider {
     display: none;
   }

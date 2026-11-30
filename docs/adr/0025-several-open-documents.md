@@ -96,7 +96,7 @@ Option 4.
    Opening a file that is already open activates its tab. The shell handler keeps `commitTyping` (ADR 0008): Ctrl+S
    and Ctrl+O first leave the focused field.
    The shell also owns the toolbar (`header.topbar`, above the tab bar, as in VS Code: global bar, tabs, editor):
-   brand, the file actions, the file name and the theme. The editor keeps its own controls (Generate C#, Export, the
+   brand, the file actions and the theme (the tab bar alone shows the name and the unsaved marker). The editor keeps its own controls (Generate C#, Export, the
    panel toggles, the notices) and renders them into that toolbar through a root `ToolbarSlot`, which holds three
    `TemplateRef`s it registers on creation and clears on destruction; the templates keep the editor's injector. The
    embedded build has no toolbar.
