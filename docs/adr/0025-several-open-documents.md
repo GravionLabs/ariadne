@@ -87,6 +87,11 @@ Option 4.
    C, Delete, Ctrl+Z/Y, arrows) stay in `Editor.onKeydown`. Closing a dirty document asks Save / Discard / Cancel.
    Opening a file that is already open activates its tab. The shell handler keeps `commitTyping` (ADR 0008): Ctrl+S
    and Ctrl+O first leave the focused field.
+   The shell also owns the toolbar (`header.topbar`, above the tab bar, as in VS Code: global bar, tabs, editor):
+   brand, the file actions, the file name and the theme. The editor keeps its own controls (Generate C#, Export, the
+   panel toggles, the notices) and renders them into that toolbar through a root `ToolbarSlot`, which holds three
+   `TemplateRef`s it registers on creation and clears on destruction; the templates keep the editor's injector. The
+   embedded build has no toolbar.
 8. **Tab shortcuts**, matched on `event.code` (so macOS Option+key, which produces a character, still works):
    `Alt+1..9` switch to tab n, `Alt+PageUp` / `Alt+PageDown` previous / next, `Alt+W` close, `Alt+N` new.
    Browsers reserve `Ctrl+N`, `Ctrl+W`, `Ctrl+Shift+W`, `Ctrl+PageUp/PageDown` and `Ctrl+1..9`; a page cannot

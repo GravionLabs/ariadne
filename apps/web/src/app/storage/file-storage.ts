@@ -1,6 +1,16 @@
 /** A file the user opened or saved; implementations may attach a native handle. */
 export interface FileRef {
   readonly name: string;
+  /**
+   * Whether `other` is the very same file, where the platform can tell (the browser compares file
+   * handles). Resolves to `undefined` when it cannot, e.g. `other` has no handle.
+   */
+  readonly sameAs?: (other: FileRef) => Promise<boolean | undefined>;
+}
+
+/** Whether two refs name the same file: by handle where both have one, otherwise by name. */
+export async function isSameFile(a: FileRef, b: FileRef): Promise<boolean> {
+  return (await a.sameAs?.(b)) ?? a.name === b.name;
 }
 
 export interface OpenedFile {

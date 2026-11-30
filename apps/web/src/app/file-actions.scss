@@ -1,0 +1,27 @@
+@use './menu-button';
+
+:host {
+  display: flex;
+  flex: none;
+  align-items: center;
+}
+
+.file-actions {
+  display: flex;
+  gap: 2px;
+}
+
+@include menu-button.menu-button;
+
+// On a narrow window the labels go; they stay the accessible name (#390).
+@container topbar (max-width: 1199px) {
+  .menu-button .label {
+    @include menu-button.visually-hidden;
+  }
+}
+
+@container topbar (max-width: 799px) {
+  .menu-button {
+    padding: 0 7px;
+  }
+}

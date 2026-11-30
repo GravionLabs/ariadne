@@ -1,0 +1,69 @@
+// The button of the top bar, for the shell's own components (the editor's controls style themselves).
+@mixin menu-button {
+  .menu-button {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 6px;
+    height: 32px;
+    padding: 0 10px;
+    color: var(--c-text);
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: var(--radius-md);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    white-space: nowrap;
+    cursor: pointer;
+    transition:
+      background-color var(--transition-fast),
+      color var(--transition-fast),
+      border-color var(--transition-fast);
+
+    app-icon {
+      width: 18px;
+      height: 18px;
+      color: var(--c-text-subtle);
+      transition: color var(--transition-fast);
+    }
+
+    &:hover {
+      background: var(--c-surface-3);
+
+      app-icon {
+        color: var(--c-text);
+      }
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--c-focus);
+      outline-offset: 1px;
+    }
+
+    // Unsaved changes: Save is the action to take.
+    &.primary {
+      color: var(--c-on-primary);
+      background: var(--c-primary);
+      border-color: var(--c-primary);
+
+      app-icon {
+        color: var(--c-on-primary);
+      }
+
+      &:hover {
+        background: var(--c-primary-hover);
+      }
+    }
+  }
+}
+
+@mixin visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

@@ -42,4 +42,61 @@ describe('App', () => {
     await fixture.whenStable();
     expect(document.title).toBe('order.saga.yaml – Ariadne');
   });
+
+  it('puts the toolbar above the tab bar, and the tab bar above the editor', async () => {
+    TestBed.inject(DocumentRegistry).open();
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+    const order = [...el.children].map((child) => child.tagName.toLowerCase());
+    expect(order.slice(0, 3)).toEqual(['app-toolbar', 'app-tab-bar', 'div']);
+    expect(el.querySelector('.stage app-editor')).toBeTruthy();
+    // The editor's own controls are in the toolbar, not in the editor.
+    expect(el.querySelector('app-toolbar app-export-menu')).toBeTruthy();
+    expect(el.querySelector('app-toolbar .source-toggle')).toBeTruthy();
+    expect(el.querySelector('app-editor .topbar')).toBeNull();
+  });
+
+  it('shows the name of the active document in the toolbar and marks unsaved changes', async () => {
+    const registry = TestBed.inject(DocumentRegistry);
+    const first = registry.open();
+    const second = registry.open();
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+    const chip = () => el.querySelector('app-toolbar .file-name');
+    expect(chip()?.textContent?.trim()).toBe('untitled.saga.yaml');
+    expect(chip()?.querySelector('[aria-label="Unsaved changes"]')).toBeNull();
+    second.injector.get(DiagramDocument).openSample(emptyDiagram(), 'order.saga.yaml');
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(chip()?.textContent?.trim()).toBe('order.saga.yaml');
+    expect(chip()?.querySelector('[aria-label="Unsaved changes"]')).toBeTruthy();
+    registry.activate(first.id);
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(chip()?.textContent?.trim()).toBe('untitled.saga.yaml');
+  });
+
+  describe('leaving the page', () => {
+    const leave = () => {
+      const event = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+
+    it('asks only while some document has unsaved changes, whichever tab is shown', async () => {
+      const registry = TestBed.inject(DocumentRegistry);
+      const first = registry.open();
+      registry.open();
+      const fixture = TestBed.createComponent(App);
+      await fixture.whenStable();
+      expect(leave()).toBe(false);
+      first.injector.get(DiagramDocument).openSample(emptyDiagram(), 'order.saga.yaml');
+      expect(registry.active()).not.toBe(first);
+      expect(leave()).toBe(true);
+      registry.close(first.id);
+      expect(leave()).toBe(false);
+    });
+  });
 });

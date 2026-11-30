@@ -1,0 +1,45 @@
+@if (!embedded) {
+  <header class="topbar">
+    <div class="brand">
+      <img class="brand-mark" src="favicon.svg" alt="" width="28" height="28" />
+      <h1>Ariadne</h1>
+    </div>
+
+    <span class="topbar-divider" aria-hidden="true"></span>
+
+    <app-file-actions />
+
+    @if (slot.templates(); as templates) {
+      <ng-container [ngTemplateOutlet]="templates.start" />
+    }
+
+    <div class="topbar-end">
+      @if (slot.templates(); as templates) {
+        <ng-container [ngTemplateOutlet]="templates.pills" />
+      }
+      <span class="file-name" [class.dirty]="dirty()" [title]="name()">
+        <app-icon name="file" />
+        <span class="file-label">{{ name() }}</span>
+        @if (dirty()) {
+          <span
+            class="dirty-dot"
+            role="img"
+            aria-label="Unsaved changes"
+            title="Unsaved changes"
+          ></span>
+        }
+      </span>
+      <button
+        type="button"
+        class="menu-button collapse-a theme-toggle"
+        (click)="theme.toggle()"
+        [title]="theme.isDark() ? 'Switch to the light theme' : 'Switch to the dark theme'"
+      >
+        <app-icon name="theme" /><span class="label">{{ theme.isDark() ? 'Light' : 'Dark' }}</span>
+      </button>
+      @if (slot.templates(); as templates) {
+        <ng-container [ngTemplateOutlet]="templates.tools" />
+      }
+    </div>
+  </header>
+}

@@ -6,17 +6,19 @@ import {
   effect,
   inject,
   linkedSignal,
+  viewChild,
   viewChildren,
 } from '@angular/core';
 import { DocumentRegistry } from './document-registry';
 import { EditorHost } from './host/editor-host';
 import { Icon } from './editor/icon';
 import { DiagramDocument } from './storage/diagram-document';
+import { UnsavedDialog } from './unsaved-dialog';
 
 /** One tab per open document (ADR 0025): switch with a click or the keyboard, close with a button. */
 @Component({
   selector: 'app-tab-bar',
-  imports: [Icon],
+  imports: [Icon, UnsavedDialog],
   templateUrl: './tab-bar.html',
   styleUrl: './tab-bar.scss',
 })
@@ -24,6 +26,7 @@ export class TabBar {
   protected readonly registry = inject(DocumentRegistry);
   protected readonly embedded = inject(EditorHost).embedded;
   private readonly injector = inject(Injector);
+  private readonly unsaved = viewChild.required(UnsavedDialog);
   private readonly tabs = viewChildren<ElementRef<HTMLButtonElement>>('tab');
 
   constructor() {
@@ -59,10 +62,21 @@ export class TabBar {
     this.focusId.set(id);
   }
 
-  /** Closes a document; a dirty one asks first, and the last one leaves an empty untitled document. */
-  protected close(id: string): void {
+  /**
+   * Closes a document; a dirty one asks first (Save writes and then closes, Discard closes, Cancel
+   * keeps it), and the last one leaves an empty untitled document.
+   */
+  protected async close(id: string): Promise<void> {
     const file = this.file(id);
-    if (file.dirty() && !confirm(`Discard unsaved changes to ${file.name()}?`)) return;
+    if (file.dirty()) {
+      const choice = await this.unsaved().ask(file.name());
+      if (choice === 'cancel') return;
+      // A save that fails or is cancelled keeps the document, shown, so that its error is seen.
+      if (choice === 'save' && !(await file.save())) {
+        this.activate(id);
+        return;
+      }
+    }
     this.registry.close(id);
     if (this.registry.documents().length === 0) this.registry.open();
     this.focusId.set(this.registry.activeId());
@@ -88,7 +102,7 @@ export class TabBar {
         break;
       case 'Delete':
         event.preventDefault();
-        this.close(id);
+        void this.close(id);
         return;
       default:
         return;
@@ -102,7 +116,7 @@ export class TabBar {
   protected onAuxClick(event: MouseEvent, id: string): void {
     if (event.button !== 1) return;
     event.preventDefault();
-    this.close(id);
+    void this.close(id);
   }
 
   protected onWheel(event: WheelEvent): void {

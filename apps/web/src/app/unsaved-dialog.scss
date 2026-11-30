@@ -1,0 +1,70 @@
+dialog {
+  padding: 0;
+  background: transparent;
+  border: 0;
+
+  &::backdrop {
+    background: var(--c-selection-overlay);
+  }
+}
+
+.dialog {
+  display: grid;
+  gap: 12px;
+  width: min(380px, calc(100vw - 32px));
+  padding: 16px;
+  color: var(--c-text);
+  background: var(--c-surface-1);
+  border: 1px solid var(--c-border);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-lg);
+  font-family: system-ui, sans-serif;
+  font-size: 13px;
+
+  h2 {
+    margin: 0;
+    font-size: 15px;
+  }
+
+  p {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+
+  .menu-button {
+    height: 32px;
+    padding: 0 14px;
+    color: var(--c-text);
+    background: transparent;
+    border: 1px solid var(--c-border);
+    border-radius: var(--radius-md);
+    font: inherit;
+    font-weight: 500;
+    cursor: pointer;
+
+    &:hover {
+      background: var(--c-surface-3);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--c-focus);
+      outline-offset: 1px;
+    }
+
+    &.primary {
+      color: var(--c-on-primary);
+      background: var(--c-primary);
+      border-color: var(--c-primary);
+
+      &:hover {
+        background: var(--c-primary-hover);
+      }
+    }
+  }
+}
