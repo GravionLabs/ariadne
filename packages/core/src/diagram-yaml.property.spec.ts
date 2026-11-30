@@ -188,7 +188,7 @@ function nodeOf(id: string, type: NodeType): fc.Arbitrary<DiagramNode> {
 const dropUndefined = <T extends object>(value: T): T =>
   Object.fromEntries(Object.entries(value).filter(([, v]) => v !== undefined)) as T;
 
-/** A diagram the model allows: unique node ids, at most one `any`, edges between existing nodes. */
+/** A diagram the model allows: unique node and edge ids, at most one `any`, edges between existing nodes. */
 const diagrams: fc.Arbitrary<Diagram> = fc
   .record({
     ids: fc.uniqueArray(nonEmpty, { minLength: 1, maxLength: 6 }),
@@ -230,7 +230,7 @@ const diagrams: fc.Arbitrary<Diagram> = fc
         nodes: fc
           .tuple(...ids.map((id, i) => nodeOf(id, nodeTypes[i])))
           .map((n) => n as DiagramNode[]),
-        edges: fc.array(edge, { maxLength: 8 }),
+        edges: fc.uniqueArray(edge, { maxLength: 8, selector: (e) => e.id }),
       },
       { requiredKeys: ['direction', 'nodes', 'edges'] },
     );

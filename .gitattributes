@@ -1,0 +1,21 @@
+# Text files are stored and checked out with LF on every platform, so golden and snapshot tests
+# compare the same bytes on Windows (core.autocrlf=true) as in CI.
+* text=auto eol=lf
+
+# Binary files are never converted.
+*.wasm binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.webp binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.otf binary
+*.pdf binary
+*.zip binary
+*.gz binary
+*.tgz binary
+*.vsix binary

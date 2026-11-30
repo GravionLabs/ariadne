@@ -320,6 +320,10 @@ edges:
       /Duplicate node id "a"/,
     ],
     [
+      'version: 3\nnodes:\n  - { id: a, type: state, name: A }\nedges:\n  - { id: e, source: a, target: a }\n  - { id: e, source: a, target: a, event: X }',
+      /edges\[1\]\.id "e" is already the id of edges\[0\]/,
+    ],
+    [
       'version: 3\nnodes:\n  - { id: a, type: state, name: A }\nedges:\n  - { id: e, source: a, target: zz }',
       /edges\[0\]\.target "zz" is not a node/,
     ],

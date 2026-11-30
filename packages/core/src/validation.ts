@@ -18,7 +18,8 @@ export type RuleCode =
   | 'empty-routing-slip'
   | 'duplicate-routing-slip'
   | 'unhandled-slip-outcome'
-  | 'slip-outcome-elsewhere';
+  | 'slip-outcome-elsewhere'
+  | 'duplicate-id';
 
 export interface Finding {
   severity: Severity;
@@ -36,7 +37,8 @@ export const SEVERITIES: readonly Severity[] = ['error', 'warning', 'info'];
  * extension can report the same things.
  *
  * - error: no or several initial states, unreachable states, a transition into the initial state,
- *   a routing slip without activities, two routing slips (or a slip and a request) with one name;
+ *   a routing slip without activities, two routing slips (or a slip and a request) with one name,
+ *   two nodes or two transitions with one id;
  * - warning: dead ends, an event that two transitions of a state cannot be told apart by, a
  *   transition without an event, a routing slip outcome nothing reacts to, a transition on the
  *   outcome of a routing slip its state does not start;
@@ -49,6 +51,23 @@ export function validate(diagram: Diagram): Finding[] {
   const starts = diagram.nodes.filter((n) => n.type === 'start');
 
   // ---- errors
+  for (const [what, items] of [
+    ['nodes', diagram.nodes],
+    ['transitions', diagram.edges],
+  ] as const) {
+    const seen = new Set<string>();
+    for (const { id } of items) {
+      if (seen.has(id)) {
+        findings.push({
+          severity: 'error',
+          code: 'duplicate-id',
+          message: `Two ${what} have the id “${id}”: ids must be unique.`,
+          elementId: id,
+        });
+      }
+      seen.add(id);
+    }
+  }
   if (starts.length === 0) {
     findings.push({
       severity: 'error',
