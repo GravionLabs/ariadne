@@ -15,12 +15,12 @@
     "typecheck": "tsc --noEmit -p ."
   },
   "dependencies": {
-    "@hono/node-server": "^2.1.8",
-    "hono": "^4.13.18"
+    "@hono/node-server": "^2.1.11",
+    "hono": "^4.13.21"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",
     "esbuild": "^0.28.2",
-    "vitest": "^5.1.0"
+    "vitest": "^5.1.1"
   }
 }
