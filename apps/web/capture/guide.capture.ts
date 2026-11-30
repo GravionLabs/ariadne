@@ -173,6 +173,10 @@ test('source-error', async ({ page }) => {
   // Back to the start of the line: the editor scrolls sideways to follow the cursor.
   await page.keyboard.press('Home');
   await page.locator('app-source-panel .status[data-kind="error"]').waitFor();
+  // Home does not always bring the editor back: it can be one column off, cutting the first letters.
+  await text
+    .locator('xpath=ancestor::*[contains(@class,"cm-scroller")]')
+    .evaluate((el) => (el.scrollLeft = 0));
   await unhover(page);
   await settle(page);
   await shots(page, 'source-error');
