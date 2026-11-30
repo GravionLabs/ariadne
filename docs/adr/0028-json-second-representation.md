@@ -9,7 +9,7 @@
 
 ADR 0002 decides "one YAML file per diagram". That is right for the files people write, review and commit. It is
 less right for the places where a saga does not come from a file but from a program: a REST API that serves the
-sagas of a service (the .NET library, #502, will do that), the viewer that draws what such an API returns, and tools
+sagas of a service (any backend; a .NET library for MassTransit, #502, is deferred), the viewer that draws what such an API returns, and tools
 that already speak JSON. YAML there means a YAML writer in every producer; JSON is in every runtime.
 
 A second container for the same model is an architectural decision, so it is made before code follows: what JSON is
@@ -44,7 +44,7 @@ The numbers 0025 and 0026 are reserved by #433 and #441, and 0027 is taken by th
    - **Web app:** opens JSON and saves YAML. Saving never writes JSON, so a file in a repository does not change
      container by accident.
    - **VS Code extension:** unchanged. It edits `*.saga.yaml`.
-6. **REST shape for producers** (the viewer and the .NET library follow it):
+6. **REST shape for producers** (the viewer reads it; any backend that serves sagas follows it):
    - Media type `application/json`. The viewer sends an `Accept` header that prefers JSON (`application/json`, then
      YAML at a lower quality) and lets the content decide the container, not the URL or the content type the server
      answers with: a `*.saga.yaml` URL that returns JSON is read as JSON.
@@ -72,7 +72,8 @@ The numbers 0025 and 0026 are reserved by #433 and #441, and 0027 is taken by th
 
 ## Consequences
 
-- Producers need no YAML library: a .NET service serializes its model to JSON and serves it.
+- Producers need no YAML library: a service in any language serializes its model to JSON and serves it. In
+  Ariadne itself, JSON is the second representation in `@ariadne/core` and the CLI.
 - One validation path and one version number for both containers; the reader tests cover JSON with the cases that
   already cover YAML.
 - JSON has no comments, so a diagram that went through JSON loses the comments of its YAML source. That is why the
