@@ -15,7 +15,7 @@ other forks) give an install by name and automatic updates.
 
 1. **The release job publishes the `.vsix` it attached**, in the job `vsix-publish` of `ci.yml`, after
    `vsix-release`: `vsce publish --packagePath` to the Marketplace and `ovsx publish` to Open VSX. Both tools are
-   pinned devDependencies of `apps/vscode` (7-day minimum release age applies), run with `pnpm exec`.
+   pinned devDependencies of `apps/vscode` (7-day minimum release age applies), run with `pnpm exec`. ovsx is EPL-2.0, outside the allowed licenses of the dependency review (ADR 0019); as a CI-only tool that is never shipped it is exempt from the license check, like @vscode/vsce-sign.
 2. **Publisher `gravionlabs`** on both stores (`publisher` in `apps/vscode/package.json`). The tokens are the
    repository secrets `VSCE_PAT` and `OVSX_PAT`. A store whose secret is empty is skipped, so releases work before
    the secrets are set; `--skip-duplicate` makes a re-run harmless.
