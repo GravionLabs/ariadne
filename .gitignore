@@ -62,3 +62,4 @@ lint-probe/.oxlintrc.probe.json
 
 # git worktrees
 .worktrees/
+apps/vscode/CHANGELOG.md
