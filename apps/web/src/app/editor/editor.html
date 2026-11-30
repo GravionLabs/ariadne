@@ -108,10 +108,16 @@
       (fDeleteSelected)="onDelete($event)"
       (fSelectionChange)="onSelection($event)"
     >
-      <f-background>
-        <f-circle-pattern />
+      <!-- Foblex keeps the pattern in the SVG when f-circle-pattern is destroyed, so the layer is hidden instead. -->
+      <f-background [style.display]="gridVisible() ? null : 'none'">
+        <f-circle-pattern [radius]="grid.gap()" />
       </f-background>
-      <f-canvas fZoom [fZoomMinimum]="0.25" [fZoomMaximum]="1.8">
+      <f-canvas
+        fZoom
+        [fZoomMinimum]="0.25"
+        [fZoomMaximum]="1.8"
+        (fCanvasChange)="onCanvasChange($event)"
+      >
         @for (edge of store.edges(); track edge.id) {
           <f-connection
             [fConnectionId]="edge.id"
@@ -436,6 +442,7 @@
       >
         <app-icon name="oneToOne" />
       </button>
+      <app-grid-menu />
       <div class="divider"></div>
       <button
         type="button"

@@ -84,6 +84,10 @@ const PATHS = {
   /** The colour theme toggle. */
   theme:
     'M20 8.69V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12 20 8.69zM12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6c3.31 0 6 2.69 6 6s-2.69 6-6 6z',
+  /** Material "grid_on": the canvas grid. */
+  grid: 'M20 2H4c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zM8 20H4v-4h4v4zm0-6H4v-4h4v4zm0-6H4V4h4v4zm6 12h-4v-4h4v4zm0-6h-4v-4h4v4zm0-6h-4V4h4v4zm6 12h-4v-4h4v4zm0-6h-4v-4h4v4zm0-6h-4V4h4v4z',
+  /** The canvas grid hidden: an outlined square with a slash. */
+  gridOff: 'M3 3h18v18H3zM5 5v14h14V5zM4.4 3l16.6 16.6-1.4 1.4L3 4.4z',
   expandMore: 'M16.59 8.59L12 13.17 7.41 8.59 6 10l6 6 6-6z',
   expandLess: 'M12 8l-6 6 1.41 1.41L12 10.83l4.59 4.58L18 14z',
 } as const;

@@ -9,6 +9,7 @@ import {
   FSelectionChangeEvent,
 } from '@foblex/flow';
 import { DocumentStart } from '../document-start';
+import { GridPreference } from '../grid-preference';
 import { DiagramStore } from '../model/diagram-store';
 import { findSample } from '../samples';
 import { DiagramDocument } from '../storage/diagram-document';
@@ -1356,6 +1357,53 @@ describe('Editor', () => {
           .find((b) => b.querySelector('.label')?.textContent?.trim() === label)!
           .querySelector('app-icon')!.innerHTML;
       expect(icon('Walkthrough')).not.toEqual(icon('Path'));
+    });
+  });
+
+  describe('grid', () => {
+    const background = (el: HTMLElement) => el.querySelector<HTMLElement>('f-background')!;
+    const pattern = (el: HTMLElement) => el.querySelector('f-background pattern');
+    const hidden = (el: HTMLElement) => background(el).style.display === 'none';
+    const gapOf = (el: HTMLElement) => pattern(el)?.getAttribute('width');
+
+    it('renders the dot pattern with the Normal gap, and hides it when the grid is off', async () => {
+      const { el, fixture, settle } = await setup();
+      // jsdom has no layout, so the first fit leaves an arbitrary scale.
+      fixture.debugElement
+        .query(By.directive(FCanvasComponent))
+        .triggerEventHandler('fCanvasChange', { position: { x: 0, y: 0 }, scale: 1 });
+      await settle();
+      expect(hidden(el)).toBe(false);
+      expect(gapOf(el)).toBe('20');
+      TestBed.inject(GridPreference).setShown(false);
+      await settle();
+      expect(hidden(el)).toBe(true);
+    });
+
+    it('sets the pattern gap from the size', async () => {
+      const { el, fixture, settle } = await setup();
+      fixture.debugElement
+        .query(By.directive(FCanvasComponent))
+        .triggerEventHandler('fCanvasChange', { position: { x: 0, y: 0 }, scale: 1 });
+      await settle();
+      TestBed.inject(GridPreference).setSize('wide');
+      await settle();
+      expect(gapOf(el)).toBe('40');
+      TestBed.inject(GridPreference).setSize('dense');
+      await settle();
+      expect(gapOf(el)).toBe('10');
+    });
+
+    it('hides the dots when they are closer than 8 screen pixels', async () => {
+      const { el, fixture, settle } = await setup();
+      // Normal gap 20 × 0.3 = 6 px
+      const canvas = fixture.debugElement.query(By.directive(FCanvasComponent));
+      canvas.triggerEventHandler('fCanvasChange', { position: { x: 0, y: 0 }, scale: 0.3 });
+      await settle();
+      expect(hidden(el)).toBe(true);
+      canvas.triggerEventHandler('fCanvasChange', { position: { x: 0, y: 0 }, scale: 0.5 });
+      await settle();
+      expect(hidden(el)).toBe(false);
     });
   });
 
