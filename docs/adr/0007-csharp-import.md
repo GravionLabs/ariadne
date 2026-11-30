@@ -4,7 +4,8 @@
 - Date: 2026-10-03
 - Issues: #78, #83, #84, #85, #86
 - Builds on: [ADR 0005](0005-activities-on-states.md), [ADR 0006](0006-typescript-monorepo.md)
-- Amended by: [ADR 0031](0031-dotnet-library.md) (a .NET library in `dotnet/` that reads built state machines)
+- See also: [ADR 0031](0031-dotnet-library.md) (a .NET library that reads built state machines; deferred in favour of
+  extending this importer, #614)
 
 ## Context
 
@@ -90,3 +91,6 @@ a partial class in two files with helper methods, and a base class that cannot b
   generator (#94) can write it back; `CorrelationId` means the default.
 - Events no state publishes come out as outside events without a source: where an event comes from is
   not in the code.
+- A reader of the built machine in .NET (ADR 0031) was deferred (#610): it reads MassTransit's internals and knows
+  less than the source (no guard text, no correlation, no routing slip itinerary). What the importer misses is
+  closed by extending it (#614), not by a second reader.

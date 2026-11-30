@@ -1,10 +1,47 @@
 # ADR 0031: A .NET library in the repository that reads built MassTransit state machines
 
-- Status: Proposed
-- Date: 2026-11-16
-- Issues: #505, #503, #504
-- Amends: [ADR 0006](0006-typescript-monorepo.md), [ADR 0007](0007-csharp-import.md)
+- Status: Deferred
+- Date: 2026-11-16, deferred 2026-11-30
+- Issues: #505, #503, #504, #610, #611
+- Would amend: [ADR 0006](0006-typescript-monorepo.md), [ADR 0007](0007-csharp-import.md)
 - Builds on: [ADR 0015](0015-versioning-and-releases.md), [ADR 0027](0027-release-branch.md), [ADR 0028](0028-json-second-representation.md)
+
+## Deferred
+
+The library was built far enough to read a machine and write both containers (#507), and then deferred (#610).
+The decision below is kept as it was proposed, so it can be picked up again; while it is deferred it is **not in
+force**: the repository stays TypeScript only (ADR 0006) and the tree-sitter importer is the only reader of C#
+(ADR 0007), extended instead by #614.
+
+**Why**
+
+1. **It reads MassTransit's internals, not an API.** The visitor and the probe of a built machine do not describe
+   activities. The reader recognises them by their class name (`TransitionActivity`1`, `ConditionActivity`2`, …)
+   and reads private fields by reflection (`_request`, `_schedule`, `_name`, `_settings`, the compiler-generated
+   backing field of `Delay`). When MassTransit renames one of them, transitions disappear without an error; the
+   per-version tests of section 2 find that only for the versions they run.
+2. **MassTransit 9 is commercial** (Massient). The packages are pinned to `[8.5.12, 9.0.0)`, so the library serves
+   only the line that is no longer developed, and the users who move to 9 lose it.
+3. **A built machine knows less than the source where it matters to a reader**: no guard text (only the marker
+   `condition in code`), no correlation expression and no itinerary of a routing slip. The tree-sitter importer
+   reads all three.
+4. **Saving over a documented file loses what a person wrote**: real guards are replaced by the marker, the edges
+   of those guards lose `eventSource` and `kind`, and a merge can write two edges with the same id (#628, #629,
+   both reproduced against `release/next`).
+5. **Two readers of the same C#** have to be held together (#512), or `ariadne diff` reports differences that come
+   from the tools and not from the code.
+
+**Where the code is.** The state of `release/next` before the removal (#613) is kept on the branch
+`park/dotnet-exporter` and the tag `parked/dotnet-exporter`. Nobody opens pull requests from or into that branch;
+it is a record, not a line of development. The issues of #502 stay open with the label `deferred`.
+
+**What brings it back**, any one of:
+
+- a concrete consumer of the REST endpoints (#520) or of the test assertion (#514), a team that will run it;
+- a public MassTransit API that describes activities, so the reader no longer needs class names and reflection.
+
+When it is picked up, the work starts from the tag, the merge fixes of #628 and #629 are ported to
+`DiagramMerge.cs` first, and this ADR is reviewed against the reasons above before its status changes.
 
 ## Context
 
