@@ -53,7 +53,7 @@ const edgesOf = (d: Diagram) =>
 const messages = (r: ImportResult) => r.warnings.map((w) => w.message);
 
 describe('the sample sagas', () => {
-  // The samples the importer cannot read have no expected diagram: the built state machine is the way (dotnet/, #509).
+  // The samples the importer cannot read (yet, #614) have no expected diagram.
   const unreadable = ['base-class', 'built-base-class', 'built-extensions'];
   const dirs = readdirSync(samples).filter((d) => !unreadable.includes(d));
 

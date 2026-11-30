@@ -2,10 +2,9 @@
 
 After the first export people add descriptions, colors, the source of an external event, retry and
 timeout notes. Writing a diagram that comes from code over the file must not delete them. The same
-rules are used by `ariadne convert --merge` (`mergeDiagram` in `@ariadne/core`) and by the .NET
-`diagram.Save(path)` (#511). The shared test cases are in
+rules are used by `ariadne convert --merge` (`mergeDiagram` in `@ariadne/core`). The test cases are in
 [`diagram-merge.cases.json`](diagram-merge.cases.json): each has `existing`, `incoming`, `expected`
-(all diagram files as JSON) and `removed` (the messages, in order). Both implementations run them.
+(all diagram files as JSON) and `removed` (the messages, in order).
 
 ## Rules
 
@@ -22,12 +21,3 @@ rules are used by `ariadne convert --merge` (`mergeDiagram` in `@ariadne/core`) 
   (`“Reserving” removed, its description is lost`). A renamed id is a removed and an added element.
   A caller may turn a non-empty report into a failure.
 - YAML comments in the file are lost when it is written again.
-
-## In .NET
-
-`diagram.Save(path)` (`GravionLabs.Ariadne.MassTransit.Yaml`) merges into an existing file by these rules and
-returns what was dropped (`SaveResult.Removed`). `SaveOptions.FailOnLoss` throws a `DiagramLossException` instead
-(the file is not touched); `SaveOptions.Overwrite` writes without merging. A file that is invalid or of an older
-version is not touched either: `DiagramFormatException` says to fix it or to overwrite. A file that already is what
-would be written is not rewritten. `SagaDiagram.MergeInto(existing)` merges in memory for callers that do not write
-files.

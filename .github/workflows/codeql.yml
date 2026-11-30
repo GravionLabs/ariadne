@@ -28,8 +28,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # `csharp` joins when C# other than the generated samples exists (the dotnet/ folder, #506); it then
-        # needs build-mode: none as well and is added to the required checks.
+        # No `csharp`: the only C# is the samples and what the generator writes (compiled by the
+        # `generated-csharp` job of ci.yml). It joins when the repository has C# of its own again (ADR 0031);
+        # it then needs build-mode: none as well and is added to the required checks.
         language: [javascript-typescript, actions]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

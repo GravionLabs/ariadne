@@ -5,6 +5,6 @@
   // The oxc extension also lints .ts/.js with .oxlintrc.json; ESLint lints only the templates.
   "oxc.enable": true,
   "eslint.validate": ["html"],
-  // The .NET part has its own formatter (dotnet format, see CONTRIBUTING.md).
+  // C# (the samples) is not formatted by oxfmt; the C# extension does it.
   "[csharp]": { "editor.defaultFormatter": "ms-dotnettools.csharp" }
 }
