@@ -22,6 +22,10 @@ implements them. A saga is a YAML file, `*.saga.yaml`, that you commit like code
 
 It follows your colour theme, light, dark or high contrast.
 
+## Install
+
+Search for **Ariadne** in the Extensions view, or install `gravionlabs.ariadne-vscode` from the Visual Studio Marketplace or Open VSX. Releases are also attached as a `.vsix` to each [GitHub release](https://github.com/GravionLabs/ariadne/releases).
+
 ## Getting started
 
 1. Open a folder with a `*.saga.yaml`, or run **Ariadne: New Saga Diagram** from the Command Palette
@@ -59,6 +63,6 @@ All commands are in the Command Palette under **Ariadne**.
   replaced, and generated files are picked from a list.
 - Everything runs on your machine; the C# is read with a parser that ships inside the extension.
 
-Source, issues and the file format: <https://github.com/GravionLabs/ariadne>.
+What changed is in the Changelog tab and in the [releases](https://github.com/GravionLabs/ariadne/releases). Source, issues and the file format: <https://github.com/GravionLabs/ariadne>.
 
 Licensed under the [MIT License](https://github.com/GravionLabs/ariadne/blob/main/LICENSE).
