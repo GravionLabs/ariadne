@@ -296,6 +296,14 @@ export function validateDiagramWithNotes(file: unknown): ParsedDiagram {
   }
   const parsedEdges = edgeItems.map((e, i) => parseEdge(e, i, ids, version));
   const edges = parsedEdges.map((p) => p.edge);
+  const edgeIds = new Map<string, number>();
+  edges.forEach(({ id }, i) => {
+    const first = edgeIds.get(id);
+    if (first !== undefined) {
+      throw new DiagramFormatError(`edges[${i}].id "${id}" is already the id of edges[${first}]`);
+    }
+    edgeIds.set(id, i);
+  });
   const notes = [
     ...layoutNotes,
     ...(version < 3 ? moveActivitiesToStates(nodes, parsedEdges) : []),

@@ -41,6 +41,20 @@ describe('validate', () => {
   });
 
   describe('errors', () => {
+    it('two nodes or two transitions with one id', () => {
+      const d = clean();
+      d.nodes.push(node('a'));
+      d.edges.push(edge('e2', 'start', 'end', { event: 'Cancelled', eventSource: 'Shop' }));
+      expect(only(validate(d), 'duplicate-id')).toMatchObject([
+        {
+          severity: 'error',
+          elementId: 'a',
+          message: 'Two nodes have the id “a”: ids must be unique.',
+        },
+        { severity: 'error', elementId: 'e2', message: expect.stringContaining('Two transitions') },
+      ]);
+    });
+
     it('no initial state', () => {
       const findings = validate(
         saga([node('a'), node('end', 'end')], [edge('e', 'a', 'end', { event: 'Done' })]),
