@@ -76,7 +76,7 @@ failed (#531). Corepack stays the way pnpm is provided: both Dockerfiles run `np
 before `corepack enable`. The version is an `ARG COREPACK_VERSION` with a `# renovate:` annotation, which a
 `customManagers` regex rule in `.github/renovate.json5` updates (the Dockerfile manager does not see an `npm install`
 pin). The pin is the newest version at least as old as the minimum release age (pnpm's default of 1440 minutes): 0.36.0,
-published 2026-08-28; it installs the `packageManager` pnpm (12.18.0). On a local Node.js 26, run
+published 2026-08-28; it installs the `packageManager` pnpm (12.23.0). On a local Node.js 26, run
 `npm install -g corepack` once.
 
 Two more facts of the Node.js 26 images (#531). The `javascript-node` image already ships a pnpm shim in the global npm
