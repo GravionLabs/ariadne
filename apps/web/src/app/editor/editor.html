@@ -116,6 +116,8 @@
         fZoom
         [fZoomMinimum]="0.25"
         [fZoomMaximum]="1.8"
+        [position]="restored?.position"
+        [scale]="restored?.scale ?? 1"
         (fCanvasChange)="onCanvasChange($event)"
       >
         @for (edge of store.edges(); track edge.id) {

@@ -1,8 +1,13 @@
 import { NgComponentOutlet } from '@angular/common';
-import { Component, EnvironmentInjector, inject } from '@angular/core';
+import { Component, EnvironmentInjector, ProviderToken, inject } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { DiagramExport } from './export/diagram-export';
 import { DocumentRegistry } from './document-registry';
+import { DiagramLayout } from './editor/diagram-layout';
+import { DocumentView } from './editor/document-view';
+import { EditorStore } from './editor/editor-store';
+import { PathStore } from './editor/path-store';
+import { WalkthroughStore } from './editor/walkthrough-store';
 import { DiagramStore } from './model/diagram-store';
 import { DiagramDocument } from './storage/diagram-document';
 import { DraftStore } from './storage/draft-store';
@@ -81,6 +86,24 @@ describe('DocumentRegistry', () => {
     expect(storeA.canRedo()).toBe(false);
     expect(storeOf(b.id).diagram()).not.toBe(diagramA);
     expect(b.injector.get(DiagramStore)).not.toBe(storeA);
+  });
+
+  it('gives each document its own editor state: selection, walkthrough, path, layout and view', () => {
+    const a = registry.open();
+    const b = registry.open();
+    const tokens: ProviderToken<unknown>[] = [
+      EditorStore,
+      WalkthroughStore,
+      PathStore,
+      DiagramLayout,
+      DocumentView,
+    ];
+    for (const token of tokens) {
+      expect(a.injector.get(token)).not.toBe(b.injector.get(token));
+      expect(a.injector.get(token)).toBe(a.injector.get(token));
+    }
+    a.injector.get(EditorStore).selectNode('state-1');
+    expect(b.injector.get(EditorStore).hasSelection()).toBe(false);
   });
 
   it('anyDirty is false while nothing is edited', () => {

@@ -12,7 +12,7 @@ describe('EditorStore', () => {
   let edgeId: string;
 
   beforeEach(() => {
-    TestBed.configureTestingModule({ providers: [EditorStore, ...provideDocument()] });
+    TestBed.configureTestingModule({ providers: provideDocument() });
     diagram = TestBed.inject(DiagramStore);
     editor = TestBed.inject(EditorStore);
     startId = diagram.addNode('start');

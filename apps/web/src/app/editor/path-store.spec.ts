@@ -11,7 +11,7 @@ describe('PathStore', () => {
   let diagram: DiagramStore;
 
   beforeEach(() => {
-    TestBed.configureTestingModule({ providers: [PathStore, ...provideDocument()] });
+    TestBed.configureTestingModule({ providers: provideDocument() });
     diagram = TestBed.inject(DiagramStore);
     path = TestBed.inject(PathStore);
     diagram.load(parseDiagram(orderSaga));
