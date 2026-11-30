@@ -52,7 +52,7 @@ The convention is the one `angular.json` declares in `schematics` (workspace roo
 - Check (read-only): `npx --no-install prettier --check {files}` and `npx --no-install eslint {files}`
 - Biome project (`biome.json[c]`): `npx biome check --write --no-errors-on-unmatched {files}` / check `npx biome check --no-errors-on-unmatched {files}`
 - oxc project (`.oxfmtrc.json[c]` / `.oxlintrc.json`): `npx --no-install oxfmt --no-error-on-unmatched-pattern {files}`, `npx --no-install oxlint --fix --no-error-on-unmatched-pattern {files}`, then `npx --no-install eslint --fix {files}` on `.html` only / check `npx --no-install oxfmt --check --no-error-on-unmatched-pattern {files}`, `npx --no-install oxlint --no-error-on-unmatched-pattern {files}` and `npx --no-install eslint {files}`; oxfmt also formats `.md .yml .yaml`
-- Run after green tests, before the commit: `pwsh <implementation dir>/scripts/Format-Changed.ps1 -Language ng` (`-Check` for the check commands; not-configured, override: references/format.md of `implementation`)
+- Run after green tests, before the commit: `pwsh <implementation dir>/scripts/Format-Changed.ps1 -Language ng` (`-Check` for the check commands; not-configured, override: references/format.md of `implementation`); `<implementation dir>` is the folder of the shared skill `implementation`, not of this skill: `../implementation` from this skill's folder, `../../shared/implementation` in a checkout of the skills repository
 
 ## Tests
 
@@ -64,7 +64,7 @@ Run `pnpm check:changed` once when the work is done (the gate of this stack; `im
 
 ## Review rules
 
-- 🔴 Lint run (`Format-Changed.ps1 -Lint -Language ng`, oxlint + ESLint on `.html`, or ESLint) exits non-zero: error-level findings; 🟡 warning-level findings
+- 🔴 Lint run (`Format-Changed.ps1 -Lint -Language ng` of the shared skill `implementation`, see `## Format`; oxlint + ESLint on `.html`, or ESLint) exits non-zero: error-level findings; 🟡 warning-level findings
 - `OnPush`; signals for state, `computed()` for derived values
 - `effect()` only for side effects, never for state updates (use `computed` or `linkedSignal`)
 - `@if` / `@for` (with `track`) / `@switch`; `input()` / `output()`
