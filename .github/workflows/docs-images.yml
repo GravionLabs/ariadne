@@ -82,8 +82,13 @@ jobs:
 
       # A pull request made with the default GITHUB_TOKEN does not start other workflows (a GitHub
       # rule against loops), so its checks do not run. A token of the owner's own does.
+      # Without the secret, the repository setting "Allow GitHub Actions to create and approve pull
+      # requests" decides, and it is off: the branch is pushed, but the pull request is not made. That is
+      # a warning with the link to open it, not a failed capture.
       - uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8.1.3
+        id: pull-request
         if: steps.changes.outputs.changed == 'true'
+        continue-on-error: true
         with:
           token: ${{ secrets.DOCS_IMAGES_TOKEN || secrets.GITHUB_TOKEN }}
           branch: chore/docs-images
@@ -92,3 +97,7 @@ jobs:
           commit-message: "docs: re-capture the guide's images"
           title: "docs: re-capture the guide's images"
           body-path: ${{ runner.temp }}/pull-request-body.md
+
+      - name: Say where the images are when no pull request could be made
+        if: steps.pull-request.outcome == 'failure'
+        run: echo "::warning title=No pull request::The images are on the branch chore/docs-images. Open the pull request from https://github.com/${GITHUB_REPOSITORY}/compare/chore/docs-images, or give the workflow a DOCS_IMAGES_TOKEN secret."

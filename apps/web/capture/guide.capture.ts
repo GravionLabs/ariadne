@@ -29,20 +29,6 @@ const selectState = async (page: Page, text: string) => {
   await unhover(page);
   await settle(page);
 };
-/**
- * Selects the transition that leads into a state, as a keyboard user does: select the state, then
- * Ctrl+Up (f-flow walks to the connection in that direction and selects it). Clicking the line is
- * unreliable: the "+" of the transition, which opens the picker, sits right on it.
- */
-const selectTransitionInto = async (page: Page, state: Locator) => {
-  await state.first().click();
-  await page.keyboard.press('Control+ArrowUp');
-  await page.locator('app-inspector input[placeholder^="e.g. PaymentCharged"]').waitFor();
-};
-/** A field of the inspector, by its label. */
-const field = (page: Page, label: string) =>
-  page.locator('app-inspector label.field', { hasText: label }).locator('input, textarea').first();
-
 // ---- getting-started.md
 
 test('samples-dialog', async ({ page }) => {
@@ -63,6 +49,25 @@ test('order-inspector', async ({ page }) => {
   await shots(page, 'order-inspector');
 });
 
+test('tab-bar', async ({ page }) => {
+  await openApp(page);
+  await openSample(page, 'order');
+  // The empty file is still open and clean; a sample opens as an unsaved file, so its tab shows the dot.
+  await page.locator('app-tab-bar .dirty-dot').waitFor();
+  await unhover(page);
+  await settle(page);
+  await shots(page, 'tab-bar', { clip: { x: 0, y: 0, width: 1720, height: 200 } });
+});
+
+test('grid-menu', async ({ page }) => {
+  await openApp(page);
+  await openSample(page, 'order');
+  await page.locator('app-grid-menu button').click();
+  await page.locator('.cdk-overlay-pane [role=menuitemcheckbox]').waitFor();
+  await unhover(page);
+  await settle(page);
+  await shots(page, 'grid-menu', { clip: { x: 460, y: 560, width: 800, height: 340 } });
+});
 test('draw-a-saga', async ({ browser }) => {
   await gif(browser, 'draw-a-saga', async (page, frames) => {
     await openApp(page);
@@ -76,28 +81,26 @@ test('draw-a-saga', async ({ browser }) => {
     await unhover(page);
     await frames.frame(800);
 
-    // The first state, after the initial one: its "+", then the kind of state.
+    // The first state, after the initial one: its "+" opens a small form for the new state.
+    const prompt = page.locator('app-state-prompt');
     await page.locator('.slot [aria-label="Add the next state"]').click();
-    await page.locator('.cdk-overlay-container .option[data-type="state"]').click();
+    await prompt.waitFor();
+    await frames.frame(600);
+    await frames.type(prompt.locator('input[name=name]'), 'Reserving stock', 5);
+    await frames.frame(500);
+    await prompt.locator('button[type=submit]').click();
     await settle(page);
-    await field(page, 'Name').fill('');
-    await frames.type(field(page, 'Name'), 'Reserving stock', 5);
-    await field(page, 'Name').press('Tab');
-    await settle(page);
+    await unhover(page);
     await frames.frame(900);
 
-    // A second one, and the event of the transition between them.
+    // A second one, with the event of the transition that leads to it.
     await page.locator('.slot [aria-label="Add the next state"]').click();
-    await page.locator('.cdk-overlay-container .option[data-type="state"]').click();
+    await prompt.waitFor();
+    await frames.type(prompt.locator('input[name=event]'), 'StockReserved', 5);
+    await frames.frame(500);
+    await prompt.locator('button[type=submit]').click();
     await settle(page);
-    await frames.frame(600);
-    // A transition without an event has nothing but its "+" in the label: select it by keyboard.
-    await selectTransitionInto(page, card(page, 'State').last());
-    await frames.frame(700);
-    const event = page.locator('app-inspector input[placeholder^="e.g. PaymentCharged"]');
-    await frames.type(event, 'StockReserved', 5);
-    await event.press('Tab');
-    await settle(page);
+    await unhover(page);
     await frames.frame(1500);
   });
 });
@@ -170,6 +173,10 @@ test('source-error', async ({ page }) => {
   // Back to the start of the line: the editor scrolls sideways to follow the cursor.
   await page.keyboard.press('Home');
   await page.locator('app-source-panel .status[data-kind="error"]').waitFor();
+  // Home does not always bring the editor back: it can be one column off, cutting the first letters.
+  await text
+    .locator('xpath=ancestor::*[contains(@class,"cm-scroller")]')
+    .evaluate((el) => (el.scrollLeft = 0));
   await unhover(page);
   await settle(page);
   await shots(page, 'source-error');
