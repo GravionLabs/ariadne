@@ -93,6 +93,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       tag: v${{ steps.version.outputs.semver }}
+      major: ${{ steps.version.outputs.major }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -212,6 +213,44 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+  # The same .vsix goes to the Visual Studio Marketplace and to Open VSX. A store whose token secret
+  # (VSCE_PAT, OVSX_PAT) is not set is skipped, so a release works before the secrets exist. A 0.x
+  # version is published to the pre-release channel (the package is packed as a pre-release, see
+  # apps/vscode/scripts/package.mjs). See docs/adr/0032-marketplace-publishing.md.
+  vsix-publish:
+    name: Publish the extension
+    needs: [vsix, vsix-release]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      VSCE_PAT: ${{ secrets.VSCE_PAT }}
+      OVSX_PAT: ${{ secrets.OVSX_PAT }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: GravionLabs/ci/node/setup@v1
+        with:
+          package-manager: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: vsix
+          path: vsix
+      - id: package
+        run: |
+          echo "path=$(ls "$GITHUB_WORKSPACE"/vsix/*.vsix)" >> "$GITHUB_OUTPUT"
+          if [ "${{ needs.vsix.outputs.major }}" = "0" ]; then echo "channel=--pre-release" >> "$GITHUB_OUTPUT"; fi
+      - name: Visual Studio Marketplace
+        if: env.VSCE_PAT != ''
+        run: pnpm --filter ariadne-vscode exec vsce publish --packagePath "${{ steps.package.outputs.path }}" ${{ steps.package.outputs.channel }} --skip-duplicate
+        env:
+          VSCE_PAT: ${{ secrets.VSCE_PAT }}
+      - name: Open VSX
+        if: env.OVSX_PAT != ''
+        run: pnpm --filter ariadne-vscode exec ovsx publish "${{ steps.package.outputs.path }}" ${{ steps.package.outputs.channel }} --skip-duplicate
+        env:
+          OVSX_PAT: ${{ secrets.OVSX_PAT }}
   # The command goes onto the release too, twice: with its version, and as ariadne-cli.tgz, so that
   # https://github.com/<repository>/releases/latest/download/ariadne-cli.tgz is always the newest
   # (npm install -g <that address>). The agent skill (skills/ariadne) points there.

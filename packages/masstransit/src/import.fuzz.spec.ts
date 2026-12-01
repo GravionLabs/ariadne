@@ -84,7 +84,7 @@ describe('odd but valid C#', () => {
     [
       'generic helpers and expression-bodied members',
       ['generic-and-expression-bodied.cs'],
-      [['ExpressionStateMachine', ['Initial', 'Working']]],
+      [['ExpressionStateMachine', ['Initial', 'Working', 'Final']]],
     ],
     [
       'attributes, #if and #region',
@@ -151,10 +151,10 @@ describe('odd but valid C#', () => {
     expect(messages(result).join('\n')).toContain('AuditedStateMachine<ProjectState>');
   });
 
-  it('gives a warning for a base class behind a using alias', () => {
+  it('sees through a using alias for the base class', () => {
     const result = importChecked([fixture('alias-base.cs')]);
-    expect(result.sagas).toEqual([]);
-    expect(messages(result).join('\n')).toContain('derives from SM');
+    expect(result.sagas.map((s) => s.diagram.saga?.instanceType)).toEqual(['AliasState']);
+    expect(result.sagas[0].diagram.edges.map((e) => e.event)).toEqual(['Started']);
   });
 
   it('finds nothing, and says nothing, in valid C# that has no state machine', () => {

@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { ErrorBanner } from './error-banner';
 import { AppErrorHandler, AppErrors } from './error-handler';
 import { EditorHost } from './host/editor-host';
+import { DocumentRegistry } from './document-registry';
 import { DiagramStore } from './model/diagram-store';
 import { FileStorage } from './storage/file-storage';
 import { serializeDiagram } from '@ariadne/core';
@@ -44,7 +45,7 @@ function setup(options: { embedded?: boolean } = {}) {
   });
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
   const errors = TestBed.inject(AppErrors);
-  const store = TestBed.inject(DiagramStore);
+  const store = TestBed.inject(DocumentRegistry).open().injector.get(DiagramStore);
   const storage = TestBed.inject(FileStorage) as FakeStorage;
   return { errors, store, storage, handler: TestBed.inject(ErrorHandler) };
 }

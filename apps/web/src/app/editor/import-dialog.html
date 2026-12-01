@@ -22,10 +22,10 @@
               : 'Found ' + result().sagas.length + ' sagas: which one to open?'
           }}
         </legend>
-        @for (saga of result().sagas; track saga.className; let i = $index) {
+        @for (saga of result().sagas; track saga.name; let i = $index) {
           <label class="saga" [class.picked]="i === picked()">
             <input type="radio" name="saga" [checked]="i === picked()" (change)="pick(i)" />
-            <span class="class">{{ saga.className }}</span>
+            <span class="class">{{ saga.name }}</span>
             <span class="summary">{{ summary(saga) }}</span>
           </label>
         }

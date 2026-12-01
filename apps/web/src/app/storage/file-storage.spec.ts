@@ -3,7 +3,15 @@ import {
   LEGACY_EXTENSIONS,
   UNTITLED_NAME,
   diagramFileName,
+  isSameFile,
 } from './file-storage';
+
+describe('diagramFileName for JSON', () => {
+  it('turns a JSON name into a diagram name', () => {
+    expect(diagramFileName('order.json')).toBe('order.saga.yaml');
+    expect(diagramFileName('order.saga.json')).toBe('order.saga.yaml');
+  });
+});
 
 describe('diagram file names', () => {
   it('uses the double extension that sets diagrams apart from other YAML files', () => {
@@ -42,5 +50,18 @@ describe('diagram file names', () => {
       expect(diagramFileName('.yaml')).toBe('.yaml.saga.yaml'); // a file called ".yaml" is a name
       expect(diagramFileName('...')).toBe(UNTITLED_NAME);
     });
+  });
+});
+
+describe('isSameFile', () => {
+  it('compares names when the platform cannot tell', async () => {
+    expect(await isSameFile({ name: 'a.saga.yaml' }, { name: 'a.saga.yaml' })).toBe(true);
+    expect(await isSameFile({ name: 'a.saga.yaml' }, { name: 'b.saga.yaml' })).toBe(false);
+  });
+
+  it('trusts the platform over the names when it can tell', async () => {
+    const sameAs = async () => true;
+    expect(await isSameFile({ name: 'a', sameAs }, { name: 'b' })).toBe(true);
+    expect(await isSameFile({ name: 'a', sameAs: async () => false }, { name: 'a' })).toBe(false);
   });
 });

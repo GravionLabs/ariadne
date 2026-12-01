@@ -1,11 +1,16 @@
+import { provideDocument } from './testing/document';
 import { TestBed } from '@angular/core/testing';
+import { ApplicationRef } from '@angular/core';
+import { DocumentRegistry } from './document-registry';
+import { TabBar } from './tab-bar';
 import { By } from '@angular/platform-browser';
 import { FCanvasComponent, FDraggableDirective, FSelectionChangeEvent } from '@foblex/flow';
-import { parseDiagram } from '@ariadne/core';
+import { emptyDiagram, parseDiagram } from '@ariadne/core';
 import type { ImportResult } from '@ariadne/masstransit';
 import orderYaml from '../../../../docs/examples/order.saga.yaml';
 import { CODE_EDITOR_FACTORY } from './editor/code-editor';
 import { Editor } from './editor/editor';
+import { Toolbar } from './toolbar';
 import { GenerateDialog } from './editor/generate-dialog';
 import { ImportDialog } from './editor/import-dialog';
 import { NewDiagramDialog } from './editor/new-diagram-dialog';
@@ -13,6 +18,9 @@ import { SamplesDialog } from './editor/samples-dialog';
 import './editor/native-dialog.testing';
 import { CSHARP_IMPORTER } from './import/csharp-parser';
 import { DiagramStore } from './model/diagram-store';
+import { DiagramDocument } from './storage/diagram-document';
+import { DraftBanner } from './draft-banner';
+import { DRAFT_PREFIX, writeDraft } from './storage/draft-store';
 import { FileStorage } from './storage/file-storage';
 import { axeFindings } from './testing/axe';
 import { Theme, ThemeName } from './theme';
@@ -44,19 +52,26 @@ async function openEditor() {
     destroy: () => {},
   });
   await TestBed.configureTestingModule({
-    imports: [Editor],
+    imports: [Editor, Toolbar],
     providers: [
+      ...provideDocument(),
       { provide: FileStorage, useValue: storage },
       { provide: CODE_EDITOR_FACTORY, useValue: codeEditor },
       { provide: CSHARP_IMPORTER, useValue: () => Promise.reject(new Error('not used')) },
     ],
   }).compileComponents();
+  // The shell's toolbar sits in front of the editor (a new component removes the root elements of
+  // the earlier ones, so it is created first).
+  const toolbar = TestBed.createComponent(Toolbar);
   const fixture = TestBed.createComponent(Editor);
   const el = fixture.nativeElement as HTMLElement;
+  el.prepend(toolbar.nativeElement);
+  const actions = () => toolbar;
   const settle = async () => {
     for (let i = 0; i < 3; i++) {
       await fixture.whenStable();
       fixture.detectChanges();
+      toolbar.detectChanges();
     }
   };
   await settle();
@@ -77,7 +92,7 @@ async function openEditor() {
     button.click();
     await settle();
   };
-  return { fixture, el, store, settle, select, topButton, click };
+  return { fixture, actions, el, store, settle, select, topButton, click };
 }
 
 type Editor_ = Awaited<ReturnType<typeof openEditor>>;
@@ -208,10 +223,17 @@ const VIEWS: View[] = [
     },
   },
   {
+    name: 'the grid menu',
+    shown: '.cdk-overlay-pane [role=menuitemcheckbox]',
+    show: async (e) => {
+      await e.click(e.el.querySelector<HTMLButtonElement>('app-grid-menu button')!);
+    },
+  },
+  {
     name: 'the new diagram dialog',
     shown: 'app-new-diagram-dialog dialog[open]',
     show: async (e) => {
-      void e.fixture.debugElement.query(By.directive(NewDiagramDialog)).componentInstance.open();
+      void e.actions().debugElement.query(By.directive(NewDiagramDialog)).componentInstance.open();
       await e.settle();
     },
   },
@@ -219,7 +241,7 @@ const VIEWS: View[] = [
     name: 'the samples dialog',
     shown: 'app-samples-dialog dialog[open]',
     show: async (e) => {
-      void e.fixture.debugElement.query(By.directive(SamplesDialog)).componentInstance.open();
+      void e.actions().debugElement.query(By.directive(SamplesDialog)).componentInstance.open();
       await e.settle();
     },
   },
@@ -232,14 +254,17 @@ const VIEWS: View[] = [
         sagas: [
           {
             className: 'OrderStateMachine',
+            name: 'OrderStateMachine',
             diagram: e.store.diagram(),
+            files: [],
             locations: { states: {}, transitions: {} },
           },
         ],
         warnings: [{ path: 'OrderStateMachine.cs', line: 12, message: 'Then(…) runs code.' }],
       };
-      void e.fixture.debugElement
-        .query(By.directive(ImportDialog))
+      void e
+        .actions()
+        .debugElement.query(By.directive(ImportDialog))
         .componentInstance.open(result, 1);
       await e.settle();
     },
@@ -282,6 +307,79 @@ describe.each(THEMES)('accessibility, %s theme', (theme) => {
 });
 
 // ---- WCAG 2.2 criteria that axe cannot see in jsdom
+
+describe('accessibility of the tab bar', () => {
+  async function openTabs() {
+    localStorage.clear();
+    await TestBed.configureTestingModule({
+      imports: [TabBar],
+      providers: [{ provide: FileStorage, useValue: {} }],
+    }).compileComponents();
+    const registry = TestBed.inject(DocumentRegistry);
+    registry.open();
+    const second = registry.open();
+    second.injector.get(DiagramDocument);
+    second.injector.get(DiagramStore).addNode('state');
+    const fixture = TestBed.createComponent(TabBar);
+    await fixture.whenStable();
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  it.each(THEMES)('has no serious axe findings, %s theme', async (theme) => {
+    const el = await openTabs();
+    TestBed.inject(Theme).setHost(theme);
+    await TestBed.inject(ApplicationRef).whenStable();
+    expect(el.querySelectorAll('[role=tab]')).toHaveLength(2);
+    expect(el.querySelector('.dirty-dot')).not.toBeNull();
+    expect(await axeFindings()).toEqual([]);
+  });
+
+  it('has controls of at least 24×24 px', async () => {
+    const el = await openTabs();
+    expect(smallTargets(el)).toEqual([]);
+  });
+});
+
+describe('accessibility of the draft banner with several drafts', () => {
+  async function openBanner() {
+    localStorage.clear();
+    for (const [id, name] of [
+      ['a', 'order.saga.yaml'],
+      ['b', 'payment.saga.yaml'],
+    ]) {
+      writeDraft(id, {
+        diagram: emptyDiagram(),
+        name,
+        savedAt: '2026-10-04T10:00:00.000Z',
+      });
+    }
+    localStorage.setItem(`${DRAFT_PREFIX}broken`, 'oops {');
+    await TestBed.configureTestingModule({
+      imports: [DraftBanner],
+      providers: [{ provide: FileStorage, useValue: {} }],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(DraftBanner);
+    await fixture.whenStable();
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  it.each(THEMES)('has no serious axe findings, %s theme', async (theme) => {
+    const el = await openBanner();
+    TestBed.inject(Theme).setHost(theme);
+    await TestBed.inject(ApplicationRef).whenStable();
+    expect(el.querySelectorAll('li')).toHaveLength(3);
+    expect(await axeFindings()).toEqual([]);
+  });
+
+  it('names each button after its draft and has controls of at least 24×24 px', async () => {
+    const el = await openBanner();
+    const labels = [...el.querySelectorAll('button')].map((b) => b.getAttribute('aria-label'));
+    expect(labels).toEqual(
+      expect.arrayContaining(['Restore order.saga.yaml', 'Discard payment.saga.yaml']),
+    );
+    expect(smallTargets(el)).toEqual([]);
+  });
+});
 
 /** Targets smaller than this, declared in CSS, fail 2.5.8 (target size, minimum). */
 const MIN_TARGET = 24;

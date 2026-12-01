@@ -57,8 +57,8 @@ Other commands:
 
 ```sh
 pnpm test            # unit tests (Vitest)
-pnpm lint            # ESLint
-pnpm format:check    # Prettier (pnpm format fixes)
+pnpm lint            # oxlint, ESLint for the templates, the type check
+pnpm format:check    # oxfmt (pnpm format fixes)
 pnpm build           # production build in apps/web/dist/
 ```
 
@@ -105,8 +105,8 @@ ariadne lint docs/examples/*.saga.yaml      # exit 1 on errors
 ariadne lint --max-warnings 0 --format json order.saga.yaml
 ariadne export order.saga.yaml --format svg -o order.svg   # mermaid | svg | png | md
 ariadne generate order.saga.yaml -o src/Orders    # diagram -> C#
-ariadne import src/Orders/*.cs -o docs            # C# -> diagram
-ariadne diff docs/order.saga.yaml src/Orders/*.cs   # exit 1 when they differ
+ariadne import src/Orders -o docs                 # C# -> diagram (files or folders)
+ariadne diff docs/order.saga.yaml src/Orders       # exit 1 when they differ
 ```
 
 From a clone: `pnpm --filter @ariadne/cli build`, then `node apps/cli/dist/ariadne.mjs …`. See [apps/cli/README.md](apps/cli/README.md).
@@ -137,7 +137,7 @@ edges:
   - { id: edge-2, source: state-1, target: end-1, event: StockReserved }
 ```
 
-The full format, with every field and the migration rules, is in [docs/specs/diagram-format.md](docs/specs/diagram-format.md). A complete example is [docs/examples/order.saga.yaml](docs/examples/order.saga.yaml).
+The full format, with every field and the migration rules, is in [docs/specs/diagram-format.md](docs/specs/diagram-format.md). A complete example is [docs/examples/order.saga.yaml](docs/examples/order.saga.yaml). The same document exists as JSON (`*.saga.json`, e.g. [order.saga.json](docs/examples/order.saga.json)), which is the form a REST API returns and the viewer and the CLI read; `ariadne convert` turns one into the other, and files you keep in git stay YAML ([Sagas from a REST API](docs/guide/sagas-from-rest-api.md)).
 
 ## Project layout
 
@@ -172,7 +172,7 @@ docs/
 
 The repository is a pnpm workspace (`apps/*`, `packages/*`); the root scripts run across all of it.
 
-Decisions are recorded as ADRs: [the foundations](docs/adr/0001-flow-editor-foundations.md), [YAML files and `FileStorage`](docs/adr/0002-yaml-files-and-file-storage.md), [state machines with auto-layout, commands and events](docs/adr/0003-auto-layout-commands-events.md), [app state in NgRx SignalStore](docs/adr/0004-ngrx-signal-store.md), [activities belong to states](docs/adr/0005-activities-on-states.md), [the TypeScript monorepo](docs/adr/0006-typescript-monorepo.md), [importing C# with tree-sitter](docs/adr/0007-csharp-import.md), [the source view](docs/adr/0008-source-view.md), [validation, message catalog and walkthrough](docs/adr/0012-validation-catalog-walkthrough.md), [generating C# and checking it against the diagram](docs/adr/0013-csharp-generation.md), [the server and the container](docs/adr/0014-server-and-container.md), [versioning and releases](docs/adr/0015-versioning-and-releases.md), [the VS Code extension](docs/adr/0016-vscode-extension.md), [the embeddable saga viewer](docs/adr/0017-saga-viewer.md), [the documentation site](docs/adr/0020-documentation-site.md), [agents use a skill over the CLI](docs/adr/0021-agent-access.md), [layout options](docs/adr/0022-layout-options.md), [routing slips](docs/adr/0023-routing-slips.md).
+Decisions are recorded as ADRs: [the foundations](docs/adr/0001-flow-editor-foundations.md), [YAML files and `FileStorage`](docs/adr/0002-yaml-files-and-file-storage.md), [state machines with auto-layout, commands and events](docs/adr/0003-auto-layout-commands-events.md), [app state in NgRx SignalStore](docs/adr/0004-ngrx-signal-store.md), [activities belong to states](docs/adr/0005-activities-on-states.md), [the TypeScript monorepo](docs/adr/0006-typescript-monorepo.md), [importing C# with tree-sitter](docs/adr/0007-csharp-import.md), [the source view](docs/adr/0008-source-view.md), [validation, message catalog and walkthrough](docs/adr/0012-validation-catalog-walkthrough.md), [generating C# and checking it against the diagram](docs/adr/0013-csharp-generation.md), [the server and the container](docs/adr/0014-server-and-container.md), [versioning and releases](docs/adr/0015-versioning-and-releases.md), [the VS Code extension](docs/adr/0016-vscode-extension.md), [the embeddable saga viewer](docs/adr/0017-saga-viewer.md), [the documentation site](docs/adr/0020-documentation-site.md), [agents use a skill over the CLI](docs/adr/0021-agent-access.md), [layout options](docs/adr/0022-layout-options.md), [routing slips](docs/adr/0023-routing-slips.md), [several open documents](docs/adr/0025-several-open-documents.md).
 
 ## Roadmap
 

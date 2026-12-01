@@ -1,0 +1,90 @@
+@use './menu-button';
+
+:host {
+  display: block;
+  flex: none;
+}
+
+.topbar {
+  // The buttons give way as the window narrows (#390): their labels go, then the file name; as a last
+  // resort the bar scrolls, so that no button is ever out of reach. The editor's controls in it
+  // answer to the same container.
+  container: topbar / inline-size;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 14px;
+  height: 52px;
+  padding: 0 14px;
+  overflow: auto hidden;
+  scrollbar-width: none;
+  background: var(--c-surface-1);
+  border-bottom: 1px solid var(--c-border);
+  box-shadow: var(--shadow);
+  position: relative;
+  z-index: 20;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+
+  h1 {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+}
+
+.brand-mark {
+  display: block;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  box-shadow: 0 2px 6px rgba(26, 23, 64, 0.35);
+}
+
+.topbar-divider {
+  width: 1px;
+  height: 22px;
+  background: var(--c-border);
+}
+
+@include menu-button.menu-button;
+
+.topbar-end {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  margin-left: auto;
+}
+
+// 1600 px leaves room for fonts wider than the system font (the guide's screenshots use DejaVu).
+@container topbar (max-width: 1599px) {
+  .collapse-a .label {
+    @include menu-button.visually-hidden;
+  }
+}
+
+@container topbar (max-width: 1199px) {
+  .topbar-end {
+    gap: 6px;
+  }
+}
+
+@container topbar (max-width: 799px) {
+  .menu-button {
+    padding: 0 7px;
+  }
+
+  .menu-button .label {
+    @include menu-button.visually-hidden;
+  }
+
+  .topbar-divider {
+    display: none;
+  }
+}

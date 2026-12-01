@@ -1,6 +1,6 @@
 import { DatePipe } from '@angular/common';
 import { Component, inject } from '@angular/core';
-import { DraftStore } from './storage/draft-store';
+import { DraftRecovery } from './storage/draft-recovery';
 
 /** Offers the unsaved edits of an earlier session (a crash, a closed tab, a reload) back. */
 @Component({
@@ -10,5 +10,5 @@ import { DraftStore } from './storage/draft-store';
   styleUrl: './draft-banner.scss',
 })
 export class DraftBanner {
-  protected readonly drafts = inject(DraftStore);
+  protected readonly recovery = inject(DraftRecovery);
 }

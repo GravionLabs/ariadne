@@ -1,0 +1,44 @@
+@if (!embedded) {
+  <div class="bar">
+    <div class="tabs" role="tablist" aria-label="Open documents" (wheel)="onWheel($event)">
+      @for (doc of registry.documents(); track doc.id) {
+        <div class="tab" role="presentation" [class.active]="doc.id === registry.activeId()">
+          <button
+            #tab
+            type="button"
+            role="tab"
+            class="tab-button"
+            [attr.data-id]="doc.id"
+            [attr.aria-selected]="doc.id === registry.activeId()"
+            [attr.aria-label]="label(doc.id)"
+            [tabindex]="doc.id === focusId() ? 0 : -1"
+            [title]="file(doc.id).name()"
+            (click)="activate(doc.id)"
+            (auxclick)="onAuxClick($event, doc.id)"
+            (keydown)="onKeydown($event, doc.id)"
+          >
+            <span class="tab-name">{{ file(doc.id).name() }}</span>
+          </button>
+          <!-- A tablist owns tabs only: the button is for the pointer, the keyboard closes with Delete. -->
+          <span class="slot" aria-hidden="true">
+            @if (file(doc.id).dirty()) {
+              <span class="dirty-dot" aria-hidden="true"></span>
+            }
+            <button
+              type="button"
+              class="close"
+              [class.dirty]="file(doc.id).dirty()"
+              [attr.aria-label]="'Close ' + file(doc.id).name()"
+              tabindex="-1"
+              title="Close"
+              (click)="close(doc.id)"
+            >
+              <app-icon name="close" />
+            </button>
+          </span>
+        </div>
+      }
+    </div>
+  </div>
+}
+<app-unsaved-dialog />

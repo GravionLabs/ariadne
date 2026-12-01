@@ -1,6 +1,16 @@
 /** A file the user opened or saved; implementations may attach a native handle. */
 export interface FileRef {
   readonly name: string;
+  /**
+   * Whether `other` is the very same file, where the platform can tell (the browser compares file
+   * handles). Resolves to `undefined` when it cannot, e.g. `other` has no handle.
+   */
+  readonly sameAs?: (other: FileRef) => Promise<boolean | undefined>;
+}
+
+/** Whether two refs name the same file: by handle where both have one, otherwise by name. */
+export async function isSameFile(a: FileRef, b: FileRef): Promise<boolean> {
+  return (await a.sameAs?.(b)) ?? a.name === b.name;
 }
 
 export interface OpenedFile {
@@ -64,6 +74,9 @@ export const DIAGRAM_EXTENSIONS = ['.saga.yaml'];
 /** Plain YAML names that are still read; saving under a new name gives them the diagram extension. */
 export const LEGACY_EXTENSIONS = ['.yaml', '.yml'];
 
+/** JSON diagrams are read, never written: opening one gives an unsaved `*.saga.yaml` (ADR 0028). */
+export const JSON_EXTENSIONS = ['.json'];
+
 export const UNTITLED_NAME = 'untitled.saga.yaml';
 
 /**
@@ -74,7 +87,9 @@ export function diagramFileName(name: string): string {
   const trimmed = name.trim();
   const lower = trimmed.toLowerCase();
   if (DIAGRAM_EXTENSIONS.some((e) => lower.endsWith(e) && lower.length > e.length)) return trimmed;
-  const legacy = LEGACY_EXTENSIONS.find((e) => lower.endsWith(e) && lower.length > e.length);
+  const legacy = [...LEGACY_EXTENSIONS, '.saga.json', ...JSON_EXTENSIONS].find(
+    (e) => lower.endsWith(e) && lower.length > e.length,
+  );
   const base = legacy ? trimmed.slice(0, -legacy.length) : trimmed.replace(/\.+$/, '');
   return base ? `${base}${DIAGRAM_EXTENSIONS[0]}` : UNTITLED_NAME;
 }

@@ -6,6 +6,7 @@ import { csharpParser } from './csharp';
 import type { CodeTarget } from '@ariadne/editor-protocol';
 import { compareWithCode, diagramFromCode, findPlace, sagaLine } from './drift';
 import { PendingWork } from './pending-work';
+import { projectSources } from './project-files';
 import { resolveSource } from './paths';
 import { findStateMachines } from './state-machines';
 import type { VirtualDocuments } from './virtual-documents';
@@ -135,7 +136,13 @@ export class DriftService implements vscode.CodeActionProvider, vscode.Disposabl
       );
     } else {
       try {
-        const result = compareWithCode(diagramText, csharp, csharpText, await csharpParser());
+        const result = compareWithCode(
+          diagramText,
+          csharp,
+          csharpText,
+          await csharpParser(),
+          await this.project(csharp),
+        );
         if (result.kind === 'problem') {
           pair.diagramDiagnostics.push(make(result.message, sourceLine));
         } else if (result.kind === 'compared') {
@@ -212,6 +219,7 @@ export class DriftService implements vscode.CodeActionProvider, vscode.Disposabl
       csharp,
       csharpText,
       await csharpParser(),
+      await this.project(csharp),
     );
     if (!imported) {
       void vscode.window.showWarningMessage(
@@ -252,7 +260,14 @@ export class DriftService implements vscode.CodeActionProvider, vscode.Disposabl
       void vscode.window.showWarningMessage(`${path.basename(csharp)} cannot be read.`);
       return;
     }
-    const place = findPlace(diagramText, csharp, csharpText, await csharpParser(), target);
+    const place = findPlace(
+      diagramText,
+      csharp,
+      csharpText,
+      await csharpParser(),
+      target,
+      await this.project(csharp),
+    );
     if (!place) {
       void vscode.window.showInformationMessage(
         `That ${target.kind} has no place in ${path.basename(csharp)}.`,
@@ -345,6 +360,12 @@ export class DriftService implements vscode.CodeActionProvider, vscode.Disposabl
   }
 
   /** Text of a file: the open document (saved or not), else the disk. */
+  /** The other C# files of the project of csharp, where base classes and extension methods may be. */
+  private async project(csharp: string) {
+    const root = vscode.workspace.getWorkspaceFolder(vscode.Uri.file(csharp))?.uri.fsPath;
+    return (await projectSources(csharp, root, (file) => this.text(file))).sources;
+  }
+
   private async text(file: string): Promise<string | undefined> {
     const open = vscode.workspace.textDocuments.find((d) => d.uri.fsPath === file);
     if (open) return open.getText();

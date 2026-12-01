@@ -11,7 +11,12 @@ import {
   EventInfo,
   DIRECTIONS,
 } from './diagram';
-import { DiagramFormatError, parseDiagram, serializeDiagram } from './diagram-yaml';
+import {
+  DiagramFormatError,
+  parseDiagram,
+  serializeDiagram,
+  serializeDiagramJson,
+} from './diagram-yaml';
 import { parsePathSteps } from './path';
 
 const RUNS = { numRuns: 300 };
@@ -183,7 +188,7 @@ function nodeOf(id: string, type: NodeType): fc.Arbitrary<DiagramNode> {
 const dropUndefined = <T extends object>(value: T): T =>
   Object.fromEntries(Object.entries(value).filter(([, v]) => v !== undefined)) as T;
 
-/** A diagram the model allows: unique node ids, at most one `any`, edges between existing nodes. */
+/** A diagram the model allows: unique node and edge ids, at most one `any`, edges between existing nodes. */
 const diagrams: fc.Arbitrary<Diagram> = fc
   .record({
     ids: fc.uniqueArray(nonEmpty, { minLength: 1, maxLength: 6 }),
@@ -225,7 +230,7 @@ const diagrams: fc.Arbitrary<Diagram> = fc
         nodes: fc
           .tuple(...ids.map((id, i) => nodeOf(id, nodeTypes[i])))
           .map((n) => n as DiagramNode[]),
-        edges: fc.array(edge, { maxLength: 8 }),
+        edges: fc.uniqueArray(edge, { maxLength: 8, selector: (e) => e.id }),
       },
       { requiredKeys: ['direction', 'nodes', 'edges'] },
     );
@@ -249,6 +254,40 @@ describe('diagram file, property-based', () => {
       fc.property(diagrams, (diagram) => {
         const text = serializeDiagram(diagram);
         expect(serializeDiagram(parseDiagram(text))).toBe(text);
+      }),
+      RUNS,
+    );
+  });
+});
+
+describe('diagram file as JSON, property-based', () => {
+  it('reads back what it wrote', () => {
+    fc.assert(
+      fc.property(diagrams, (diagram) => {
+        expect(parseDiagram(serializeDiagramJson(diagram))).toEqual(diagram);
+      }),
+      RUNS,
+    );
+  });
+
+  it('writes the same text again after reading it', () => {
+    fc.assert(
+      fc.property(diagrams, (diagram) => {
+        const text = serializeDiagramJson(diagram);
+        expect(serializeDiagramJson(parseDiagram(text))).toBe(text);
+      }),
+      RUNS,
+    );
+  });
+
+  it('gives the same model across containers: YAML to model to JSON to model', () => {
+    fc.assert(
+      fc.property(diagrams, (diagram) => {
+        const fromYaml = parseDiagram(serializeDiagram(diagram));
+        expect(parseDiagram(serializeDiagramJson(fromYaml))).toEqual(fromYaml);
+        expect(parseDiagram(serializeDiagram(parseDiagram(serializeDiagramJson(diagram))))).toEqual(
+          diagram,
+        );
       }),
       RUNS,
     );
@@ -280,7 +319,7 @@ const replacements: fc.Arbitrary<unknown> = fc.oneof(
   }),
 );
 
-const validTexts = diagrams.map(serializeDiagram);
+const validTexts = diagrams.map((d) => serializeDiagram(d));
 
 /** Replaces one value, picked by `pick` (0..1) among those at most `maxDepth` deep, in a parsed file. */
 function replaceValue(

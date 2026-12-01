@@ -55,6 +55,16 @@ Nothing is positioned by hand; the layout follows the structure. The **layout** 
 the direction) chooses which way the flow runs (top to bottom, bottom to top, left to right or right to left) and how
 much room it gets (compact, normal or spacious). Both are saved with the diagram and undone like any edit.
 
+The **grid** button next to the zoom buttons in the toolbox shows or hides the dots in the background and sets how far
+apart they are (dense, normal or wide). It is a view setting of yours, not part of the diagram: it applies to every
+open diagram, is remembered in the browser, and leaves exported images alone. When you zoom out so far that the dots
+would be closer than 8 pixels, they disappear.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../images/guide/grid-menu-dark.png">
+  <img alt="The grid menu open above the toolbox: a Show grid entry with a check mark, and the grid sizes Dense, Normal (checked) and Wide" src="../images/guide/grid-menu-light.png">
+</picture>
+
 ![Drawing a saga from scratch: a new saga is named, a state is added with the plus button and named, a second state follows, and the transition between them gets its event](../images/guide/draw-a-saga.gif)
 
 ## Save
@@ -63,10 +73,11 @@ much room it gets (compact, normal or spacious). Both are saved with the diagram
 browsers it downloads a copy. The file is plain YAML, made for code review: keys are always in the same order, so
 a change shows up as a small diff. Put it in your repository next to the saga's code.
 
-If the browser crashes or the tab is closed before you save, the editor keeps your unsaved changes in the browser
-(a second after your last edit) and offers them back the next time you open it: **Restore** opens them as an unsaved
-diagram, **Discard** throws them away. The draft is removed as soon as you save or discard your changes. It is not
-used in VS Code, which keeps unsaved documents itself.
+If the browser crashes or the tab is closed before you save, the editor keeps the unsaved changes of every open
+document in the browser (a second after your last edit) and offers them back the next time you open it: the
+banner lists each draft, **Restore** opens it as an unsaved diagram in a tab of its own, **Discard** throws it
+away (with several drafts, **Restore all** and **Discard all** do it for all of them). A draft is removed as soon
+as you save, discard or close its document. It is not used in VS Code, which keeps unsaved documents itself.
 
 The **Source** button shows the YAML next to the diagram. You can edit either side; a mistake in the text is shown
 with its line and column and the diagram keeps its last valid state.
@@ -75,6 +86,23 @@ with its line and column and the diagram keeps its last valid state.
   <source media="(prefers-color-scheme: dark)" srcset="../images/guide/source-error-dark.png">
   <img alt="The Source panel beside the diagram. A mistake in the YAML, a node type that is not one (starting), is underlined where it is, and the panel under the text names it while the diagram keeps its last valid state" src="../images/guide/source-error-light.png">
 </picture>
+
+## The tab bar
+
+Under the toolbar, a tab above the editor shows the open file, with a dot while it has unsaved changes. Close it with its
+close button, a middle click or `Delete` (`←`/`→`, `Home` and `End` move between tabs); an unsaved file
+asks first: **Save**, **Discard** or **Cancel**. Closing the last tab leaves an empty untitled file.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../images/guide/tab-bar-dark.png">
+  <img alt="The toolbar with the file actions and, under it, the tab bar with two open files: an empty untitled.saga.yaml with its close button, and the active order.saga.yaml with a dot for unsaved changes" src="../images/guide/tab-bar-light.png">
+</picture>
+
+The file actions sit in the toolbar, above the tab bar: **New**, **Samples…**, **Open…**, **Import C#…**,
+**Save** and **Save as…**. New, Samples, Open and Import C# each open their file in a tab of its own, so
+the file you were working on stays open. Opening a file that is already open shows its tab instead of
+opening it twice. **Save** and **Save as…** (`Ctrl+S`, `Ctrl+Shift+S`) write the file of the tab that is
+shown. Closing the browser tab or window while any file has unsaved changes asks for confirmation first.
 
 ## Next
 

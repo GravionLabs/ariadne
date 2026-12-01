@@ -33,7 +33,13 @@ The numbers 0025 and 0026 are reserved by #433 and #441.
    into `release/**`, and the ruleset `release` requires the checks the ruleset `main` requires.
 6. **After the release `release/next` is moved to `main`** by a fast-forward, never deleted and never continued
    (`github-release cut`).
-7. **Renovate opens its pull requests into `release/next`** (`baseBranchPatterns`), like any other work.
+7. **Renovate opens its pull requests against `main`**, the default branch (no `baseBranchPatterns`). Amendment
+   (#596, 2026-11-18): this decision first said that Renovate opens its pull requests into `release/next` like any
+   other work. The owner decided for all GravionLabs repositories that `release/next` is for the work of a milestone
+   and a pull request otherwise goes against the default branch; the shared preset limits Renovate to two open pull
+   requests (GravionLabs/ci#261). A Renovate update that is merged into `main` reaches `release/next` the way a hotfix
+   does (point 2): `main` is merged back into `release/next`. It also ships as a release of its own, since every
+   merge to `main` is one (ADR 0015); the pull requests are `chore(deps)` and stay out of the release notes.
 
 What ADR 0015 says about the version (GitVersion, the tag, what is attached to a release) is unchanged: a merge to
 `main` is still a release, there are only fewer of them.
@@ -44,7 +50,7 @@ What ADR 0015 says about the version (GitVersion, the tag, what is attached to a
 - A fix reaches users later than before unless it is a hotfix; the hotfix path exists for that.
 - A pull request never stacks on another feature branch (#332, #336): the base is `release/next`, or `main` for a
   hotfix. The `PR base` workflow checks it.
-- Renovate reads its configuration from the default branch, so point 7 takes effect with the first release that
-  contains it; until then its pull requests still target `main`.
+- Renovate pull requests target `main` (point 7, amended by #596), so `release/next` has to take `main` back in
+  after each of them, as after a hotfix.
 - Agents need the flow in `AGENTS.md` and the verify commands there; `.agents/config.json` declares the ADR folder
   and the paths whose change asks for an ADR (`governance`), read by the pull request checks (#475).

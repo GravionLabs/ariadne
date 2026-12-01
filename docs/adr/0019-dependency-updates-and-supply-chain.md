@@ -29,15 +29,16 @@ are a daily chore; updated blindly, they break things that only a real VS Code o
 
 A group is a set of packages that must move together; one pull request is easier to review and to bisect than five.
 
-| Group                    | Packages                                                                                                                         | Why                                                                                                                                           |
-| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| angular                  | `@angular/*`, `@angular-devkit/*`, `@schematics/angular`, `angular-eslint`, `zone.js`, `typescript`                              | Angular pins the TypeScript range it supports.                                                                                                |
-| ngrx, foblex, codemirror | `@ngrx/*`; `@foblex/*`; `@codemirror/*`, `@lezer/*`                                                                              | Each family is released and tested together.                                                                                                  |
-| vscode tooling           | `@vscode/*`, `@types/vscode`                                                                                                     | `@types/vscode` is held at `engines.vscode` (`<1.97.0` for `^1.96.0`): never newer than the VS Code the `.vsix` supports. Raise both by hand. |
-| tree-sitter              | `tree-sitter-c-sharp`, `web-tree-sitter`                                                                                         | The WebAssembly files must stay compatible (the `.vsix` test checks it).                                                                      |
-| build and test tooling   | `vitest`, `esbuild`, `rollup`, `rollup-plugin-dts`, `eslint`, `typescript-eslint`, `prettier`, `jsdom`, `axe-core`, `fast-check` | Tools that change output or reports, not behaviour.                                                                                           |
-| types                    | `@types/*` except `@types/vscode`                                                                                                | Rarely matter, often come in numbers.                                                                                                         |
-| github-actions           | every action                                                                                                                     | `GravionLabs/ci/*` is not pinned to a SHA: it follows the major tag `@v1` (below); a new major opens a pull request.                          |
+| Group                    | Packages                                                                                                                 | Why                                                                                                                                           |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| angular                  | `@angular/*`, `@angular-devkit/*`, `@schematics/angular`, `angular-eslint`, `@angular-eslint/*`, `zone.js`, `typescript` | Angular pins the TypeScript range it supports.                                                                                                |
+| ngrx, foblex, codemirror | `@ngrx/*`; `@foblex/*`; `@codemirror/*`, `@lezer/*`                                                                      | Each family is released and tested together.                                                                                                  |
+| vscode tooling           | `@vscode/*`, `@types/vscode`                                                                                             | `@types/vscode` is held at `engines.vscode` (`<1.97.0` for `^1.96.0`): never newer than the VS Code the `.vsix` supports. Raise both by hand. |
+| tree-sitter              | `tree-sitter-c-sharp`, `web-tree-sitter`                                                                                 | The WebAssembly files must stay compatible (the `.vsix` test checks it).                                                                      |
+| oxc                      | `oxlint`, `oxlint-tsgolint`, `oxfmt`                                                                                     | Pinned exactly and raised together; the lint probe of `pnpm lint` shows a rule the Angular JS plugin no longer reports.                       |
+| build and test tooling   | `vitest`, `esbuild`, `rollup`, `rollup-plugin-dts`, `eslint`, `typescript-eslint`, `jsdom`, `axe-core`, `fast-check`     | Tools that change output or reports, not behaviour.                                                                                           |
+| types                    | `@types/*` except `@types/vscode`                                                                                        | Rarely matter, often come in numbers.                                                                                                         |
+| github-actions           | every action                                                                                                             | `GravionLabs/ci/*` is not pinned to a SHA: it follows the major tag `@v1` (below); a new major opens a pull request.                          |
 
 ### Install scripts are reviewed (#311)
 
@@ -75,7 +76,7 @@ failed (#531). Corepack stays the way pnpm is provided: both Dockerfiles run `np
 before `corepack enable`. The version is an `ARG COREPACK_VERSION` with a `# renovate:` annotation, which a
 `customManagers` regex rule in `.github/renovate.json5` updates (the Dockerfile manager does not see an `npm install`
 pin). The pin is the newest version at least as old as the minimum release age (pnpm's default of 1440 minutes): 0.36.0,
-published 2026-08-28; it installs the `packageManager` pnpm (12.18.0). On a local Node.js 26, run
+published 2026-08-28; it installs the `packageManager` pnpm (12.23.0). On a local Node.js 26, run
 `npm install -g corepack` once.
 
 Two more facts of the Node.js 26 images (#531). The `javascript-node` image already ships a pnpm shim in the global npm
@@ -86,9 +87,12 @@ lacks: the runtime stage of the production Dockerfile installs `libatomic` next 
 Releases younger than the minimum release age (at the time: eslint 10.15.0, Playwright 1.65.1) were not taken and no
 exclusion was used; Renovate picks them up once they are old enough.
 
-Renovate holds the same line: `minimumReleaseAge: '3 days'` with `internalChecksFilter: 'strict'` in
-`.github/renovate.json5` opens no pull request for a release younger than three days (pnpm's own one day still applies
-on install). Security fixes from `vulnerabilityAlerts` are exempt (`minimumReleaseAge: null`), so a fix is not delayed.
+Since #592 the minimum release age is 7 days on both sides (owner decision after the audit of GravionLabs/ci#239).
+`.github/renovate.json5` extends the shared preset `github>GravionLabs/ci` (`minimumReleaseAge: '7 days'` with
+`internalChecksFilter: 'strict'`, actions pinned to commit SHAs) and sets no age of its own, so Renovate opens no pull
+request for a younger release; security fixes from `vulnerabilityAlerts` are exempt, so a fix is not delayed.
+`pnpm-workspace.yaml` sets `minimumReleaseAge: 10080` (minutes), so an install takes no younger release either; a
+version that must come in earlier is named under `minimumReleaseAgeExclude`, with the date to remove it.
 
 ### Code scanning (#312)
 
@@ -116,7 +120,7 @@ The review of November 2026, with the repository public and npm, Marketplace and
 - **Rate limits.** `prHourlyLimit: 10` and `prConcurrentLimit: 20` (defaults 2 and 10): a week's updates are opened.
 - **`minimumReleaseAge: '3 days'` is kept** (#534) for every update, with `internalChecksFilter: 'strict'`; security
   fixes are exempt. Three days is long enough for most compromised releases to be pulled and short enough not to
-  starve the weekly run.
+  starve the weekly run. (Raised to 7 days with #592, see above.)
 - **Ecosystems.** npm, GitHub Actions, Dockerfile, `compose.yaml`, the dev container, `.nvmrc` and NuGet
   (`*.csproj`, so the coming `dotnet/` folder of #506) come from `config:recommended`; a custom manager adds the
   .NET SDK of `setup-dotnet`. The inline project of `scripts/compile-generated.sh` (`MassTransit 8.*`) is a floating
@@ -136,17 +140,18 @@ The review of November 2026, with the repository public and npm, Marketplace and
 **Settings that need the owner's rights** (state of 2026-11-14 read with `gh api`, final state wanted):
 
 - [x] Secret scanning: enabled. [x] Push protection: enabled.
-- [ ] Scan the history once for secrets (Security > Secret scanning) and revoke every finding.
+- [x] Scan the history once for secrets (Security > Secret scanning) and revoke every finding. Checked 2026-11-15: no open alert.
 - [x] Dependabot alerts: enabled. [x] Dependabot security updates: disabled (final state).
 - [x] Private vulnerability reporting: enabled.
 - [x] Code scanning alert 31 (`actions/unpinned-tag`): dismissed as "won't fix" with the reason above.
-- [ ] Ruleset `main` (id 24478507): add the required checks `Analyze (javascript-typescript)`, `Analyze (actions)` and
+- [x] Ruleset `main` (id 24478507): add the required checks `Analyze (javascript-typescript)`, `Analyze (actions)` and
       `Dependency review` next to `Lint, build, test` and `pr-checks / PR checks`. Add them once the workflows have run on
       the release branch.
-- [ ] Renovate dry run (pending): run the `renovate` workflow by hand (`workflow_dispatch`, input `dry-run`) and confirm the
+- [x] Renovate dry run (2026-11-15): run the `renovate` workflow by hand (`workflow_dispatch`, input `dry-run`) and confirm the
       detected managers: npm, github-actions, dockerfile, docker-compose, devcontainer, `.nvmrc`, nuget and the two custom
-      managers.
-- [ ] `RENOVATE_TOKEN`: check scopes (contents, pull requests and workflows write, issues write for the dashboard, on
+      managers. Result: all detected except nuget, which has no files yet (no `.csproj`); it is found once the .NET
+      exporter lands.
+- [x] `RENOVATE_TOKEN` (checked 2026-11-15 by the owner; the expiry date is not recorded here): check scopes (contents, pull requests and workflows write, issues write for the dashboard, on
       this repository only) and the expiry; prefer a fine-grained token that expires within a year, and note the
       expiry date here (not the value). Not readable through the API.
 
@@ -155,8 +160,9 @@ The review of November 2026, with the repository public and npm, Marketplace and
 A tag (`actions/checkout@v4`) or a branch (`GravionLabs/ci/node/setup@main`) can be moved by whoever owns the
 repository of the action, and the next run of a workflow would run the new code with the repository's token.
 Every `uses:` in `.github/workflows` is therefore a full commit SHA with the version in a comment
-(`actions/checkout@<sha> # v4`), which CodeQL's `actions/unpinned-tag` query checks. `helpers:pinGitHubActionDigests`
-makes Renovate update the SHA and the comment together, so pinning costs a reviewed pull request, not a manual step.
+(`actions/checkout@<sha> # v4.4.0`), which CodeQL's `actions/unpinned-tag` query checks. `helpers:pinGitHubActionDigests`
+(since #592 through the preset `github>GravionLabs/ci`) makes Renovate update the SHA and the comment together, so
+pinning costs a reviewed pull request, not a manual step.
 
 **The exception is GravionLabs/ci (#479).** The organisation's own actions and reusable workflows are referenced at
 the moving major tag, `GravionLabs/ci/...@v1`: the release job of ci moves `v1` to every 1.x release, and its
@@ -165,6 +171,12 @@ pin was moved by nobody (Renovate left ci alone) and fell dozens of commits behi
 arrive without a pull request, and a breaking change of ci becomes `v2`, which Renovate proposes (`pinDigests: false`
 for `GravionLabs/ci`). The trust is the same as for the repository itself: the same organisation owns both.
 Third-party actions stay pinned to a SHA.
+
+### Installed APM skills are not dependencies (#546)
+
+The templates under `.agents/skills/**` (for example a `package.json` with `zod` 3) belong to installed APM skills,
+not to this repository. Renovate ignores `.agents/skills/**` (`ignorePaths`), and a Dependabot alert on such a file is
+dismissed as "not used". The installed files are never edited by hand; a skill is updated through `apm`.
 
 ### The configuration is checked
 

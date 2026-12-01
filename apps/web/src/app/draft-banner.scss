@@ -11,9 +11,12 @@
 
 .banner {
   display: flex;
-  align-items: center;
-  gap: 16px;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
   max-width: 720px;
+  max-height: 50vh;
+  overflow-y: auto;
   padding: 8px 8px 8px 16px;
   color: var(--c-text);
   background: var(--c-surface-1);
@@ -25,11 +28,34 @@
   pointer-events: auto;
 }
 
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.all {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
 .text {
   min-width: 0;
 }
 
-.actions {
+.actions,
+.all {
   display: flex;
   flex: none;
   gap: 6px;

@@ -53,7 +53,7 @@ const edgesOf = (d: Diagram) =>
 const messages = (r: ImportResult) => r.warnings.map((w) => w.message);
 
 describe('the sample sagas', () => {
-  const dirs = readdirSync(samples).filter((d) => d !== 'base-class');
+  const dirs = readdirSync(samples);
 
   it.each(dirs)('%s: matches the expected diagram, which is a valid file', (dir) => {
     const result = importSagas(sample(dir), parser);
@@ -170,12 +170,41 @@ describe('the sample sagas', () => {
     ).toBe(true);
   });
 
-  it('base-class: a state machine through an unknown base class is not found, and that is said', () => {
+  it('base-class: the base class of the project is read first, and is no saga of its own', () => {
     const result = importSagas(sample('base-class'), parser);
+    const d = only(result);
+    expect(d.saga).toMatchObject({ className: 'FancyStateMachine', instanceType: 'FancyState' });
+    expect(d.events?.map((e) => e.name)).toEqual(['FancyCancelled', 'FancyHappened']);
+    expect(edgesOf(d)).toEqual([
+      'Any state -FancyCancelled-> Final',
+      'Initial -FancyHappened-> Done',
+    ]);
+    expect(result.warnings).toEqual([]);
+  });
+
+  it('base-class: without the file of the base class, the saga is not found, and that is said', () => {
+    const result = importSagas(
+      sample('base-class').filter((f) => f.path.endsWith('FancyStateMachine.cs')),
+      parser,
+    );
     expect(result.sagas).toEqual([]);
     expect(result.warnings).toHaveLength(1);
-    expect(result.warnings[0]).toMatchObject({ path: 'base-class/FancyStateMachine.cs', line: 7 });
+    expect(result.warnings[0]).toMatchObject({ path: 'base-class/FancyStateMachine.cs', line: 17 });
     expect(result.warnings[0].message).toContain('AuditedStateMachine<FancyState>');
+  });
+
+  it('extensions: extension methods are followed, overloads told apart by their arguments', () => {
+    const result = importSagas(sample('extensions'), parser);
+    const d = only(result);
+    expect(edgesOf(d)).toEqual([
+      'Initial -Requested-> OnLoan',
+      'OnLoan -Returned-> Closed',
+      'OnLoan -Overdue-> Closed',
+    ]);
+    expect(d.nodes.find((n) => n.name === 'Closed')?.activities).toEqual([
+      { kind: 'event', name: 'LoanClosed' },
+    ]);
+    expect(result.warnings).toEqual([]);
   });
 
   it('records where each state and transition is in the code', () => {
@@ -226,7 +255,35 @@ describe('importSagas on small sagas', () => {
     }));
     const result = importSagas([...one, ...two], parser);
     expect(result.sagas.map((s) => s.className)).toEqual(['DemoStateMachine', 'OtherStateMachine']);
+    expect(result.sagas.map((s) => s.name)).toEqual(['DemoStateMachine', 'OtherStateMachine']);
     expect(edgesOf(result.sagas[1].diagram)).toEqual(['Initial -Stop-> Waiting']);
+  });
+
+  it('keeps classes with the same name in different namespaces apart, and merges partial parts', () => {
+    const machine = (ns: string, body: string) => `namespace ${ns} {
+      partial class OrderStateMachine : MassTransitStateMachine<S> {
+        public State A { get; set; }
+        public Event<E> E { get; set; }
+        OrderStateMachine() { ${body} }
+      } }`;
+    const result = importSagas(
+      [
+        { path: 'Shop/Order.cs', content: machine('Shop', 'Initially(When(E).TransitionTo(A));') },
+        {
+          path: 'Shop/Order.More.cs',
+          content:
+            'namespace Shop { partial class OrderStateMachine { public State B { get; set; } } }',
+        },
+        { path: 'Billing/Order.cs', content: machine('Billing', 'During(A, When(E).Finalize());') },
+      ],
+      parser,
+    );
+    expect(result.sagas.map((s) => [s.name, s.diagram.saga?.namespace])).toEqual([
+      ['Shop.OrderStateMachine', 'Shop'],
+      ['Billing.OrderStateMachine', 'Billing'],
+    ]);
+    expect(result.sagas[0].diagram.nodes.map((n) => n.name)).toEqual(['Initial', 'A', 'B']);
+    expect(edgesOf(result.sagas[1].diagram)).toEqual(['A -E-> Final']);
   });
 
   it('reads classes that are no saga as nothing, without warnings', () => {
@@ -358,13 +415,12 @@ describe('importSagas on small sagas', () => {
     ]);
   });
 
-  it('reads If and IfElse as guarded transitions, the rest being the way out', () => {
+  it('reads If and IfElse as guarded transitions, the rest of an IfElse being the way out', () => {
     const d = only(
       importSagas(
         saga(`Initially(When(Start)
             .Publish(ctx => new B())
-            .If(ctx => ctx.Message.Big, then => then.Send(ctx => new A()).TransitionTo(Working))
-            .TransitionTo(Waiting));
+            .If(ctx => ctx.Message.Big, then => then.Send(ctx => new A()).TransitionTo(Working)));
           During(Working,
             When(Next).IfElse(ctx => ctx.Message.Fast,
               yes => yes.TransitionTo(Waiting),
@@ -374,7 +430,6 @@ describe('importSagas on small sagas', () => {
     );
     expect(edgesOf(d)).toEqual([
       'Initial -Start [ctx.Message.Big]-> Working',
-      'Initial -Start [!(ctx.Message.Big)]-> Waiting',
       'Working -Next [ctx.Message.Fast]-> Waiting',
       'Working -Next [!(ctx.Message.Fast)]-> Final',
     ]);
@@ -382,6 +437,29 @@ describe('importSagas on small sagas', () => {
       { kind: 'event', name: 'B' },
       { kind: 'command', name: 'A' },
     ]);
+  });
+
+  it('reads a TransitionTo after an If as the one way out: the If only passes through', () => {
+    const result = importSagas(
+      saga(`Initially(When(Start)
+            .Publish(ctx => new B())
+            .If(ctx => ctx.Message.Big, then => then.Send(ctx => new A()).TransitionTo(Working))
+            .Publish(ctx => new C())
+            .TransitionTo(Waiting));`),
+      parser,
+    );
+    const d = only(result);
+    expect(edgesOf(d)).toEqual(['Initial -Start-> Waiting']);
+    expect(d.nodes.find((n) => n.name === 'Waiting')?.activities).toEqual([
+      { kind: 'event', name: 'B' },
+      { kind: 'command', name: 'A' },
+      { kind: 'event', name: 'C' },
+    ]);
+    expect(messages(result)).toEqual([
+      'DemoStateMachine: When ctx.Message.Big holds, the saga passes through Working on its way to Waiting: drawn as one transition.',
+      'DemoStateMachine: A only when ctx.Message.Big holds: shown as always.',
+    ]);
+    expect(result.warnings.map((w) => w.line)).toEqual([16, 16]);
   });
 
   it('warns about an If that cannot be read or is nested, and about code in a branch', () => {
@@ -670,6 +748,125 @@ describe('importSagas on small sagas', () => {
     );
   });
 
+  it('takes the names before the first handler of During as states, declared or not', () => {
+    const result = importSagas(
+      saga(`During(Inherited, Working, When(Next).TransitionTo(Waiting));
+        During(Base.Other, Ignore(Stop));`),
+      parser,
+    );
+    const d = only(result);
+    expect(edgesOf(d)).toEqual(['Inherited -Next-> Waiting', 'Working -Next-> Waiting']);
+    expect(d.nodes.find((n) => n.name === 'Other')?.ignores).toEqual(['Stop']);
+    expect(messages(result)).toEqual([
+      'DemoStateMachine: The state Inherited is not declared in the given files.',
+      'DemoStateMachine: The state Other is not declared in the given files.',
+    ]);
+    expect(result.warnings.map((w) => w.line)).toEqual([14, 15]);
+  });
+
+  it('reads the helper methods the constructor calls, in order, and calls qualified with this', () => {
+    const result = importSagas(
+      saga(
+        'this.Initially(When(Start).TransitionTo(Working)); ConfigureStates();',
+        `void ConfigureStates() { this.During(Working, When(Next).TransitionTo(Waiting)); this.More(); }
+         void More() => During(Waiting, When(Stop).Finalize());`,
+      ),
+      parser,
+    );
+    expect(edgesOf(only(result))).toEqual([
+      'Initial -Start-> Working',
+      'Working -Next-> Waiting',
+      'Waiting -Stop-> Final',
+    ]);
+    expect(result.warnings).toEqual([]);
+  });
+
+  it('reads a helper method in another part of a partial class', () => {
+    const result = importSagas(
+      [
+        {
+          path: 'P.cs',
+          content: `partial class P : MassTransitStateMachine<S> {
+            public State A { get; set; }
+            public Event<E> E { get; set; }
+            P() { Configure(); }
+          }`,
+        },
+        {
+          path: 'P.Setup.cs',
+          content: 'partial class P { void Configure() { Initially(When(E).TransitionTo(A)); } }',
+        },
+      ],
+      parser,
+    );
+    expect(edgesOf(only(result))).toEqual(['Initial -E-> A']);
+  });
+
+  it('stops following helper methods at the depth limit, and says so', () => {
+    const result = importSagas(
+      saga('Initially(When(Start).TransitionTo(Working)); Loop();', 'void Loop() => Loop();'),
+      parser,
+    );
+    expect(messages(result)).toEqual([
+      'DemoStateMachine: Loop(…) is more than 6 helper methods deep: it is not read.',
+    ]);
+  });
+
+  it('passes the arguments of a helper method in: a state given as a parameter', () => {
+    const result = importSagas(
+      saga(
+        'Initially(Go(When(Start), Working));',
+        'EventActivityBinder<DemoState, Start> Go(EventActivityBinder<DemoState, Start> b, State to) => b.TransitionTo(to);',
+      ),
+      parser,
+    );
+    expect(edgesOf(only(result))).toEqual(['Initial -Start-> Working']);
+  });
+
+  it('warns, with the line, about each statement of the constructor it does not read', () => {
+    const result = importSagas(
+      saga(`foreach (var s in new[] { 1 }) { During(Working, When(Next).TransitionTo(Waiting)); }
+        if (true) { }
+        void Local() { }
+        // a comment is fine
+        ;`),
+      parser,
+    );
+    expect(messages(result)).toEqual([
+      'DemoStateMachine: This loop is not read: what it declares is missing from the diagram.',
+      'DemoStateMachine: This if statement is not read: what it declares is missing from the diagram.',
+      'DemoStateMachine: This local function is not read: what it declares is missing from the diagram.',
+    ]);
+    expect(result.warnings.map((w) => w.line)).toEqual([14, 15, 16]);
+  });
+
+  it('does not draw a transition out of the final state, and says so', () => {
+    const result = importSagas(
+      saga(`Initially(When(Start).TransitionTo(Working));
+        During(Final, When(Next).TransitionTo(Working));`),
+      parser,
+    );
+    const d = only(result);
+    expect(edgesOf(d)).toEqual(['Initial -Start-> Working']);
+    expect(d.edges.every((e) => e.source)).toBe(true);
+    expect(messages(result)).toEqual([
+      'DemoStateMachine: When(Next) leaves the final state, which a diagram cannot show: not drawn.',
+    ]);
+  });
+
+  it('keeps an Ignore with a filter, and says that it is conditional', () => {
+    const result = importSagas(
+      saga(`Initially(When(Start).TransitionTo(Working));
+        During(Working, Ignore(Next, x => x.Message.Late));`),
+      parser,
+    );
+    expect(only(result).nodes.find((n) => n.name === 'Working')?.ignores).toEqual(['Next']);
+    expect(messages(result)).toEqual([
+      'DemoStateMachine: Ignore(Next, …) ignores Next only when its filter holds; the diagram shows it as always ignored.',
+    ]);
+    expect(result.warnings.map((w) => w.line)).toEqual([15]);
+  });
+
   it('warns about a handler it cannot read, and a message type it cannot find', () => {
     const result = importSagas(
       saga('Initially(Handlers(), When(Start).Send(ctx => Make()).TransitionTo(Working));'),
@@ -697,6 +894,167 @@ describe('importSagas on small sagas', () => {
   it('survives a file that is not valid C#', () => {
     const result = importSagas([{ path: 'Broken.cs', content: 'class { ( ' }], parser);
     expect(result.sagas).toEqual([]);
+  });
+});
+
+describe('importSagas with base classes', () => {
+  const base = {
+    path: 'Base.cs',
+    content: `
+using Machine = MassTransit.MassTransitStateMachine<Shared.Placeholder>;
+namespace Shared {
+  public abstract class Audited<TSaga> : global::MassTransit.MassTransitStateMachine<TSaga> where TSaga : class {
+    public State Archived { get; set; }
+    public Event<Archive> Archive { get; set; }
+    protected Audited() { DuringAny(When(Archive).TransitionTo(Archived)); Configure(); }
+    protected virtual void Configure() { Initially(When(Archive).Finalize()); }
+  }
+  public abstract class Tracked<TInstance, TOther> : Audited<TInstance> where TInstance : class { }
+}`,
+  };
+
+  it('follows a chain of generic bases to the instance type, the base first; abstract bases are no sagas', () => {
+    const result = importSagas(
+      [
+        base,
+        {
+          path: 'Order.cs',
+          content: `
+namespace Shop {
+  public class OrderMachine : Shared.Tracked<OrderState, int> {
+    public State Open { get; set; }
+    public Event<Placed> Placed { get; set; }
+    public OrderMachine() { Initially(When(Placed).TransitionTo(Open)); }
+    protected override void Configure() { During(Open, When(Placed).TransitionTo(Open)); }
+  }
+}`,
+        },
+      ],
+      parser,
+    );
+    const d = only(result);
+    expect(d.saga).toMatchObject({
+      className: 'OrderMachine',
+      namespace: 'Shop',
+      instanceType: 'OrderState',
+    });
+    expect(d.nodes.map((n) => n.name)).toEqual(['Initial', 'Archived', 'Open', 'Any state']);
+    // Configure of the derived class hides the one of the base.
+    expect(edgesOf(d)).toEqual([
+      'Any state -Archive-> Archived',
+      'Open -Placed-> Open',
+      'Initial -Placed-> Open',
+    ]);
+    expect(result.warnings).toEqual([]);
+  });
+
+  it('reads a base behind a using alias, and says so for a cycle of bases', () => {
+    const result = importSagas(
+      [
+        {
+          path: 'A.cs',
+          content: `using SM = MassTransit.MassTransitStateMachine<AState>;
+            class A : SM { public State Open { get; set; } public Event<E> E { get; set; }
+              A() { Initially(When(E).TransitionTo(Open)); } }
+            class X : Y { X() { Initially(When(E).TransitionTo(Open)); } }
+            class Y : X { }`,
+        },
+      ],
+      parser,
+    );
+    expect(result.sagas.map((s) => s.diagram.saga?.instanceType)).toEqual(['AState']);
+    expect(messages(result)).toEqual([
+      'X: its base classes form a cycle (X → Y → X); it is not read.',
+      'Y: its base classes form a cycle (Y → X → Y); it is not read.',
+    ]);
+  });
+});
+
+describe('importSagas with extension methods', () => {
+  const machine = (handler: string): SourceFile => ({
+    path: 'M.cs',
+    content: `class M : MassTransitStateMachine<S> {
+  public State A { get; set; }
+  public State B { get; set; }
+  public Event<E> E { get; set; }
+  M() { Initially(When(E).TransitionTo(B)); During(B, ${handler}); }
+}`,
+  });
+  const extensions = (methods: string): SourceFile => ({
+    path: 'Ext.cs',
+    content: `static class Ext {\n${methods}\n}`,
+  });
+
+  it('follows an extension method, with a default value for a parameter not passed', () => {
+    const result = importSagas(
+      [
+        machine('When(E).Go(A)'),
+        extensions(`public static B Go<B>(this B b, State to, bool loud = true) =>
+          b.Publish(c => new Moved()).TransitionTo(to);`),
+      ],
+      parser,
+    );
+    const d = only(result);
+    expect(edgesOf(d)).toEqual(['Initial -E-> B', 'B -E-> A']);
+    expect(d.nodes.find((n) => n.name === 'A')?.activities).toEqual([
+      { kind: 'event', name: 'Moved' },
+    ]);
+    expect(result.warnings).toEqual([]);
+  });
+
+  it('says so for a call that fits several extension methods, where the call is', () => {
+    const result = importSagas(
+      [
+        machine('When(E).Go(A)'),
+        extensions(`public static B Go<B>(this B b, State to) => b.TransitionTo(to);
+          public static B Go<B>(this B b, State to, int n = 0) => b.TransitionTo(to);`),
+      ],
+      parser,
+    );
+    expect(result.warnings).toEqual([
+      {
+        path: 'M.cs',
+        line: 5,
+        message:
+          'M: Go(…) could be any of 2 extension methods with 1 arguments; it is left out of the diagram.',
+      },
+    ]);
+  });
+
+  it('places warnings about code in an extension method in its file, and stops at the depth limit', () => {
+    const result = importSagas(
+      [
+        machine('When(E).Go(A)'),
+        extensions(`public static B Go<B>(this B b, State to) =>
+          b.Then(c => Log()).Deeper().TransitionTo(to);
+          public static B Deeper<B>(this B b) => b.Deeper();`),
+      ],
+      parser,
+    );
+    expect(edgesOf(only(result))).toEqual(['Initial -E-> B', 'B -E-> A']);
+    expect(result.warnings).toEqual([
+      {
+        path: 'Ext.cs',
+        line: 4,
+        message: 'M: Deeper(…) is more than 6 helper methods deep: it is not read.',
+      },
+      { path: 'Ext.cs', line: 3, message: 'M: Then(…) runs code; it is left out of the diagram.' },
+    ]);
+  });
+
+  it('does not take a static method of a class that is not static for an extension', () => {
+    const result = importSagas(
+      [
+        machine('When(E).Go(A)'),
+        {
+          path: 'Ext.cs',
+          content: 'class Ext { public static B Go<B>(this B b, State to) => b.TransitionTo(to); }',
+        },
+      ],
+      parser,
+    );
+    expect(edgesOf(only(result))).toEqual(['Initial -E-> B', 'B -E-> B']);
+    expect(messages(result)).toEqual(['M: Go(…) runs code; it is left out of the diagram.']);
   });
 });
 

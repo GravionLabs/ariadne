@@ -1,23 +1,25 @@
 // Renovate keeps npm packages and GitHub Actions current: a few grouped pull requests a week, gated
 // by CI, merged by a person (no automerge). Ecosystems: npm, GitHub Actions, Dockerfile and compose.yaml, the dev
-// container, .nvmrc and NuGet (*.csproj, the coming dotnet/ folder) through the managers of config:recommended. See docs/adr/0019-dependency-updates-and-supply-chain.md.
+// container and .nvmrc through the managers of config:recommended, and the .NET SDK of the generated-C# check. See docs/adr/0019-dependency-updates-and-supply-chain.md.
 {
   $schema: 'https://docs.renovatebot.com/renovate-schema.json',
   extends: [
     'config:recommended',
     ':semanticCommits',
     ':dependencyDashboard',
-    // Every action in .github/workflows is pinned to a commit SHA; Renovate moves SHA and comment together.
-    'helpers:pinGitHubActionDigests',
+    // The shared preset of GravionLabs: no pull request for a release younger than 7 days (`internalChecksFilter:
+    // 'strict'`; security fixes exempt), and every action in .github/workflows is pinned to a commit SHA, which
+    // Renovate moves together with its comment (ADR 0019).
+    'github>GravionLabs/ci',
   ],
   // `chore(deps): …` keeps dependency updates out of the release notes (ADR 0015).
   // The issue titles of the repository start with their level (CONTRIBUTING.md): the dashboard is a PBI.
-  dependencyDashboard: { title: '[PBI] chore: Dependency Dashboard' },
+  dependencyDashboard: true,
+  dependencyDashboardTitle: '[PBI] chore: Dependency Dashboard',
   semanticCommitType: 'chore',
   semanticCommitScope: 'deps',
-  // Updates are work like any other: pull requests go into the rolling release branch, not into main
-  // (docs/adr/0027-release-branch.md).
-  baseBranchPatterns: ['release/next'],
+  // Renovate runs with GH_PAT, so the author is not distinctive: the project view "Dependencies" filters on this label.
+  labels: ['dependencies'],
   timezone: 'Europe/Zurich',
   schedule: ['before 6am on monday'],
   // Lock file maintenance refreshes the transitive dependencies inside their ranges once a month, in its own pull
@@ -26,24 +28,23 @@
   lockFileMaintenance: { enabled: true, schedule: ['before 6am on the first day of the month'] },
   // Raise the range in package.json to the new version instead of leaving it as it was.
   rangeStrategy: 'bump',
+  // Installed APM skills (.agents/skills) carry template manifests that are not dependencies of this repository.
+  // Setting ignorePaths replaces the preset default, so the node_modules entry is repeated.
+  ignorePaths: ['**/node_modules/**', '.agents/skills/**'],
   postUpdateOptions: ['pnpmDedupe'],
   // A week's updates are opened, not held back on the dashboard (the defaults are 2 per hour and 10 open).
   prHourlyLimit: 10,
   prConcurrentLimit: 20,
   // A known vulnerability gets a pull request at once, outside the schedule. This also covers what
   // a separate `pnpm audit` job would.
-  // A security fix is not held back by the minimum release age below (pnpm's own one day still applies on install).
+  // The preset exempts a security fix from the minimum release age; on install pnpm's own 7 days still apply
+  // (`minimumReleaseAge` in pnpm-workspace.yaml), so a younger fix needs an entry in `minimumReleaseAgeExclude`.
   vulnerabilityAlerts: {
     enabled: true,
-    labels: ['security'],
+    labels: ['dependencies', 'security'],
     schedule: ['at any time'],
-    minimumReleaseAge: null,
   },
   osvVulnerabilityAlerts: true,
-  // No pull request for a release younger than three days: a compromised release is usually pulled within hours or
-  // days (ADR 0019). `strict` keeps Renovate from proposing the newest version while it is still too young.
-  minimumReleaseAge: '3 days',
-  internalChecksFilter: 'strict',
   // corepack is installed with `npm install -g corepack@<version>` in both Dockerfiles (Node.js 26 images do not
   // bundle it, ADR 0019); the Dockerfile manager does not see that, so the pin sits in an annotated ARG.
   customManagers: [
@@ -56,7 +57,7 @@
       ],
     },
     {
-      // The .NET SDK of setup-dotnet (the nuget manager reads *.csproj and the like; this one reads the SDK).
+      // The .NET SDK of setup-dotnet (the `generated-csharp` job of ci.yml).
       customType: 'regex',
       managerFilePatterns: ['/^\\.github/workflows/[^/]+\\.ya?ml$/'],
       matchStrings: ['dotnet-version: (?<currentValue>\\d+\\.\\d+\\.\\d+)'],
@@ -81,6 +82,7 @@
         '@angular-devkit/{/,}**',
         '@schematics/angular',
         'angular-eslint',
+        '@angular-eslint/{/,}**',
         'zone.js',
         'typescript',
       ],
@@ -112,6 +114,13 @@
       matchPackageNames: ['tree-sitter-c-sharp', 'web-tree-sitter'],
     },
     {
+      // Pinned to exact versions and raised together: the Angular rules run as an alpha JS plugin of
+      // oxlint, and `pnpm lint` (the lint probe) shows when an update stops reporting one (ADR 0006 of
+      // GravionLabs/skills).
+      groupName: 'oxc',
+      matchPackageNames: ['oxlint', 'oxlint-tsgolint', 'oxfmt'],
+    },
+    {
       groupName: 'build and test tooling',
       matchPackageNames: [
         'vitest',
@@ -120,7 +129,6 @@
         'rollup-plugin-dts',
         'eslint',
         'typescript-eslint',
-        'prettier',
         'jsdom',
         'axe-core',
         'fast-check',

@@ -2,6 +2,7 @@ import * as path from 'node:path';
 import * as vscode from 'vscode';
 import { csharpParser } from './csharp';
 import { decideImport, importFromCsharp, type ImportedDiagram } from './import-saga';
+import { projectSources } from './project-files';
 import { SAGA_EDITOR_VIEW_TYPE } from './saga-editor-provider';
 import type { VirtualDocuments } from './virtual-documents';
 
@@ -89,7 +90,18 @@ export async function importFromCsharpCommand(
   const folder = importFolder(csharp);
   let outcome;
   try {
-    outcome = importFromCsharp(csharp.fsPath, content, folder.fsPath, await csharpParser());
+    const root = vscode.workspace.getWorkspaceFolder(csharp)?.uri.fsPath;
+    const project = await projectSources(csharp.fsPath, root, (file) =>
+      readText(vscode.Uri.file(file)),
+    );
+    outcome = importFromCsharp(
+      csharp.fsPath,
+      content,
+      folder.fsPath,
+      await csharpParser(),
+      project.sources,
+    );
+    outcome.warnings.unshift(...project.warnings);
   } catch (e) {
     void vscode.window.showErrorMessage(`The C# could not be read: ${(e as Error).message}`);
     return undefined;
@@ -138,7 +150,7 @@ async function pick(
   if (named) return named;
   if (diagrams.length === 1) return diagrams[0];
   const choice = await vscode.window.showQuickPick(
-    diagrams.map((d) => ({ label: d.className, diagram: d })),
+    diagrams.map((d) => ({ label: d.name, diagram: d })),
     { placeHolder: 'Which state machine?' },
   );
   return choice?.diagram;

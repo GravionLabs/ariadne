@@ -1,3 +1,5 @@
+import { provideDocument } from '../testing/document';
+import { DebugElement } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import {
@@ -7,21 +9,22 @@ import {
   F_FLOW_CONFIG,
   FSelectionChangeEvent,
 } from '@foblex/flow';
+import { DocumentStart } from '../document-start';
+import { GridPreference } from '../grid-preference';
 import { DiagramStore } from '../model/diagram-store';
+import { findSample } from '../samples';
 import { DiagramDocument } from '../storage/diagram-document';
-import { CSHARP_IMPORTER, CSharpImporter } from '../import/csharp-parser';
-import { realImporter } from '../import/real-importer.testing';
 import { FileStorage, TextFile } from '../storage/file-storage';
-import order from '../../../../../samples/sagas/order/OrderStateMachine.cs';
-import booking from '../../../../../samples/sagas/booking/BookingStateMachine.cs';
 import type { Mock } from 'vitest';
 import { CODE_EDITOR_FACTORY, CodeEditor, CodeEditorOptions } from './code-editor';
+import { Toolbar } from '../toolbar';
 import { Editor } from './editor';
 import { SIDES } from './node-card';
 import { EFConnectableSide } from '@foblex/flow';
+import { DocumentView } from './document-view';
 import { EditorStore } from './editor-store';
+import { WalkthroughStore } from './walkthrough-store';
 import { EditorHost } from '../host/editor-host';
-import { AppErrors } from '../error-handler';
 import './native-dialog.testing';
 import { parseDiagram, serializeDiagram } from '@ariadne/core';
 import { axeFindings } from '../testing/axe';
@@ -47,9 +50,7 @@ interface FakeEditor extends CodeEditor {
 describe('Editor', () => {
   beforeEach(() => localStorage.clear());
 
-  async function setup(
-    options: { importer?: () => Promise<CSharpImporter>; embedded?: boolean } = {},
-  ) {
+  async function setup(options: { embedded?: boolean; startPath?: string } = {}) {
     const editors: FakeEditor[] = [];
     const editorFactory = vi.fn(async (_parent: HTMLElement, options: CodeEditorOptions) => {
       const editor: FakeEditor = {
@@ -76,9 +77,9 @@ describe('Editor', () => {
     await TestBed.configureTestingModule({
       imports: [Editor],
       providers: [
+        ...provideDocument(),
         { provide: FileStorage, useValue: storage },
         { provide: CODE_EDITOR_FACTORY, useValue: editorFactory },
-        { provide: CSHARP_IMPORTER, useValue: options.importer ?? realImporter },
         ...(options.embedded
           ? [
               {
@@ -89,14 +90,20 @@ describe('Editor', () => {
           : []),
       ],
     }).compileComponents();
+    if (options.startPath) TestBed.inject(DocumentStart).showPath(options.startPath);
+    // The toolbar belongs to the shell; it sits in front of the editor, as on the page. (A new
+    // component removes the root elements of the earlier ones, so it is created first.)
+    const toolbar = TestBed.createComponent(Toolbar);
     const fixture = TestBed.createComponent(Editor);
     const el = fixture.nativeElement as HTMLElement;
+    el.prepend(toolbar.nativeElement);
     const store = TestBed.inject(DiagramStore);
     /** Lets the async layout finish and renders the result. */
     const settle = async () => {
       for (let i = 0; i < 3; i++) {
         await fixture.whenStable();
         fixture.detectChanges();
+        toolbar.detectChanges();
       }
     };
     await settle();
@@ -1322,8 +1329,10 @@ describe('Editor', () => {
   describe('the top bar on a narrow window', () => {
     it('keeps every label as the accessible name, even when it is hidden, and never wraps one', async () => {
       const { el } = await setup();
-      const buttons = [...el.querySelectorAll<HTMLButtonElement>('header.topbar button')];
-      expect(buttons.length).toBeGreaterThan(10);
+      const buttons = [...el.querySelectorAll<HTMLButtonElement>('header.topbar button')].filter(
+        (b) => !b.closest('dialog'),
+      );
+      expect(buttons.length).toBeGreaterThan(5);
       for (const button of buttons) {
         const name =
           button.getAttribute('aria-label') ?? button.textContent?.replace(/\s+/g, ' ').trim();
@@ -1337,17 +1346,7 @@ describe('Editor', () => {
       const labels = [...el.querySelectorAll('header.topbar .menu-button .label')].map((l) =>
         l.textContent?.trim(),
       );
-      expect(labels).toEqual(
-        expect.arrayContaining([
-          'New',
-          'Open…',
-          'Import C#…',
-          'Generate C#…',
-          'Save',
-          'Save as…',
-          'Export',
-        ]),
-      );
+      expect(labels).toEqual(expect.arrayContaining(['Generate C#…', 'Export']));
     });
 
     it('gives Walkthrough and Path icons of their own', async () => {
@@ -1361,6 +1360,53 @@ describe('Editor', () => {
           .find((b) => b.querySelector('.label')?.textContent?.trim() === label)!
           .querySelector('app-icon')!.innerHTML;
       expect(icon('Walkthrough')).not.toEqual(icon('Path'));
+    });
+  });
+
+  describe('grid', () => {
+    const background = (el: HTMLElement) => el.querySelector<HTMLElement>('f-background')!;
+    const pattern = (el: HTMLElement) => el.querySelector('f-background pattern');
+    const hidden = (el: HTMLElement) => background(el).style.display === 'none';
+    const gapOf = (el: HTMLElement) => pattern(el)?.getAttribute('width');
+
+    it('renders the dot pattern with the Normal gap, and hides it when the grid is off', async () => {
+      const { el, fixture, settle } = await setup();
+      // jsdom has no layout, so the first fit leaves an arbitrary scale.
+      fixture.debugElement
+        .query(By.directive(FCanvasComponent))
+        .triggerEventHandler('fCanvasChange', { position: { x: 0, y: 0 }, scale: 1 });
+      await settle();
+      expect(hidden(el)).toBe(false);
+      expect(gapOf(el)).toBe('20');
+      TestBed.inject(GridPreference).setShown(false);
+      await settle();
+      expect(hidden(el)).toBe(true);
+    });
+
+    it('sets the pattern gap from the size', async () => {
+      const { el, fixture, settle } = await setup();
+      fixture.debugElement
+        .query(By.directive(FCanvasComponent))
+        .triggerEventHandler('fCanvasChange', { position: { x: 0, y: 0 }, scale: 1 });
+      await settle();
+      TestBed.inject(GridPreference).setSize('wide');
+      await settle();
+      expect(gapOf(el)).toBe('40');
+      TestBed.inject(GridPreference).setSize('dense');
+      await settle();
+      expect(gapOf(el)).toBe('10');
+    });
+
+    it('hides the dots when they are closer than 8 screen pixels', async () => {
+      const { el, fixture, settle } = await setup();
+      // Normal gap 20 × 0.3 = 6 px
+      const canvas = fixture.debugElement.query(By.directive(FCanvasComponent));
+      canvas.triggerEventHandler('fCanvasChange', { position: { x: 0, y: 0 }, scale: 0.3 });
+      await settle();
+      expect(hidden(el)).toBe(true);
+      canvas.triggerEventHandler('fCanvasChange', { position: { x: 0, y: 0 }, scale: 0.5 });
+      await settle();
+      expect(hidden(el)).toBe(false);
     });
   });
 
@@ -2162,117 +2208,23 @@ describe('Editor', () => {
     expect(store.diagram().events).toBeUndefined();
   });
 
-  describe('samples', () => {
-    const samplesButton = (el: HTMLElement) =>
-      [...el.querySelectorAll<HTMLButtonElement>('.file-actions button')].find((b) =>
-        b.textContent?.includes('Samples'),
-      )!;
-
-    it('opens a sample from the Samples popup as an unsaved copy, under its file name', async () => {
-      const { el, store, settle } = await setup();
-      samplesButton(el).click();
+  describe('the start path of a sample', () => {
+    it('opens the example path when the shell asked for it: the panel, the timeline and both views', async () => {
+      const sample = (await findSample('order'))!;
+      const { el, store, settle } = await setup({ startPath: sample.path! });
+      store.load(parseDiagram(sample.yaml));
       await settle();
-      expect(el.querySelector('app-samples-dialog dialog[open]')).toBeTruthy();
-      el.querySelector<HTMLButtonElement>('app-samples-dialog [data-sample-id=booking]')!.click();
-      await settle();
-      expect(store.diagram().name).toBe('Booking');
-      expect(store.nodes().length).toBeGreaterThan(4);
-      expect(el.querySelector('.file-label')?.textContent).toBe('BookingStateMachine.saga.yaml');
-      expect(el.querySelector('[aria-label="Unsaved changes"]')).toBeTruthy();
+      expect(el.querySelector<HTMLTextAreaElement>('app-path-panel textarea')!.value).toContain(
+        'OrderReceived',
+      );
+      expect(el.querySelector('app-path-timeline')).toBeTruthy();
+      expect(el.querySelector('app-path-panel .result')?.textContent).toContain('Now in Shipping');
+      expect(el.querySelector('app-node-card[data-highlight="on"]')).toBeTruthy();
     });
 
-    it('no longer offers samples in the New popup', async () => {
+    it('shows no path when none was asked for', async () => {
       const { el } = await setup();
-      expect(el.querySelector('app-new-diagram-dialog .sample')).toBeNull();
-    });
-
-    it('asks before a sample replaces unsaved changes, and keeps them when told no', async () => {
-      const { el, store, settle } = await setup();
-      store.appendNode('start-1', 'state');
-      const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
-      samplesButton(el).click();
-      await settle();
-      expect(confirm).toHaveBeenCalled();
-      expect(el.querySelector('app-samples-dialog dialog[open]')).toBeNull();
-      expect(store.nodes()).toHaveLength(2);
-    });
-
-    it('keeps the diagram when the Samples popup is cancelled', async () => {
-      const { el, store, settle } = await setup();
-      const before = store.diagram();
-      samplesButton(el).click();
-      await settle();
-      el.querySelector<HTMLDialogElement>('app-samples-dialog dialog')!.close();
-      await settle();
-      expect(store.diagram()).toBe(before);
-    });
-
-    it('is not offered in VS Code, which owns the document', async () => {
-      const { el } = await setup({ embedded: true });
-      expect(el.querySelector('.file-actions')).toBeNull();
-    });
-
-    describe('from the address (?sample=)', () => {
-      const original = location.href;
-      afterEach(() => history.replaceState(null, '', original));
-      const visit = (search: string) => history.replaceState(null, '', `/app/${search}`);
-
-      it('opens the sample, as an unsaved copy, and takes the parameter out of the address', async () => {
-        visit('?sample=order&x=1');
-        const { store, el, settle } = await setup();
-        await vi.waitFor(() => expect(store.diagram().name).toBe('OrderSaga'));
-        await settle();
-        expect(el.querySelector('[aria-label="Unsaved changes"]')).toBeTruthy();
-        expect(el.querySelector('.file-label')?.textContent).toBe('order.saga.yaml');
-        expect(location.search).toBe('?x=1');
-      });
-
-      it('says so for an id that is no sample, and leaves the diagram alone', async () => {
-        visit('?sample=nope');
-        const { store, settle } = await setup();
-        const before = store.diagram().name;
-        await vi.waitFor(() =>
-          expect(TestBed.inject(AppErrors).current()?.message).toBe('There is no sample nope.'),
-        );
-        await settle();
-        expect(store.diagram().name).toBe(before);
-        expect(location.search).toBe('');
-      });
-
-      it('opens the example path of a sample with path=example: the panel, the timeline and both views', async () => {
-        visit('?sample=order&path=example');
-        const { el, store, settle } = await setup();
-        await vi.waitFor(() => expect(store.diagram().name).toBe('OrderSaga'));
-        await vi.waitFor(() => expect(el.querySelector('app-path-timeline')).toBeTruthy());
-        await settle();
-        expect(el.querySelector<HTMLTextAreaElement>('app-path-panel textarea')!.value).toContain(
-          'OrderReceived',
-        );
-        expect(el.querySelector('app-path-panel .result')?.textContent).toContain(
-          'Now in Shipping',
-        );
-        expect(el.querySelector('app-node-card[data-highlight="on"]')).toBeTruthy();
-        expect(location.search).toBe('');
-      });
-
-      it('says so for a path it cannot show, and still opens the sample', async () => {
-        visit('?sample=order&path=yesterday');
-        const { store } = await setup();
-        await vi.waitFor(() => expect(store.diagram().name).toBe('OrderSaga'));
-        await vi.waitFor(() =>
-          expect(TestBed.inject(AppErrors).current()?.message).toBe(
-            'There is no path “yesterday”: use path=example.',
-          ),
-        );
-      });
-
-      it('does nothing in VS Code, which owns the document, and leaves the address as it is', async () => {
-        visit('?sample=order');
-        const { store, settle } = await setup({ embedded: true });
-        await settle();
-        expect(store.diagram().name).not.toBe('OrderSaga');
-        expect(location.search).toBe('?sample=order');
-      });
+      expect(el.querySelector('app-path-panel')).toBeNull();
     });
   });
 
@@ -2287,7 +2239,7 @@ describe('Editor', () => {
           (b) => b.textContent?.trim() === label,
         )!;
       const start = async () => {
-        [...ctx.el.querySelectorAll<HTMLButtonElement>('.file-actions button')]
+        [...ctx.el.querySelectorAll<HTMLButtonElement>('.topbar button')]
           .find((b) => b.textContent?.includes('Generate C#'))!
           .click();
         await vi.waitFor(
@@ -2364,138 +2316,6 @@ edges:
       );
       await start();
       expect(dialog().querySelectorAll('.warnings li').length).toBeGreaterThan(0);
-    });
-  });
-
-  describe('import from C#', () => {
-    const orderFile: TextFile = { name: 'OrderStateMachine.cs', content: order };
-    const bookingFile: TextFile = { name: 'BookingStateMachine.cs', content: booking };
-
-    async function importing(files: TextFile[] | null, options?: Parameters<typeof setup>[0]) {
-      const ctx = await setup(options);
-      ctx.storage.openFiles.mockResolvedValue(files);
-      const dialog = () => ctx.el.querySelector('app-import-dialog dialog') as HTMLDialogElement;
-      const button = (label: string) =>
-        [...ctx.el.querySelectorAll<HTMLButtonElement>('button')].find(
-          (b) => b.textContent?.trim() === label,
-        )!;
-      /** A button of the import dialog (the New popup has a "Cancel" too). */
-      const inDialog = (label: string) =>
-        [...dialog().querySelectorAll<HTMLButtonElement>('button')].find(
-          (b) => b.textContent?.trim() === label,
-        )!;
-      /** Clicks "Import C#…" and waits until the dialog (or an error) is there. */
-      const start = async () => {
-        button('Import C#…').click();
-        await vi.waitFor(
-          () => {
-            ctx.fixture.detectChanges();
-            expect(dialog().open || ctx.el.querySelector('.error-pill[role="alert"]')).toBeTruthy();
-          },
-          { timeout: 15_000 },
-        );
-      };
-      return { ...ctx, dialog, button: inDialog, openImport: button, start };
-    }
-
-    it('has a button in the top bar that asks for C# files', async () => {
-      const { storage, el, settle } = await importing(null);
-      const button = [...el.querySelectorAll<HTMLButtonElement>('.file-actions button')].find((b) =>
-        b.textContent?.includes('Import C#'),
-      )!;
-      button.click();
-      await settle();
-      expect(storage.openFiles).toHaveBeenCalledWith({
-        extensions: ['.cs'],
-        description: 'C# source files',
-      });
-      // Cancelled: nothing opens, nothing is parsed.
-      expect(el.querySelector('app-import-dialog dialog')?.hasAttribute('open')).toBe(false);
-    });
-
-    it('shows the saga that was found, and opens it as a new, unsaved diagram', async () => {
-      const { store, el, dialog, button, start, settle } = await importing([orderFile]);
-      await start();
-      expect(dialog().open).toBe(true);
-      expect(dialog().querySelector('.saga .class')?.textContent).toBe('OrderStateMachine');
-      expect(dialog().querySelector('.saga .summary')?.textContent).toContain(
-        '3 states, 6 transitions',
-      );
-      // The warnings say where in the code: here, the activities that cannot be shown on a final state.
-      const places = [...dialog().querySelectorAll('.warnings .place')].map((p) => p.textContent);
-      expect(places).toEqual([
-        'OrderStateMachine.cs:34',
-        'OrderStateMachine.cs:42',
-        'OrderStateMachine.cs:47',
-      ]);
-
-      button('Open as new diagram').click();
-      await settle();
-      expect(dialog().open).toBe(false);
-      expect(store.diagram().saga?.className).toBe('OrderStateMachine');
-      expect(store.nodes().map((n) => n.name)).toContain('ChargingPayment');
-      expect(el.querySelector('[aria-label="Unsaved changes"]')).toBeTruthy();
-      expect(el.querySelector('.file-name')?.textContent?.trim()).toBe('untitled.saga.yaml');
-    });
-
-    it('leaves the diagram alone when the dialog is closed', async () => {
-      const { store, dialog, button, start, settle } = await importing([orderFile]);
-      store.appendNode('start-1', 'state');
-      const before = store.diagram();
-      await start();
-      button('Cancel').click();
-      await settle();
-      expect(dialog().open).toBe(false);
-      expect(store.diagram()).toBe(before);
-    });
-
-    it('lets the user choose when several sagas were found', async () => {
-      const { store, dialog, button, start, settle } = await importing([orderFile, bookingFile]);
-      await start();
-      const radios = [...dialog().querySelectorAll<HTMLInputElement>('input[type=radio]')];
-      expect(radios).toHaveLength(2);
-      expect(radios[0].checked).toBe(true);
-      radios[1].click();
-      await settle();
-      button('Open as new diagram').click();
-      await settle();
-      expect(store.diagram().saga?.className).toBe('BookingStateMachine');
-    });
-
-    it('says when there is no saga in the files, with what it noticed, and offers only to close', async () => {
-      const fancy: TextFile = {
-        name: 'FancyStateMachine.cs',
-        content:
-          'class Fancy : Audited<FancyState> { Fancy() { Initially(When(Started).TransitionTo(Done)); } State Done; }',
-      };
-      const { store, dialog, button, start, settle } = await importing([fancy]);
-      const before = store.diagram();
-      await start();
-      expect(dialog().querySelector('.none')?.textContent).toContain(
-        'No MassTransit saga state machine found',
-      );
-      expect(dialog().querySelector('.warnings')?.textContent).toContain('Audited<FancyState>');
-      expect(() => button('Open as new diagram')).not.toThrow();
-      expect(
-        [...dialog().querySelectorAll('button')].some((b) =>
-          b.textContent?.includes('Open as new'),
-        ),
-      ).toBe(false);
-      button('Close').click();
-      await settle();
-      expect(store.diagram()).toBe(before);
-    });
-
-    it('shows an error when the parser cannot be loaded', async () => {
-      const { el, start } = await importing([orderFile], {
-        importer: async () => {
-          throw new Error('the grammar could not be downloaded');
-        },
-      });
-      await start();
-      expect(el.querySelector('.error-pill')?.textContent).toContain(
-        'The C# files could not be read: the grammar could not be downloaded',
-      );
     });
   });
 
@@ -2677,6 +2497,9 @@ edges:
     const canvas = fixture.debugElement.query(By.directive(FCanvasComponent))
       .componentInstance as FCanvasComponent;
     const fit = vi.spyOn(canvas, 'fitToScreen');
+    // The one-time fit of the first render (not animated) can land after setup() under load; only
+    // the animated fits of a layout change are counted.
+    const fits = () => fit.mock.calls.filter(([, animated]) => animated !== false).length;
     /** Lets the layout finish and the deferred fit run. */
     const flush = async () => {
       await settle();
@@ -2685,15 +2508,78 @@ edges:
 
     store.setDirection('left-right');
     await flush();
-    expect(fit).toHaveBeenCalledTimes(1);
+    expect(fits()).toBe(1);
 
     store.undo();
     await flush();
-    expect(fit).toHaveBeenCalledTimes(2);
+    expect(fits()).toBe(2);
 
     store.appendNode(store.nodes()[0].id, 'state');
     await flush();
-    expect(fit).toHaveBeenCalledTimes(2);
+    expect(fits()).toBe(2);
+  });
+
+  describe('a remount (a tab switch) of the same document', () => {
+    const canvasOf = (fixture: { debugElement: DebugElement }) =>
+      fixture.debugElement.query(By.directive(FCanvasComponent))
+        .componentInstance as FCanvasComponent;
+
+    it('comes back with the selection, the panel, the zoom and the position, and does not fit', async () => {
+      const { fixture, el, store, settle, select } = await setup();
+      const view = TestBed.inject(DocumentView);
+      const ui = TestBed.inject(EditorStore);
+      // Only a first show fits: nothing was shown before, so nothing is remembered yet.
+      expect(view.viewport()).toBeNull();
+      store.appendNode('start-1', 'state');
+      await settle();
+      await select(['state-1']);
+      [...el.querySelectorAll<HTMLButtonElement>('.menu-button')]
+        .find((b) => b.textContent?.trim() === 'Messages')!
+        .click();
+      await settle();
+      const canvas = canvasOf(fixture);
+      canvas.transform.scale = 0.6;
+      canvas.transform.position = { x: 40, y: -20 };
+
+      fixture.destroy();
+      expect(view.viewport()).toEqual({ scale: 0.6, position: { x: 40, y: -20 } });
+
+      const fit = vi.spyOn(FCanvasComponent.prototype, 'fitToScreen');
+      const again = TestBed.createComponent(Editor);
+      again.nativeElement.prepend(el.querySelector('app-toolbar') ?? '');
+      for (let i = 0; i < 3; i++) {
+        await again.whenStable();
+        again.detectChanges();
+      }
+      await new Promise((resolve) => setTimeout(resolve));
+
+      expect(ui.nodeIds()).toEqual(['state-1']);
+      expect(view.leftPanel()).toBe('messages');
+      expect(again.nativeElement.querySelector('app-catalog-panel')).not.toBeNull();
+      expect(canvasOf(again).transform.scale).toBe(0.6);
+      expect(canvasOf(again).transform.position).toEqual({ x: 40, y: -20 });
+      expect(ui.fitPending()).toBe(false);
+      expect(fit).not.toHaveBeenCalled();
+      fit.mockRestore();
+    });
+
+    it('keeps a walkthrough that was running', async () => {
+      const { fixture, el, settle } = await setup();
+      [...el.querySelectorAll<HTMLButtonElement>('.menu-button')]
+        .find((b) => b.textContent?.trim() === 'Walkthrough')!
+        .click();
+      await settle();
+      const walk = TestBed.inject(WalkthroughStore);
+      expect(walk.active()).toBe(true);
+      fixture.destroy();
+
+      const again = TestBed.createComponent(Editor);
+      again.detectChanges();
+      await again.whenStable();
+      again.detectChanges();
+      expect(walk.active()).toBe(true);
+      expect(again.nativeElement.querySelector('app-walkthrough-panel')).not.toBeNull();
+    });
   });
 
   it('offers to add the initial state when the diagram is empty', async () => {
@@ -2704,77 +2590,6 @@ edges:
     await settle();
     expect(store.nodes().map((n) => n.type)).toEqual(['start']);
     expect(el.querySelector('.empty-state')).toBeNull();
-  });
-
-  it('saves with Ctrl+S and opens with Ctrl+O', async () => {
-    const { storage } = await setup();
-    const press = (key: string, shiftKey = false) =>
-      window.dispatchEvent(new KeyboardEvent('keydown', { key, ctrlKey: true, shiftKey }));
-    press('s');
-    expect(storage.saveAs).toHaveBeenCalledWith(
-      expect.stringContaining('version: 3'),
-      'untitled.saga.yaml',
-    );
-    press('S', true);
-    expect(storage.saveAs).toHaveBeenCalledTimes(2);
-    press('o');
-    expect(storage.open).toHaveBeenCalled();
-  });
-
-  it('shows the file name and marks unsaved changes', async () => {
-    const { el, store, settle } = await setup();
-    const save = () =>
-      [...el.querySelectorAll<HTMLButtonElement>('.file-actions button')].find(
-        (b) => b.textContent?.trim() === 'Save',
-      )!;
-    expect(el.querySelector('.file-name')?.textContent?.trim()).toBe('untitled.saga.yaml');
-    expect(el.querySelector('[aria-label="Unsaved changes"]')).toBeNull();
-    expect(save().classList).not.toContain('primary');
-    store.appendNode('start-1', 'state');
-    await settle();
-    expect(el.querySelector('[aria-label="Unsaved changes"]')).toBeTruthy();
-    expect(save().classList).toContain('primary');
-    TestBed.inject(DiagramDocument).newDiagram();
-    await settle();
-    expect(el.querySelector('[aria-label="Unsaved changes"]')).toBeNull();
-  });
-
-  it('asks for a name and description before starting a new diagram', async () => {
-    const { el, settle, store } = await setup();
-    store.appendNode('start-1', 'state');
-    const newButton = [...el.querySelectorAll<HTMLButtonElement>('.file-actions button')].find(
-      (b) => b.textContent?.trim() === 'New',
-    )!;
-    // The unsaved change asks first; confirm it.
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
-    newButton.click();
-    await settle();
-    const dialog = el.querySelector('app-new-diagram-dialog')!;
-    expect(dialog).toBeTruthy();
-    const name = dialog.querySelector<HTMLInputElement>('input')!;
-    name.value = 'Order Saga';
-    name.dispatchEvent(new Event('input'));
-    await settle();
-    dialog.querySelector<HTMLButtonElement>('button[type=submit]')!.click();
-    await settle();
-    expect(store.diagram().name).toBe('Order Saga');
-    expect(store.nodes().map((n) => n.type)).toEqual(['start']);
-    expect(el.querySelector('app-new-diagram-dialog dialog[open]')).toBeNull();
-  });
-
-  it('keeps the diagram when the new-diagram popup is cancelled', async () => {
-    const { el, settle, store } = await setup();
-    store.appendNode('start-1', 'state');
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
-    [...el.querySelectorAll<HTMLButtonElement>('.file-actions button')]
-      .find((b) => b.textContent?.trim() === 'New')!
-      .click();
-    await settle();
-    document
-      .querySelector<HTMLButtonElement>('app-new-diagram-dialog button[type=button]')!
-      .click();
-    await settle();
-    expect(store.nodes()).toHaveLength(2);
   });
 
   it('shows file errors and lets them be dismissed', async () => {
@@ -2957,28 +2772,6 @@ edges:
       expect(panel.style.width).toBe('280px'); // not narrower than the minimum
       await press('ArrowLeft', true);
       expect(panel.style.width).toBe('360px');
-    });
-
-    it('saves with Ctrl+S from inside the editor, after applying what was typed', async () => {
-      const { el, store, storage, editors, settle } = await setup();
-      sourceButton(el).click();
-      await settle();
-      const [editor] = editors;
-      editor.options.onChange(editor.text.replace('name: Initial', 'name: Begin'));
-      // The panel applies on blur; Ctrl+S in a text field leaves the field first.
-      const field = document.createElement('input');
-      field.addEventListener('blur', () => editor.options.onBlur());
-      el.append(field);
-      field.focus();
-      field.dispatchEvent(
-        new KeyboardEvent('keydown', { key: 's', ctrlKey: true, bubbles: true, cancelable: true }),
-      );
-      await settle();
-      expect(store.nodes()[0].name).toBe('Begin');
-      expect(storage.saveAs).toHaveBeenCalledWith(
-        expect.stringContaining('name: Begin'),
-        'untitled.saga.yaml',
-      );
     });
 
     it('does not undo the diagram when Ctrl+Z is pressed while typing in a text field', async () => {

@@ -1,11 +1,12 @@
 import { Component, effect, inject, signal, untracked } from '@angular/core';
-import { serializeDiagram } from '@ariadne/core';
+import { Diagram, emptyDiagram, serializeDiagram } from '@ariadne/core';
 import { Icon } from './editor/icon';
 import { AppErrors } from './error-handler';
 import { EditorHost } from './host/editor-host';
+import { DocumentRegistry } from './document-registry';
 import { DiagramStore } from './model/diagram-store';
 import { DiagramDocument } from './storage/diagram-document';
-import { FileStorage, diagramFileName } from './storage/file-storage';
+import { FileStorage, UNTITLED_NAME, diagramFileName } from './storage/file-storage';
 
 /**
  * Shown when something unexpected went wrong ({@link AppErrors}). The diagram is still there; the
@@ -20,8 +21,7 @@ import { FileStorage, diagramFileName } from './storage/file-storage';
 })
 export class ErrorBanner {
   protected readonly errors = inject(AppErrors);
-  private readonly diagram = inject(DiagramStore);
-  private readonly file = inject(DiagramDocument);
+  private readonly registry = inject(DocumentRegistry);
   private readonly storage = inject(FileStorage);
   /** In a host (VS Code) the host owns the files: the diagram is copied, not saved from here. */
   protected readonly embedded = inject(EditorHost).embedded;
@@ -39,7 +39,7 @@ export class ErrorBanner {
 
   protected async copyDiagram(): Promise<void> {
     try {
-      await navigator.clipboard.writeText(serializeDiagram(this.diagram.diagram()));
+      await navigator.clipboard.writeText(serializeDiagram(this.activeDiagram()));
       this.feedback.set('The diagram is on the clipboard.');
     } catch (e) {
       this.feedback.set(
@@ -51,13 +51,17 @@ export class ErrorBanner {
   protected async downloadCopy(): Promise<void> {
     try {
       const saved = await this.storage.saveAs(
-        serializeDiagram(this.diagram.diagram()),
-        diagramFileName(this.file.name()),
+        serializeDiagram(this.activeDiagram()),
+        diagramFileName(this.registry.activeGet(DiagramDocument)?.name() ?? UNTITLED_NAME),
       );
       if (saved) this.feedback.set(`A copy was saved as ${saved.name}.`);
     } catch (e) {
       this.feedback.set(`A copy could not be saved: ${(e as Error).message}.`);
     }
+  }
+
+  private activeDiagram(): Diagram {
+    return this.registry.activeGet(DiagramStore)?.diagram() ?? emptyDiagram();
   }
 
   protected dismiss(): void {

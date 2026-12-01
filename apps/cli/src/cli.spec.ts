@@ -3,7 +3,10 @@ import travelBooking from '../../../docs/examples/travel-booking.saga.yaml?raw';
 import orderCode from '../../../samples/sagas/order/OrderStateMachine.cs?raw';
 import orderGolden from '../../../samples/sagas/order/OrderStateMachine.saga.yaml?raw';
 import bookingCode from '../../../samples/sagas/booking/BookingStateMachine.cs?raw';
-import { serializeDiagram } from '@ariadne/core';
+import fancyCode from '../../../samples/sagas/base-class/FancyStateMachine.cs?raw';
+import auditedCode from '../../../samples/sagas/base-class/AuditedStateMachine.cs?raw';
+import fancyGolden from '../../../samples/sagas/base-class/FancyStateMachine.saga.yaml?raw';
+import { parseDiagram, serializeDiagram, serializeDiagramJson } from '@ariadne/core';
 import { largeSaga } from '@ariadne/core/testing';
 import { createNodeParser } from '@ariadne/masstransit/node';
 import { describe, expect, it } from 'vitest';
@@ -12,7 +15,7 @@ import { Io, VERSION, run } from './cli';
 import { testFonts } from './test-fonts';
 
 /** The command line on an in-memory disk. */
-function setup(files: Record<string, string> = {}, overrides: Partial<Io> = {}) {
+function setup(files: Record<string, string> = {}, overrides: Partial<Io> = {}, stdin = '') {
   const disk = new Map<string, string | Uint8Array>(Object.entries(files));
   const out: string[] = [];
   const err: string[] = [];
@@ -26,6 +29,23 @@ function setup(files: Record<string, string> = {}, overrides: Partial<Io> = {}) 
     async writeFile(path, data) {
       if (path.startsWith('/readonly/')) throw new Error('read-only');
       disk.set(path, data);
+    },
+    readStdin: async () => stdin,
+    exists: async (path) => disk.has(path),
+    async list(path) {
+      const prefix = path === '.' ? '' : `${path.replace(/\/+$/, '')}/`;
+      const entries = new Map<string, boolean>();
+      for (const key of disk.keys()) {
+        if (!key.startsWith(prefix)) continue;
+        const [name, ...rest] = key.slice(prefix.length).split('/');
+        entries.set(name!, rest.length > 0 || entries.get(name!) === true);
+      }
+      if (entries.size === 0 || disk.has(path)) return undefined;
+      return [...entries].map(([name, directory]) => ({
+        path: `${prefix}${name}`,
+        name,
+        directory,
+      }));
     },
     stdout: (text) => out.push(text),
     stderr: (text) => err.push(text),
@@ -221,7 +241,7 @@ describe('ariadne export', () => {
       await t.run('export', 'sagas/order.saga.yaml', '--format', 'png', '-o', 'order.png'),
     ).toBe(0);
     const png = t.disk.get('order.png') as Uint8Array;
-    expect([...png.slice(0, 8)]).toEqual([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    expect(Array.from(png.slice(0, 8))).toEqual([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
     // Width and height are in the IHDR chunk, big-endian.
     const view = new DataView(png.buffer, png.byteOffset);
     const svg = setup(files);
@@ -332,6 +352,29 @@ describe('ariadne import', () => {
   it('needs a file', async () => {
     expect(await setup().run('import')).toBe(2);
   });
+
+  it('reads every *.cs under a directory, so a base class in another file is found', async () => {
+    const t = setup({
+      'src/Fancy/FancyStateMachine.cs': fancyCode,
+      'src/Common/AuditedStateMachine.cs': auditedCode,
+      'src/bin/Debug/Copy.cs': 'this is not read',
+      'src/obj/Generated.cs': 'neither is this',
+      'src/Fancy/Fancy.g.cs': 'nor this',
+    });
+    expect(await t.run('import', 'src/', '-o', 'out')).toBe(0);
+    expect(t.stdout()).toBe('out/FancyStateMachine.saga.yaml\n');
+    expect(t.disk.get('out/FancyStateMachine.saga.yaml')).toBe(fancyGolden);
+    expect(t.stderr()).toBe('');
+  });
+
+  it('takes files and directories together', async () => {
+    const t = setup({ 'Order.cs': orderCode, 'more/Booking.cs': bookingCode });
+    expect(await t.run('import', 'Order.cs', 'more', '-o', 'out')).toBe(0);
+    expect(t.stdout().trim().split('\n')).toEqual([
+      'out/OrderStateMachine.saga.yaml',
+      'out/BookingStateMachine.saga.yaml',
+    ]);
+  });
 });
 
 describe('ariadne diff', () => {
@@ -361,6 +404,16 @@ describe('ariadne diff', () => {
     expect(await t.run('diff', 'd.saga.yaml', 'All.cs')).toBe(2);
     expect(t.stderr()).toContain('Pass --class');
     expect(await t.run('diff', 'd.saga.yaml', 'All.cs', '--class', 'Nope')).toBe(1);
+  });
+
+  it('takes a directory of C# like import', async () => {
+    const t = setup({
+      'fancy.saga.yaml': fancyGolden,
+      'src/FancyStateMachine.cs': fancyCode,
+      'src/AuditedStateMachine.cs': auditedCode,
+    });
+    expect(await t.run('diff', 'fancy.saga.yaml', 'src')).toBe(0);
+    expect(t.stdout()).toContain('agree');
   });
 });
 
@@ -421,5 +474,137 @@ describe('ariadne, files it cannot use', () => {
         .join('\n'),
     );
     expect(t.stderr()).not.toContain('Usage:');
+  });
+
+  describe('JSON and stdin', () => {
+    const json = serializeDiagramJson(parseDiagram(orderSaga));
+
+    it('lint, export, generate and diff read JSON, from a file or from stdin', async () => {
+      const t = setup({ 'order.saga.json': json, 'O.cs': orderCode }, {}, json);
+      expect(await t.run('lint', 'order.saga.json', '-')).toBe(0);
+      expect(await t.run('export', 'order.saga.json', '-f', 'mermaid')).toBe(0);
+      expect(t.stdout()).toContain('stateDiagram-v2');
+      expect(await t.run('export', '-', '-f', 'md')).toBe(0);
+      expect(await t.run('generate', '-', '-o', 'out')).toBe(0);
+      expect([...t.disk.keys()].some((k) => k.startsWith('out/'))).toBe(true);
+      expect(await t.run('diff', 'order.saga.json', 'O.cs')).toBeLessThanOrEqual(1);
+    });
+
+    it('lint --format json: the position of an error in JSON text', async () => {
+      const t = setup({ 'bad.saga.json': '{\n  "version": 3,\n  "nodes": [,]\n}\n' });
+      expect(await t.run('lint', 'bad.saga.json', '--format', 'json')).toBe(1);
+      const [report] = JSON.parse(t.stdout());
+      expect(report.invalid).toContain('Not valid JSON');
+      expect(report.location).toMatchObject({ line: 3 });
+    });
+
+    it('import --format json writes *.saga.json; the default stays YAML', async () => {
+      const t = setup({ 'OrderStateMachine.cs': orderCode });
+      expect(await t.run('import', 'OrderStateMachine.cs', '-o', 'd', '--format', 'json')).toBe(0);
+      expect(JSON.parse(t.disk.get('d/OrderStateMachine.saga.json') as string).version).toBe(3);
+      expect(await t.run('import', 'OrderStateMachine.cs', '-o', 'd')).toBe(0);
+      expect(t.disk.has('d/OrderStateMachine.saga.yaml')).toBe(true);
+      expect(await t.run('import', 'OrderStateMachine.cs', '--format', 'xml')).toBe(2);
+    });
+
+    it('import writes sagas of the same class name in different namespaces to distinct files', async () => {
+      const other = orderCode.replace(/namespace\s+[\w.]+/, 'namespace Billing');
+      const t = setup({ 'OrderStateMachine.cs': orderCode, 'Billing.cs': other });
+      expect(await t.run('import', 'OrderStateMachine.cs', 'Billing.cs', '-o', 'd')).toBe(0);
+      const written = [...t.disk.keys()].filter((k) => k.startsWith('d/')).sort();
+      expect(written).toHaveLength(2);
+      expect(written).toContain('d/Billing.OrderStateMachine.saga.yaml');
+    });
+  });
+
+  describe('convert', () => {
+    const json = serializeDiagramJson(parseDiagram(orderSaga));
+
+    it('writes the other container next to the file and keeps the source', async () => {
+      const t = setup({ 'docs/order.saga.yaml': orderSaga, 'docs/o.saga.json': json });
+      expect(
+        await t.run('convert', 'docs/order.saga.yaml', 'docs/o.saga.json', '--to', 'json'),
+      ).toBe(1);
+      expect(t.disk.get('docs/order.saga.json')).toBe(json);
+      expect(t.disk.get('docs/order.saga.yaml')).toBe(orderSaga);
+      // docs/o.saga.json would be overwritten by itself
+      expect(t.stderr()).toContain('docs/o.saga.json: already exists');
+      const back = setup({ 'order.saga.json': json });
+      expect(await back.run('convert', 'order.saga.json', '--to', 'yaml')).toBe(0);
+      expect(back.disk.get('order.saga.yaml')).toBe(serializeDiagram(parseDiagram(orderSaga)));
+      expect(back.stdout()).toBe('order.saga.yaml\n');
+    });
+
+    it('stdin to -o, or to the standard output without -o; invalid input exits 1', async () => {
+      const t = setup({}, {}, json);
+      expect(await t.run('convert', '-', '--to', 'yaml', '-o', 'docs/order.saga.yaml')).toBe(0);
+      expect(t.disk.get('docs/order.saga.yaml')).toBe(serializeDiagram(parseDiagram(orderSaga)));
+      const o = setup({}, {}, json);
+      expect(await o.run('convert', '-', '--to', 'yaml')).toBe(0);
+      expect(o.stdout()).toBe(serializeDiagram(parseDiagram(orderSaga)));
+      const bad = setup({}, {}, 'not a diagram: [');
+      expect(await bad.run('convert', '-', '--to', 'json', '-o', 'x.saga.json')).toBe(1);
+      expect(bad.stderr()).toContain('<stdin>: not a valid saga diagram');
+      expect(bad.disk.size).toBe(0);
+    });
+
+    it('an invalid file writes nothing but the others are converted', async () => {
+      const t = setup({ 'bad.saga.yaml': 'version: 9\n', 'ok.saga.yaml': orderSaga });
+      expect(
+        await t.run('convert', 'bad.saga.yaml', 'ok.saga.yaml', '--to', 'json', '-o', 'out'),
+      ).toBe(1);
+      expect(t.disk.has('out/bad.saga.json')).toBe(false);
+      expect(t.disk.has('out/ok.saga.json')).toBe(true);
+    });
+
+    it('does not overwrite without --force', async () => {
+      const t = setup({ 'order.saga.yaml': orderSaga, 'order.saga.json': 'old' });
+      expect(await t.run('convert', 'order.saga.yaml', '--to', 'json')).toBe(1);
+      expect(t.disk.get('order.saga.json')).toBe('old');
+      expect(await t.run('convert', 'order.saga.yaml', '--to', 'json', '--force')).toBe(0);
+      expect(t.disk.get('order.saga.json')).toBe(json);
+    });
+
+    it('--merge keeps what a person wrote and reports what was removed', async () => {
+      const written = parseDiagram(orderSaga);
+      const edited = {
+        ...written,
+        description: 'By hand',
+        nodes: [
+          ...written.nodes,
+          { id: 'gone', type: 'state' as const, name: 'Gone', color: 'red' as const },
+        ],
+      };
+      const t = setup({ 'order.saga.json': json, 'order.saga.yaml': serializeDiagram(edited) });
+      expect(await t.run('convert', 'order.saga.json', '--to', 'yaml', '--merge')).toBe(0);
+      const merged = parseDiagram(t.disk.get('order.saga.yaml') as string);
+      expect(merged.description).toBe('By hand');
+      expect(merged.nodes.some((n) => n.id === 'gone')).toBe(false);
+      expect(t.stderr()).toContain('“Gone” removed, its color is lost');
+      // unchanged structure: byte for byte
+      const same = setup({ 'order.saga.json': json, 'order.saga.yaml': orderSaga });
+      expect(await same.run('convert', 'order.saga.json', '--to', 'yaml', '--merge')).toBe(0);
+      expect(same.disk.get('order.saga.yaml')).toBe(serializeDiagram(parseDiagram(orderSaga)));
+    });
+
+    it('--merge takes the direction of the input when the file sets none', async () => {
+      const incoming = JSON.stringify({ ...JSON.parse(json), direction: 'left-right' });
+      const bare = JSON.stringify({ ...JSON.parse(json), direction: undefined });
+      const t = setup({ 'order.saga.json': incoming, 'order.saga.yaml': bare });
+      expect(await t.run('convert', 'order.saga.json', '--to', 'yaml', '--merge')).toBe(0);
+      expect(parseDiagram(t.disk.get('order.saga.yaml') as string).direction).toBe('left-right');
+    });
+
+    it('--merge into an invalid file leaves it alone', async () => {
+      const t = setup({ 'order.saga.json': json, 'order.saga.yaml': 'version: 9\n' });
+      expect(await t.run('convert', 'order.saga.json', '--to', 'yaml', '--merge')).toBe(1);
+      expect(t.disk.get('order.saga.yaml')).toBe('version: 9\n');
+    });
+
+    it('wrong usage: no --to, bad --to, no file', async () => {
+      expect(await setup().run('convert', 'a.saga.yaml')).toBe(2);
+      expect(await setup().run('convert', 'a.saga.yaml', '--to', 'xml')).toBe(2);
+      expect(await setup().run('convert', '--to', 'json')).toBe(2);
+    });
   });
 });

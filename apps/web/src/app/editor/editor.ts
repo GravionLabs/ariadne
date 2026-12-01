@@ -2,8 +2,10 @@ import { CdkConnectedOverlay } from '@angular/cdk/overlay';
 import { NgTemplateOutlet } from '@angular/common';
 import {
   Component,
+  DestroyRef,
   ElementRef,
   Injector,
+  TemplateRef,
   afterNextRender,
   computed,
   effect,
@@ -13,6 +15,7 @@ import {
   viewChild,
 } from '@angular/core';
 import {
+  FCanvasChangeEvent,
   FCanvasComponent,
   FCreateConnectionEvent,
   FDeleteSelectedEvent,
@@ -23,17 +26,21 @@ import {
   provideFFlow,
   withA11y,
 } from '@foblex/flow';
+import { DocumentStart } from '../document-start';
+import { GridPreference } from '../grid-preference';
 import { EditorHost } from '../host/editor-host';
 import { EmbeddedSync } from '../host/embedded-sync';
 import { DiagramStore } from '../model/diagram-store';
 import { DiagramDocument } from '../storage/diagram-document';
-import { Theme } from '../theme';
+import { ToolbarSlot } from '../toolbar-slot';
 import { ADD_POSITIONS, AddStepButton, NewStep } from './add-step-button';
 import { DiagramDetails } from './diagram-details';
 import { DiagramLayout } from './diagram-layout';
+import { DocumentView, Viewport } from './document-view';
 import { EditorStore } from './editor-store';
 import { PathPanel } from './path-panel';
 import { LayoutMenu } from './layout-menu';
+import { GridMenu } from './grid-menu';
 import { PathTimeline } from './path-timeline';
 import { PathStore } from './path-store';
 import { WalkthroughPanel } from './walkthrough-panel';
@@ -42,15 +49,8 @@ import { ExportMenu } from './export-menu';
 import { Icon } from './icon';
 import { StatePrompt } from './state-prompt';
 import { Inspector } from './inspector';
-import { SagaImport } from '../import/saga-import';
 import { CatalogPanel } from './catalog-panel';
-import { AppErrors } from '../error-handler';
-import { takeStartParams } from '../sample-link';
-import { findSample, sampleDiagram } from '../samples';
 import { GenerateDialog } from './generate-dialog';
-import { ImportDialog } from './import-dialog';
-import { NewDiagramDialog } from './new-diagram-dialog';
-import { SamplesDialog } from './samples-dialog';
 import { ShortcutsDialog } from './shortcuts-dialog';
 import { ProblemsMenu } from './problems-menu';
 import { SourcePanel } from './source-panel';
@@ -78,6 +78,7 @@ import {
   SLOT_SIZE,
 } from '@ariadne/core';
 import { attributeSelector } from './selector';
+import { isTextEntry } from './text-entry';
 
 const FIT_PADDING = { x: 80, y: 80 };
 
@@ -94,6 +95,7 @@ const OBSCURING =
     PathPanel,
     PathTimeline,
     LayoutMenu,
+    GridMenu,
     WalkthroughPanel,
     DiagramDetails,
     ExportMenu,
@@ -101,9 +103,6 @@ const OBSCURING =
     Icon,
     Inspector,
     GenerateDialog,
-    ImportDialog,
-    NewDiagramDialog,
-    SamplesDialog,
     ShortcutsDialog,
     NodeCard,
     ProblemsMenu,
@@ -116,14 +115,9 @@ const OBSCURING =
     // placed through fNodePosition, and the check misfires while the canvas pans or zooms (a 150 ms
     // CSS transition on the canvas, so every node reads as displaced by the length of the move).
     provideFFlow({ diagnostics: { maxNodePositionDrift: 0 } }, withA11y()),
-    DiagramLayout,
-    EditorStore,
-    PathStore,
-    WalkthroughStore,
   ],
   host: {
     '(window:keydown)': 'onKeydown($event)',
-    '(window:beforeunload)': 'onBeforeUnload($event)',
   },
   selector: 'app-editor',
   styleUrl: './editor.scss',
@@ -135,20 +129,15 @@ export class Editor {
   protected readonly ui = inject(EditorStore);
   protected readonly walk = inject(WalkthroughStore);
   protected readonly path = inject(PathStore);
+  private readonly view = inject(DocumentView);
   /** Walking through the saga or looking at a path: the diagram is read-only. */
   protected readonly walking = computed(() => this.walk.active() || this.path.active());
-  private readonly newDialog = viewChild.required(NewDiagramDialog);
-  private readonly samplesDialog = viewChild.required(SamplesDialog);
   protected readonly shortcutsDialog = viewChild.required(ShortcutsDialog);
-  private readonly importDialog = viewChild.required(ImportDialog);
   private readonly generateDialog = viewChild.required(GenerateDialog);
-  private readonly sagaImport = inject(SagaImport);
   protected readonly layout = inject(DiagramLayout);
-  protected readonly theme = inject(Theme);
   /** Inside a host (VS Code): it owns files, saving and undo; those controls are not shown. */
   protected readonly embedded = inject(EditorHost).embedded;
   protected readonly sync = inject(EmbeddedSync);
-  private readonly errors = inject(AppErrors);
   protected readonly appendTypes = APPEND_TYPES;
   protected readonly slotSize = SLOT_SIZE;
   protected readonly inputId = inputId;
@@ -160,8 +149,15 @@ export class Editor {
   private readonly flow = viewChild(FFlowComponent);
   private readonly canvas = viewChild(FCanvasComponent);
   private readonly zoom = viewChild(FZoomDirective);
+  protected readonly grid = inject(GridPreference);
+  private readonly canvasScale = signal(1);
+  protected readonly gridVisible = computed(() => this.grid.visibleAt(this.canvasScale()));
   /** The layout options seen by the last relayout; a change means the whole graph moved. */
-  private lastLayoutKey: string | null = null;
+  private lastLayoutKey: string | null = this.view.layoutKey();
+  /** Where the canvas was left, applied when it is created; 
+ull for a first show (fit). */
+  protected readonly restored = this.view.viewport();
+  private lastViewport: Viewport | null = this.restored;
 
   /**
    * Everything that re-arranges the whole diagram, as one comparable value. Editing nodes or
@@ -176,6 +172,10 @@ export class Editor {
     clamp(Number(remembered('source-width')) || SOURCE_DEFAULT_WIDTH, SOURCE_MIN_WIDTH, 4000),
   );
   private readonly body = viewChild<ElementRef<HTMLElement>>('body');
+  private readonly toolbarStart = viewChild<TemplateRef<unknown>>('toolbarStart');
+  private readonly toolbarPills = viewChild<TemplateRef<unknown>>('pills');
+  private readonly toolbarTools = viewChild<TemplateRef<unknown>>('toolbarTools');
+  private readonly toolbarSlot = inject(ToolbarSlot);
 
   /** Events the saga publishes itself; every other event comes from outside. */
   /** The events each join waits for (those of its incoming transitions). */
@@ -237,6 +237,7 @@ export class Editor {
   constructor() {
     // Earlier versions kept view mode across sessions; the editor now always opens in edit mode.
     forget('hide-insert');
+    inject(DestroyRef).onDestroy(() => this.rememberView());
     // Runs after every relayout: fit or select once the new geometry is on the canvas.
     effect((onCleanup) => {
       this.layout.positions();
@@ -291,10 +292,24 @@ export class Editor {
     effect(() => {
       if (this.sync.opened() > 0) untracked(() => this.afterReplace());
     });
-    // A link such as `?sample=order` opens that sample (not in a host, which owns the document).
-    if (!this.embedded) void this.openSampleFromUrl();
+    // The shell asked for the example path of a sample (`?sample=order&path=example`).
+    const startPath = inject(DocumentStart).takePath();
+    if (startPath) {
+      this.togglePath();
+      this.path.setView('both');
+      this.path.setText(startPath);
+    }
     // The text was edited while walking and the path no longer holds: the walk is over.
     // Walking through or viewing a path makes the diagram read-only: an open field is dropped.
+    // The editor's own controls go into the shell's toolbar (a host has none).
+    effect((onCleanup) => {
+      const start = this.toolbarStart();
+      const pills = this.toolbarPills();
+      const tools = this.toolbarTools();
+      if (this.embedded || !start || !pills || !tools) return;
+      this.toolbarSlot.set(this, { start, pills, tools });
+      onCleanup(() => this.toolbarSlot.clear(this));
+    });
     effect(() => {
       if (this.walking()) untracked(() => this.ui.stopEditing());
     });
@@ -303,8 +318,38 @@ export class Editor {
     });
   }
 
+  /** The canvas is gone with the editor: what it showed is kept for the next one. */
+  private rememberView(): void {
+    const transform = this.canvas()?.transform;
+    const viewport = transform
+      ? {
+          scale: transform.scale,
+          position: {
+            x: transform.position.x + transform.scaledPosition.x,
+            y: transform.position.y + transform.scaledPosition.y,
+          },
+        }
+      : this.lastViewport;
+    this.view.remember(viewport, this.lastLayoutKey);
+  }
+
+  protected onCanvasChange(event: FCanvasChangeEvent): void {
+    this.canvasScale.set(event.scale);
+    this.lastViewport = { scale: event.scale, position: { ...event.position } };
+  }
+
   protected onFirstRender(): void {
-    this.fitToScreen(false);
+    if (!this.restored) {
+      this.fitToScreen(false);
+      return;
+    }
+    // A remount: the viewport comes back as it was, the canvas selection is not part of it.
+    const nodes = new Set(this.store.nodes().map((n) => n.id));
+    const edges = new Set(this.store.edges().map((e) => e.id));
+    const { nodeIds, edgeIds } = this.ui.selection();
+    const selected = [nodeIds.filter((id) => nodes.has(id)), edgeIds.filter((id) => edges.has(id))];
+    if (selected[0].length + selected[1].length > 0)
+      this.flow()?.select(selected[0], selected[1], false);
   }
 
   /** "+" after a state: the picked state follows it. */
@@ -457,78 +502,6 @@ export class Editor {
     this.ui.selectNode(this.store.addNode('any'));
   }
 
-  /** Asks for the saga's name (and description) first, so a new diagram never starts unnamed. */
-  protected async newDiagram(): Promise<void> {
-    if (!this.confirmDiscard()) return;
-    const details = await this.newDialog().open();
-    if (!details) return;
-    this.file.newDiagram(details);
-    this.afterReplace();
-  }
-
-  /** Opens a sample as an unsaved copy, under the name of the sample's file. */
-  protected async openSample(): Promise<void> {
-    if (!this.confirmDiscard()) return;
-    const sample = await this.samplesDialog().open();
-    if (!sample) return;
-    this.file.openSample(sampleDiagram(sample), sample.fileName);
-    this.afterReplace();
-  }
-
-  /**
-   * `?sample=<id>` in the address: opens that sample like Samples does; `&path=example` also shows the
-   * path of its example instance, on the diagram and as a timeline. What cannot be opened is said so.
-   */
-  private async openSampleFromUrl(): Promise<void> {
-    const { sample: id, path } = takeStartParams();
-    if (!id) return;
-    const sample = await findSample(id);
-    if (!sample) {
-      this.errors.report(`There is no sample ${id}.`);
-      return;
-    }
-    this.file.openSample(sampleDiagram(sample), sample.fileName);
-    this.afterReplace();
-    if (!path) return;
-    if (path !== 'example' || !sample.path) {
-      this.errors.report(
-        path === 'example'
-          ? `The sample ${id} has no example path.`
-          : `There is no path “${path}”: use path=example.`,
-      );
-      return;
-    }
-    if (this.leftPanel() !== 'path') this.togglePath();
-    this.path.setView('both');
-    this.path.setText(sample.path);
-  }
-
-  protected async open(): Promise<void> {
-    if (this.confirmDiscard() && (await this.file.open())) this.afterReplace();
-  }
-
-  /**
-   * Builds a diagram from MassTransit saga state machines in C# files. Everything happens here in
-   * the browser; the diagram opens as a new, unsaved one, after the user has seen what was found
-   * and what could not be shown.
-   */
-  protected async importCsharp(): Promise<void> {
-    const files = await this.sagaImport.pick();
-    if (!files) return;
-    this.file.setNotice('Reading the C# files…');
-    try {
-      const result = await this.sagaImport.read(files);
-      this.file.setNotice(null);
-      const saga = await this.importDialog().open(result, files.length);
-      if (!saga || !this.confirmDiscard()) return;
-      this.file.openImported(saga.diagram);
-      this.afterReplace();
-    } catch (e) {
-      this.file.setNotice(null);
-      this.file.setError(`The C# files could not be read: ${(e as Error).message}`);
-    }
-  }
-
   /** Shows the C# for the diagram: generated here, in the browser, and not written anywhere yet. */
   protected async generateCsharp(): Promise<void> {
     try {
@@ -544,14 +517,6 @@ export class Editor {
     if (this.walking()) this.closeLeftPanel();
     this.clearSelection();
     this.ui.requestFit();
-  }
-
-  private confirmDiscard(): boolean {
-    return !this.file.dirty() || confirm(`Discard unsaved changes to ${this.file.name()}?`);
-  }
-
-  protected onBeforeUnload(event: BeforeUnloadEvent): void {
-    if (!this.embedded && this.file.dirty()) event.preventDefault();
   }
 
   protected onSelection(event: FSelectionChangeEvent): void {
@@ -616,21 +581,12 @@ export class Editor {
       event.preventDefault();
       return;
     }
-    // The host handles save, open and undo itself, on the document.
+    // The host handles undo itself, on the document.
     if (this.embedded || !(event.ctrlKey || event.metaKey)) return;
     const key = event.key?.toLowerCase();
     // Typing in a text field has its own undo history, and Ctrl+Z there must not undo the diagram.
-    const typing = isTextEntry(event.target);
-    if (key === 's' || key === 'o') {
-      this.commitTyping(event.target);
-      if (key === 'o') void this.open();
-      else if (event.shiftKey) void this.file.saveAs();
-      else void this.file.save();
-    } else if (typing) {
-      return;
-    } else if (this.walking()) {
-      return;
-    } else if (key === 'z' && !event.shiftKey) this.store.undo();
+    if (isTextEntry(event.target) || this.walking()) return;
+    if (key === 'z' && !event.shiftKey) this.store.undo();
     else if ((key === 'z' && event.shiftKey) || key === 'y') this.store.redo();
     else return;
     event.preventDefault();
@@ -645,17 +601,6 @@ export class Editor {
     else if (edge) this.startEditing('edge', edge.id);
     else return;
     event.preventDefault();
-  }
-
-  /**
-   * Saving or opening while a field has an edit that is not applied yet (the inspector commits on
-   * blur, the source editor after a pause): leave the field first, then come back to it.
-   */
-  private commitTyping(target: EventTarget | null): void {
-    if (!isTextEntry(target)) return;
-    const field = target as HTMLElement;
-    field.blur();
-    queueMicrotask(() => field.focus());
   }
 
   /**
@@ -679,7 +624,7 @@ export class Editor {
   }
 
   /** The panel on the left of the canvas: the message catalog, the walkthrough or a path. */
-  protected readonly leftPanel = signal<'messages' | 'walkthrough' | 'path' | null>(null);
+  protected readonly leftPanel = this.view.leftPanel;
 
   /** The panels that open on the left; in a host they are buttons of the toolbox. */
   protected readonly panels = [
@@ -709,7 +654,7 @@ export class Editor {
   protected toggleMessages(): void {
     const opening = this.leftPanel() !== 'messages';
     this.closeLeftPanel();
-    if (opening) this.leftPanel.set('messages');
+    if (opening) this.view.setLeftPanel('messages');
   }
 
   protected toggleWalkthrough(): void {
@@ -717,7 +662,7 @@ export class Editor {
     this.closeLeftPanel();
     if (!opening) return;
     this.walk.start();
-    this.leftPanel.set('walkthrough');
+    this.view.setLeftPanel('walkthrough');
   }
 
   protected togglePath(): void {
@@ -725,7 +670,7 @@ export class Editor {
     this.closeLeftPanel();
     if (!opening) return;
     this.path.start();
-    this.leftPanel.set('path');
+    this.view.setLeftPanel('path');
   }
 
   /** Closes whichever panel is open; leaving a walkthrough or a path ends it and lets the diagram go. */
@@ -735,7 +680,7 @@ export class Editor {
       this.path.stop();
       this.ui.clearHighlight();
     }
-    this.leftPanel.set(null);
+    this.view.setLeftPanel(null);
   }
 
   protected toggleSource(): void {
@@ -895,11 +840,4 @@ function remember(key: string, value: string): void {
   } catch {
     // Not remembered: fine.
   }
-}
-
-function isTextEntry(target: EventTarget | null): boolean {
-  return (
-    target instanceof HTMLElement &&
-    (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))
-  );
 }

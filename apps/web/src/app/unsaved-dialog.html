@@ -1,0 +1,11 @@
+<dialog #dialog aria-labelledby="unsaved-title" aria-describedby="unsaved-text" (close)="onClose()">
+  <div class="dialog">
+    <h2 id="unsaved-title">Save changes?</h2>
+    <p id="unsaved-text">{{ name() }} has unsaved changes. Save them before it is closed?</p>
+    <div class="actions">
+      <button type="button" class="menu-button" (click)="choose('cancel')">Cancel</button>
+      <button type="button" class="menu-button" (click)="choose('discard')">Discard</button>
+      <button type="button" class="menu-button primary" (click)="choose('save')">Save</button>
+    </div>
+  </div>
+</dialog>

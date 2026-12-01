@@ -4,65 +4,7 @@
   height: 100%;
 }
 
-// Top bar: brand, file actions, file name.
-
-.topbar {
-  // The buttons give way as the window narrows (#390): their labels go, then the file name; as a last
-  // resort the bar scrolls, so that no button is ever out of reach.
-  container: topbar / inline-size;
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 14px;
-  height: 52px;
-  padding: 0 14px;
-  overflow: auto hidden;
-  scrollbar-width: none;
-  background: var(--c-surface-1);
-  border-bottom: 1px solid var(--c-border);
-  box-shadow: var(--shadow);
-  z-index: 20;
-}
-
-.brand {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-
-  h1 {
-    margin: 0;
-    font-size: 15px;
-    font-weight: 700;
-    letter-spacing: -0.01em;
-  }
-}
-
-.brand-mark {
-  display: grid;
-  width: 28px;
-  height: 28px;
-  place-items: center;
-  color: var(--c-on-primary);
-  background: linear-gradient(135deg, var(--c-primary), var(--c-decision));
-  border-radius: 8px;
-  box-shadow: 0 2px 6px rgba(99, 102, 241, 0.35);
-
-  app-icon {
-    width: 18px;
-    height: 18px;
-  }
-}
-
-.topbar-divider {
-  width: 1px;
-  height: 22px;
-  background: var(--c-border);
-}
-
-.file-actions {
-  display: flex;
-  gap: 2px;
-}
+// The top bar is the shell's (toolbar.scss); the controls the editor puts into it style themselves here.
 
 // Also the trigger inside <app-export-menu>, which has its own encapsulation.
 .menu-button,
@@ -131,53 +73,6 @@ app-export-menu ::ng-deep .menu-button {
       background: var(--c-primary-hover);
     }
   }
-}
-
-.topbar-end {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-  margin-left: auto;
-}
-
-.file-name {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  max-width: 320px;
-  height: 30px;
-  padding: 0 12px 0 8px;
-  color: var(--c-text-subtle);
-  background: var(--c-surface-2);
-  border: 1px solid var(--c-border);
-  border-radius: 999px;
-  font-size: 13px;
-
-  app-icon {
-    flex: none;
-    width: 16px;
-    height: 16px;
-  }
-
-  &.dirty {
-    color: var(--c-text);
-  }
-}
-
-.file-label {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.dirty-dot {
-  flex: none;
-  width: 8px;
-  height: 8px;
-  background: var(--c-compensation);
-  border-radius: 50%;
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--c-compensation) 20%, transparent);
 }
 
 .error-pill {
@@ -591,17 +486,9 @@ f-connection[data-finding='warning'] {
 }
 
 @container topbar (max-width: 1199px) {
-  .topbar-end {
-    gap: 6px;
-  }
-
   .collapse-b .label,
   app-export-menu ::ng-deep .menu-button .label {
     @include visually-hidden;
-  }
-
-  .file-name {
-    max-width: 160px;
   }
 }
 
@@ -611,12 +498,7 @@ f-connection[data-finding='warning'] {
     padding: 0 7px;
   }
 
-  .topbar .menu-button .label {
+  .menu-button .label {
     @include visually-hidden;
-  }
-
-  .file-name,
-  .topbar-divider {
-    display: none;
   }
 }

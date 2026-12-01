@@ -1,0 +1,58 @@
+version: 3
+name: Parcel
+saga:
+  class: ParcelStateMachine
+  namespace: Logistics.Parcels
+  instance: ParcelState
+  stateProperty: CurrentState
+events:
+  - name: Registered
+    messageType: ParcelRegistered
+    correlation: CorrelateById(c => c.Message.ParcelId)
+  - name: Scanned
+    messageType: ParcelScanned
+    correlation: CorrelateById(c => c.Message.ParcelId)
+  - name: Delivered
+    messageType: ParcelDelivered
+    correlation: CorrelateById(c => c.Message.ParcelId)
+  - name: Lost
+    messageType: ParcelLost
+    correlation: CorrelateById(c => c.Message.ParcelId)
+direction: top-bottom
+nodes:
+  - id: start-1
+    type: start
+    name: Initial
+  - id: state-in-transit
+    type: state
+    name: InTransit
+  - id: state-out-for-delivery
+    type: state
+    name: OutForDelivery
+  - id: end-1
+    type: end
+    name: Final
+  - id: any-1
+    type: any
+    name: Any state
+edges:
+  - id: edge-1
+    source: start-1
+    target: state-in-transit
+    kind: forward
+    event: Registered
+  - id: edge-2
+    source: state-in-transit
+    target: state-out-for-delivery
+    kind: forward
+    event: Scanned
+  - id: edge-3
+    source: state-out-for-delivery
+    target: end-1
+    kind: forward
+    event: Delivered
+  - id: edge-4
+    source: any-1
+    target: end-1
+    kind: forward
+    event: Lost

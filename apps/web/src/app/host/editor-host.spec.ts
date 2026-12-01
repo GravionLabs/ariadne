@@ -1,8 +1,10 @@
+import { provideDocument } from '../testing/document';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { HostMessage } from '@ariadne/editor-protocol';
 import { Editor } from '../editor/editor';
 import { DiagramStore } from '../model/diagram-store';
+import { Toolbar } from '../toolbar';
 import { FileStorage } from '../storage/file-storage';
 import { NoFileStorage } from '../storage/no-file-storage';
 import { BrowserEditorHost, EditorHost } from './editor-host';
@@ -77,11 +79,11 @@ describe('NoFileStorage', () => {
   it('refuses to read or write files', async () => {
     const storage = new NoFileStorage();
     await expect(storage.open()).rejects.toThrow('handled by the host');
-    await expect(storage.save()).rejects.toThrow();
-    await expect(storage.saveAs()).rejects.toThrow();
-    await expect(storage.openFiles()).rejects.toThrow();
-    await expect(storage.saveFiles()).rejects.toThrow();
-    await expect(storage.exportFile()).rejects.toThrow();
+    await expect(storage.save()).rejects.toThrow('handled by the host');
+    await expect(storage.saveAs()).rejects.toThrow('handled by the host');
+    await expect(storage.openFiles()).rejects.toThrow('handled by the host');
+    await expect(storage.saveFiles()).rejects.toThrow('handled by the host');
+    await expect(storage.exportFile()).rejects.toThrow('handled by the host');
   });
 });
 
@@ -89,33 +91,35 @@ describe('Editor in a host', () => {
   async function render(embedded: boolean) {
     const host = { embedded, post: vi.fn(), listen: () => () => {} };
     await TestBed.configureTestingModule({
-      imports: [Editor],
+      imports: [Editor, Toolbar],
       providers: [
+        ...provideDocument(),
         { provide: EditorHost, useValue: host },
         { provide: FileStorage, useClass: NoFileStorage },
       ],
     }).compileComponents();
+    // The toolbar is the shell's; the editor puts its controls into it.
+    const toolbar = TestBed.createComponent(Toolbar);
     const fixture = TestBed.createComponent(Editor);
+    (fixture.nativeElement as HTMLElement).prepend(toolbar.nativeElement);
     for (let i = 0; i < 3; i++) {
       await fixture.whenStable();
       fixture.detectChanges();
+      toolbar.detectChanges();
     }
     return fixture;
   }
 
-  it('shows the file actions, export and undo on its own', async () => {
+  it('shows export and undo on its own', async () => {
     const el = (await render(false)).nativeElement as HTMLElement;
-    expect(el.querySelector('nav.file-actions')).not.toBeNull();
     expect(el.querySelector('app-export-menu')).not.toBeNull();
     expect(el.querySelector('[aria-label="Undo"]')).not.toBeNull();
   });
 
-  it('hides the file actions, export, file name, theme toggle and undo inside a host', async () => {
+  it('hides export, theme toggle and undo inside a host', async () => {
     const fixture = await render(true);
     const el = fixture.nativeElement as HTMLElement;
-    expect(el.querySelector('nav.file-actions')).toBeNull();
     expect(el.querySelector('app-export-menu')).toBeNull();
-    expect(el.querySelector('.file-name')).toBeNull();
     expect(el.querySelector('.theme-toggle')).toBeNull();
     expect(el.querySelector('[aria-label="Undo"]')).toBeNull();
     expect(el.querySelector('[aria-label="Redo"]')).toBeNull();
