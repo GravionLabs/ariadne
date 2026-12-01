@@ -19,9 +19,6 @@
   semanticCommitScope: 'deps',
   // Renovate runs with GH_PAT, so the author is not distinctive: the project view "Dependencies" filters on this label.
   labels: ['dependencies'],
-  // Updates are work like any other: pull requests go into the rolling release branch, not into main
-  // (docs/adr/0027-release-branch.md).
-  baseBranchPatterns: ['release/next'],
   timezone: 'Europe/Zurich',
   schedule: ['before 6am on monday'],
   // Lock file maintenance refreshes the transitive dependencies inside their ranges once a month, in its own pull
