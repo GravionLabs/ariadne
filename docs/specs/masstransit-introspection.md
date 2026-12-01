@@ -3,7 +3,8 @@
 Spike for #504 (feature #503: an exporter that reads a **built** `MassTransitStateMachine<T>` instead of its source).
 It answers which construct of the [diagram format](diagram-format.md) each MassTransit interface can read, so the
 scope of the exporter is known before it is written. The throwaway project is
-[`spikes/masstransit-introspection`](../../spikes/masstransit-introspection/README.md): it builds the six machines of
+[`spikes/masstransit-introspection`](https://github.com/GravionLabs/ariadne/tree/park/dotnet-exporter/spikes/masstransit-introspection)
+on the branch `park/dotnet-exporter` (removed from the release branch with the deferral, #660): it builds the six machines of
 `samples/library` and a seventh (`Coverage.cs`) for the constructs they do not use, and dumps each through the three
 interfaces. Run on MassTransit 8.5.12, 9.0.0 and 9.2.6 (one identical output for all three) and compiled against 8.0.0 (see
 [Versions](#versions-frameworks-licenses)).
