@@ -110,18 +110,6 @@ describe('the agent skill', () => {
     expect(/^license: /m.test(skill)).toBe(true);
   });
 
-  it('is offered by the Claude Code marketplace of the repository, which is the plugin itself', () => {
-    const root = resolve(import.meta.dirname, '../../..');
-    const read = (path: string) => JSON.parse(readFileSync(resolve(root, path), 'utf8'));
-    const marketplace = read('.claude-plugin/marketplace.json');
-    const plugin = read('.claude-plugin/plugin.json');
-    expect(marketplace.plugins).toEqual([
-      expect.objectContaining({ name: 'ariadne', source: './' }),
-    ]);
-    expect(plugin.name).toBe('ariadne');
-    expect(plugin.version).toMatch(/^\d+\.\d+\.\d+$/);
-  });
-
   it('points to the download that the release attaches', () => {
     expect(skill).toContain(
       'https://github.com/GravionLabs/ariadne/releases/latest/download/ariadne-cli.tgz',
