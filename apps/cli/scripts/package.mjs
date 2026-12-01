@@ -1,18 +1,32 @@
-// Builds the command with the version of a release and packs it as `npm/ariadne-cli-<version>.tgz`,
-// the file attached to the GitHub release.
+// Builds the command and packs it as `npm/ariadne-cli-<version>.tgz`, the file attached to the
+// GitHub release. The version is the argument, else the one in package.json.
 //
-//   pnpm --filter @ariadne/cli package [version]
+//   pnpm --filter @ariadne/cli package [--prebuilt] [version]
+//
+// `--prebuilt` packs the existing `dist/` without building again, for a pipeline that builds first
+// and stamps the version into package.json afterwards. The command reads its version at run time
+// from the package.json it ships with, so the build does not depend on it.
 //
 // The bundle has the packages of the workspace inside it, so the packed manifest lists only what is
 // not bundled: @resvg/resvg-js, which has a native part that npm installs for the platform. The
 // manifest is written into a staging folder; the package.json of the repository is put back.
 import { execFileSync } from 'node:child_process';
-import { copyFileSync, cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  copyFileSync,
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const requested = process.argv[2];
+const args = process.argv.slice(2);
+const prebuilt = args.includes('--prebuilt');
+const requested = args.find((a) => a !== '--prebuilt');
 if (requested && !/^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/.test(requested)) {
   console.error(`The version must be semver, not "${requested}".`);
   process.exit(2);
@@ -20,16 +34,15 @@ if (requested && !/^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/.test(requested)) {
 const run = (command, args, cwd = root) =>
   execFileSync(command, args, { cwd, stdio: 'inherit', shell: process.platform === 'win32' });
 
-const manifestPath = resolve(root, 'package.json');
-const original = readFileSync(manifestPath, 'utf8');
-const manifest = JSON.parse(original);
+const manifest = JSON.parse(readFileSync(resolve(root, 'package.json'), 'utf8'));
 const version = requested ?? manifest.version;
-// `ariadne --version` reads the version from package.json at build time.
-try {
-  writeFileSync(manifestPath, `${JSON.stringify({ ...manifest, version }, null, 2)}\n`);
+if (prebuilt) {
+  if (!existsSync(resolve(root, 'dist/ariadne.mjs'))) {
+    console.error('dist/ariadne.mjs is missing: run `pnpm build` first or leave out --prebuilt.');
+    process.exit(2);
+  }
+} else {
   run('pnpm', ['build']);
-} finally {
-  writeFileSync(manifestPath, original);
 }
 
 const out = resolve(root, 'npm');

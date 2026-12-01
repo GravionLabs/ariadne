@@ -9,7 +9,7 @@
   },
   "scripts": {
     "test": "vitest run",
-    "test:ci": "vitest run --reporter=default --reporter=junit --outputFile.junit=../../test-results/junit-editor-protocol.xml",
+    "test:ci": "vitest run --reporter=default --reporter=junit --outputFile.junit=../../test-results/junit-editor-protocol.xml --coverage.enabled --coverage.provider=v8 --coverage.reporter=cobertura --coverage.reportsDirectory=../../coverage/editor-protocol",
     "typecheck": "tsc --noEmit -p ."
   },
   "devDependencies": {

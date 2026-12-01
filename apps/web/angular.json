@@ -114,7 +114,14 @@
               "reporters": ["verbose"]
             },
             "ci": {
-              "reporters": ["default", ["junit", { "outputFile": "../../test-results/junit.xml" }]]
+              "reporters": [
+                "default",
+                ["junit", { "outputFile": "../../test-results/junit-web.xml" }]
+              ],
+              "coverage": true,
+              "coverageReporters": [
+                ["cobertura", { "file": "../../../../coverage/web/cobertura-coverage.xml" }]
+              ]
             }
           }
         }
