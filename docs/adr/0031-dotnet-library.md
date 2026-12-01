@@ -1,8 +1,8 @@
 # ADR 0031: A .NET library in the repository that reads built MassTransit state machines
 
-- Status: Deferred
+- Status: Proposed
 - Date: 2026-11-16, deferred 2026-11-30
-- Issues: #505, #503, #504, #610, #611
+- Issues: #505, #503, #504, #610, #611, #660
 - Would amend: [ADR 0006](0006-typescript-monorepo.md), [ADR 0007](0007-csharp-import.md)
 - Builds on: [ADR 0015](0015-versioning-and-releases.md), [ADR 0027](0027-release-branch.md), [ADR 0028](0028-json-second-representation.md)
 
