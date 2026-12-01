@@ -53,7 +53,9 @@ That code must not depend on Angular, or the CLI and the extension would drag it
 7. **Versioning.** One version for the whole repository, tagged on release; the changelog comes from
    conventional commits with git-cliff. Packages that are published together share that version.
 8. **CI** runs the root scripts, so a new package is checked without touching the workflow. Test
-   results are written to `test-results/junit.xml` at the repository root.
+   results are written to `test-results/junit-<name>.xml` per package and merged into
+   `test-results/junit.xml` at the repository root; coverage (Cobertura) goes to
+   `coverage/<name>/` and is merged into `coverage/cobertura-coverage.xml` (`test:ci` only).
 
 ## Consequences
 

@@ -66,6 +66,10 @@
               "reporters": [
                 "default",
                 ["junit", { "outputFile": "../../test-results/junit-viewer-demo.xml" }]
+              ],
+              "coverage": true,
+              "coverageReporters": [
+                ["cobertura", { "file": "../../../../coverage/viewer-demo/cobertura-coverage.xml" }]
               ]
             }
           }

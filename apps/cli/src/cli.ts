@@ -1,5 +1,5 @@
+import { readFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
-import pkg from '../package.json' with { type: 'json' };
 import {
   DiagramFormatError,
   Diagram,
@@ -52,7 +52,11 @@ export interface Io {
 export const PNG_FONTS = ['DejaVuSansCondensed.ttf', 'DejaVuSansCondensed-Bold.ttf'];
 const PNG_FONT_FAMILY = 'DejaVu Sans Condensed';
 
-export const VERSION: string = pkg.version;
+// Read at run time, not bundled: a release stamps the version into the package.json after the build.
+// From dist/ariadne.mjs and from src/cli.ts this is the manifest of the package.
+export const VERSION: string = JSON.parse(
+  readFileSync(new URL('../package.json', import.meta.url), 'utf8'),
+).version;
 
 export const USAGE = `ariadne ${VERSION}: check, export and convert saga diagrams to and from C#
 

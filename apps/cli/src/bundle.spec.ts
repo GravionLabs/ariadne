@@ -1,6 +1,6 @@
 import { execFile, spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
@@ -40,6 +40,14 @@ describe('the bundled ariadne command', () => {
     const { code, stdout } = await ariadne('--version');
     expect(code).toBe(0);
     expect(stdout.trim()).toMatch(/^\d+\.\d+\.\d+/);
+  });
+
+  it('reads its version from the package.json next to dist at run time', async () => {
+    await mkdir(join(out, 'dist'));
+    await copyFile(bin, join(out, 'dist/ariadne.mjs'));
+    await writeFile(join(out, 'package.json'), JSON.stringify({ version: '7.8.9' }));
+    const { stdout } = await run(process.execPath, [join(out, 'dist/ariadne.mjs'), '--version']);
+    expect(stdout.trim()).toBe('7.8.9');
   });
 
   it('lints the sample sagas: no errors', async () => {

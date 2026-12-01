@@ -11,7 +11,7 @@
   "scripts": {
     "test": "vitest run",
     "perf": "vitest run --config vitest.perf.config.ts",
-    "test:ci": "vitest run --reporter=default --reporter=junit --outputFile.junit=../../test-results/junit-core.xml",
+    "test:ci": "vitest run --reporter=default --reporter=junit --outputFile.junit=../../test-results/junit-core.xml --coverage.enabled --coverage.provider=v8 --coverage.reporter=cobertura --coverage.reportsDirectory=../../coverage/core",
     "typecheck": "tsc --noEmit -p ."
   },
   "dependencies": {
