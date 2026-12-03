@@ -9,7 +9,7 @@
     "build": "vitepress build",
     "preview": "vitepress preview",
     "test": "vitest run",
-    "test:ci": "vitest run --reporter=default --reporter=junit --outputFile.junit=../../test-results/junit-site.xml",
+    "test:ci": "vitest run --reporter=default --reporter=junit --outputFile.junit=../../test-results/junit-site.xml --coverage.enabled --coverage.provider=v8 --coverage.reporter=cobertura --coverage.reportsDirectory=../../coverage/site",
     "typecheck": "tsc --noEmit -p ."
   },
   "devDependencies": {

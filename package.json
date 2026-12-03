@@ -7,9 +7,9 @@
   "scripts": {
     "start": "pnpm --filter @ariadne/web start",
     "build": "pnpm -r --if-present run build",
-    "test": "pnpm -r --if-present run test",
+    "test": "pnpm -r --if-present run test && vitest run --dir scripts",
     "perf": "pnpm -r --workspace-concurrency=1 --if-present run perf",
-    "test:ci": "pnpm -r --if-present run test:ci",
+    "test:ci": "pnpm -r --if-present run test:ci && vitest run --dir scripts && node scripts/merge-test-reports.mjs",
     "lint": "oxlint && eslint \"**/*.html\" && node lint-probe/check.mjs && pnpm typecheck",
     "format": "oxfmt",
     "format:check": "oxfmt --check",
@@ -17,12 +17,14 @@
   },
   "devDependencies": {
     "@angular-eslint/eslint-plugin": "22.8.0",
+    "@vitest/coverage-v8": "5.1.1",
     "angular-eslint": "^22.8.0",
     "eslint": "^10.15.0",
     "oxfmt": "0.80.0",
     "oxlint": "1.95.0",
     "oxlint-tsgolint": "7.0.2008",
     "typescript": "~6.0.3",
-    "typescript-eslint": "^8.74.0"
+    "typescript-eslint": "^8.74.0",
+    "vitest": "^5.1.1"
   }
 }
