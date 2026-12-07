@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Scaffold a new Angular 21+ application using the Angular CLI with strict TypeScript, Vitest, oxlint/oxfmt and ESLint for templates.
+  Scaffold a new Angular 22.3+ application with the pinned Angular CLI (Vitest through ng test), strict TypeScript, oxlint/oxfmt and ESLint for templates.
 
 .PARAMETER ProjectName
   Name for the Angular project (directory and package name).
@@ -15,7 +15,7 @@
   Package manager of the project: 'npm' (default) or 'pnpm'. A pnpm project pins pnpm 12 in packageManager.
 
 .PARAMETER SkipVitest
-  Do not set up Vitest (Vitest with the template config is installed by default).
+  Pass --skip-tests to ng new (the CLI sets up Vitest through @angular/build:unit-test by default).
 
 .PARAMETER SkipLint
   Do not set up oxlint + oxfmt + ESLint for templates + Husky via Setup-Oxc.ps1 (set up by default). Alias: -SkipEslint.
@@ -37,26 +37,28 @@ $ErrorActionPreference = 'Stop'
 $ScriptDir = $PSScriptRoot
 $TemplatesDir = Join-Path $ScriptDir '../templates'
 
-# Check ng CLI is available
-if (-not (Get-Command ng -ErrorAction SilentlyContinue)) {
-  Write-Error "Angular CLI not found. Install it with: npm install -g @angular/cli"
+if (-not (Get-Command npx -ErrorAction SilentlyContinue)) {
+  Write-Error "npx not found. Install Node.js (see the check-prerequisites skill)."
 }
 
 Write-Host "Scaffolding Angular project: $ProjectName" -ForegroundColor Cyan
 
-# Run ng new
+# Pinned CLI: ng new sets up Vitest through @angular/build:unit-test; the CLI writes no CLAUDE.md or .mcp.json
 $ngArgs = @(
+  '-y', '@angular/cli@^22.3',
   'new', $ProjectName,
   '--style', 'css',
   '--ssr', 'false',
   '--package-manager', $PackageManager,
-  '--skip-tests'  # we'll set up Vitest separately
+  '--ai-config', 'none'
 )
+if ($SkipVitest) { $ngArgs += '--skip-tests' }
 if ($SelectorPrefix -ne 'app') { $ngArgs += @('--prefix', $SelectorPrefix) }
 
 Push-Location $OutputDirectory
 try {
-  ng @ngArgs
+  npx @ngArgs
+  if ($LASTEXITCODE -ne 0) { Write-Error "ng new failed (exit code $LASTEXITCODE)" }
 } finally {
   Pop-Location
 }
@@ -64,9 +66,26 @@ try {
 $TargetDir = Join-Path $OutputDirectory $ProjectName
 Push-Location $TargetDir
 try {
-  # Replace tsconfig.json with strict settings
-  Write-Host "Applying strict TypeScript configuration..." -ForegroundColor Cyan
-  Copy-Item (Join-Path $TemplatesDir 'tsconfig.json') 'tsconfig.json' -Force
+  # The CLI's tsconfig.json stays; only strict options it does not write are added, none is replaced
+  $strictOptions = [ordered]@{
+    strict                             = $true
+    noImplicitOverride                 = $true
+    noPropertyAccessFromIndexSignature = $true
+    noImplicitReturns                  = $true
+    noFallthroughCasesInSwitch         = $true
+  }
+  $tsconfig = Get-Content 'tsconfig.json' -Raw | ConvertFrom-Json
+  $added = @()
+  foreach ($name in $strictOptions.Keys) {
+    if ($null -eq $tsconfig.compilerOptions.PSObject.Properties[$name]) {
+      $tsconfig.compilerOptions | Add-Member -NotePropertyName $name -NotePropertyValue $strictOptions[$name]
+      $added += $name
+    }
+  }
+  if ($added.Count -gt 0) {
+    Write-Host "Adding strict compiler options: $($added -join ', ')" -ForegroundColor Cyan
+    $tsconfig | ConvertTo-Json -Depth 10 | Set-Content 'tsconfig.json'
+  }
 
   # Pin the Node.js version, and pnpm in a pnpm project (templates/package.json)
   Copy-Item (Join-Path $TemplatesDir '.nvmrc') '.nvmrc' -Force
@@ -77,23 +96,6 @@ try {
     $pkg | Add-Member -NotePropertyName 'packageManager' -NotePropertyValue $pins.packageManager -Force
   }
   $pkg | ConvertTo-Json -Depth 10 | Set-Content 'package.json'
-
-  # Set up Vitest
-  if (-not $SkipVitest) {
-    Write-Host "Setting up Vitest..." -ForegroundColor Cyan
-    if ($PackageManager -eq 'pnpm') { pnpm add --save-dev vitest jsdom } else { npm install --save-dev vitest jsdom }
-
-    Copy-Item (Join-Path $TemplatesDir 'vitest.config.ts') 'vitest.config.ts' -Force
-    Copy-Item (Join-Path $TemplatesDir 'vitest.setup.ts') 'vitest.setup.ts' -Force
-
-    # Patch package.json test script
-    $pkgPath = 'package.json'
-    $pkg = Get-Content $pkgPath -Raw | ConvertFrom-Json
-    $pkg.scripts.test = 'vitest run'
-    $pkg.scripts | Add-Member -NotePropertyName 'test:watch' -NotePropertyValue 'vitest' -Force
-    $pkg | ConvertTo-Json -Depth 10 | Set-Content $pkgPath
-    Write-Host "Vitest configured (test script updated)" -ForegroundColor Green
-  }
 
   # Set up oxlint + oxfmt + ESLint for templates + Husky (ADR 0006 of GravionLabs/skills)
   if (-not $SkipLint) {
@@ -114,7 +116,9 @@ try {
   Write-Host "`nDone! Next steps:" -ForegroundColor Green
   Write-Host "  ng serve         — start dev server at http://localhost:4200" -ForegroundColor DarkGray
   Write-Host "  ng build         — production build" -ForegroundColor DarkGray
-  Write-Host "  $PackageManager test        — run unit tests with Vitest" -ForegroundColor DarkGray
+  if (-not $SkipVitest) {
+    Write-Host "  ng test          — run unit tests with Vitest (@angular/build:unit-test)" -ForegroundColor DarkGray
+  }
 } finally {
   Pop-Location
 }

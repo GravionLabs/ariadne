@@ -58,9 +58,9 @@ $data = if ($stylelintOn) { '*.{json,md,yml,yaml}' } else { '*.{json,md,yml,yaml
 $fmt = 'oxfmt --no-error-on-unmatched-pattern'
 $lintStaged = [ordered]@{ $code = @('oxlint --fix --no-error-on-unmatched-pattern', $fmt); $data = @($fmt) }
 if ($stylelintOn) { $lintStaged['*.{css,scss}'] = @('stylelint --fix --allow-empty-input', $fmt) }
-if ($angular) { $lintStaged['*.html'] = @('eslint --fix --no-error-on-unmatched-pattern', $fmt) }
+if ($angular) { $lintStaged['*.html'] = @('eslint --fix --no-error-on-unmatched-pattern', $fmt); $lintStaged['*.ts'] = @('eslint --fix --no-error-on-unmatched-pattern') }
 
-$lint = if ($angular) { 'oxlint && eslint --no-error-on-unmatched-pattern "**/*.html" && node lint-probe/check.mjs' } else { 'oxlint' }
+$lint = if ($angular) { 'oxlint && eslint --no-error-on-unmatched-pattern "**/*.html" "**/*.ts" && node lint-probe/check.mjs' } else { 'oxlint' }
 $stylesCmd = 'stylelint --allow-empty-input "**/*.{css,scss}"'
 if ($stylelintOn) { $lint += " && $stylesCmd" }
 $scripts = [ordered]@{ 'lint' = $lint; 'lint:fix' = 'oxlint --fix'; 'format' = 'oxfmt'; 'format:check' = 'oxfmt --check' }

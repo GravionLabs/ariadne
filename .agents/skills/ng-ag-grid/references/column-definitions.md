@@ -54,6 +54,6 @@ getRowId = (p: GetRowIdParams<Product>) => String(p.data.id);
 
 `getRowId` is required for `applyTransaction`, SSRM row refresh and selection that survives data updates.
 
-`@ViewChild('grid') grid!: AgGridAngular<Product>` gives a typed `grid.api`.
+`grid = viewChild.required<AgGridAngular<Product>>('grid');` gives a typed `this.grid().api`.
 
 Custom renderer params: extend `ICellRendererParams<T>` and pass `cellRendererParams: {...} satisfies Partial<MyParams>`.

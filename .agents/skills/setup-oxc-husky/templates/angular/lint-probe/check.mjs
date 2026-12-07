@@ -19,7 +19,8 @@ const expected = {
     'no-empty-lifecycle-method',
     'component-max-inline-declarations',
   ],
-  eslint: ['alt-text', 'banana-in-box'],
+  // click-events-have-key-events is only reported for the inline template of probe.ts (processInlineTemplates)
+  eslint: ['alt-text', 'banana-in-box', 'click-events-have-key-events'],
 };
 // the probe is in the ignore patterns of the regular run: oxlint gets a copy of the project config without them
 // (next to the probe, so the JS plugin resolves from the project), ESLint gets --no-ignore
@@ -33,7 +34,7 @@ try {
 } finally {
   rmSync(probeConfig, { force: true });
 }
-output.eslint = run('npx', ['--no-install', 'eslint', '--no-ignore', '-c', '../eslint.config.mjs', 'probe.html']);
+output.eslint = run('npx', ['--no-install', 'eslint', '--no-ignore', '-c', '../eslint.config.mjs', 'probe.html', 'probe.ts']);
 
 const missing = Object.entries(expected).flatMap(([tool, rules]) =>
   rules.filter((rule) => !output[tool].includes(rule)).map((rule) => `${tool}: ${rule}`),

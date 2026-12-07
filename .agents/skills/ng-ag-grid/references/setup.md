@@ -44,7 +44,6 @@ Pass `[modules]="modules"` on `<ag-grid-angular>` (type `Module[]`) when grids n
 
 ```typescript
 @Component({
-  standalone: true,
   imports: [AgGridAngular],
   template: `<ag-grid-angular style="height: 500px" [rowData]="rowData" [columnDefs]="columnDefs" [defaultColDef]="defaultColDef" />`,
 })

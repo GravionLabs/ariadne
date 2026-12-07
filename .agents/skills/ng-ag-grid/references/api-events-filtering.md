@@ -2,7 +2,7 @@
 
 ## Getting the API
 
-Prefer `(gridReady)="onGridReady($event)"` and store `event.api` (`GridApi`). Alternative: `@ViewChild('myGrid') grid!: AgGridAngular` then `this.grid.api` (less reliable in lifecycle hooks).
+Prefer `(gridReady)="onGridReady($event)"` and store `event.api` (`GridApi`). Alternative: `readonly grid = viewChild.required<AgGridAngular>('myGrid')` then `this.grid().api` (available after the view is created, not in the constructor).
 
 ## Updating options
 
