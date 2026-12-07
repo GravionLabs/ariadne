@@ -3,12 +3,17 @@
 ## Renderers
 
 - Simple, stateless: `cellRenderer: (p: ICellRendererParams) => '<span class="badge">…</span>'` (returns HTML string)
-- Stateful/interactive: implement `ICellRendererAngularComp` in a standalone component
+- Stateful/interactive: implement `ICellRendererAngularComp` in a `@Component` (inline `template` up to 3 lines, otherwise `templateUrl`)
 
 ```typescript
+@Component({
+  template: `<span class="badge">{{ status() }}</span>`,
+})
 export class StatusCellRenderer implements ICellRendererAngularComp {
+  readonly status = signal('');
+
   agInit(params: ICellRendererParams): void {
-    /* read params.value, params.data */
+    this.status.set(params.value);
   }
   refresh(params: ICellRendererParams): boolean {
     /* update state */ return true;

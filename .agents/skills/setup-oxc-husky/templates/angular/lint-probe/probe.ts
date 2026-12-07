@@ -17,9 +17,24 @@ export class Probe implements OnInit {
 
 @Component({
   selector: 'app-inline',
-  template: '<p>inline</p>', // probe: component-max-inline-declarations
+  template: `
+    <p>four</p>
+    <p>line</p>
+    <p>inline</p>
+    <p>template</p>
+  `, // probe: component-max-inline-declarations
 })
 export class InlineProbe {}
+
+@Component({
+  selector: 'app-inline-short',
+  template: `
+    <div (click)="go()">three-line inline template</div>
+  `, // probe: click-events-have-key-events (ESLint: processInlineTemplates)
+})
+export class InlineShortProbe {
+  go(): void {}
+}
 
 @NgModule({ declarations: [Probe] })
 export class ProbeModule {}
