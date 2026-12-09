@@ -22,7 +22,7 @@ publicHoistPattern:
 # in the new majors (Node >=18). Remove once mocha and eslint depend on them. Issue #545.
 overrides:
   glob: '^14.0.2'
-  minimatch: '^11.0.1'
+  minimatch: '^11.0.9'
   'vitepress>vite': '^6.4.4'
   '@vitejs/plugin-vue>vite': '^6.4.6'
 
@@ -140,4 +140,5 @@ minimumReleaseAgeExclude:
   - 'rolldown@1.2.19'
   - 'rollup@4.68.3'
   - 'glob@14.0.6'
-  - 'minimatch@11.0.8'
+  # Renovate security update: minimatch@11.0.9
+  - 'minimatch@11.0.8 || 11.0.9'
