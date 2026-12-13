@@ -12,6 +12,7 @@
     "skipLabels": ["skip-adr"]
   },
   "deliver": {
+    "mergeProtected": true,
     "protectedPaths": [
       ".github/",
       ".agents/",
