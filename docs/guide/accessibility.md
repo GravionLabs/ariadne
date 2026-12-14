@@ -3,7 +3,7 @@
 Ariadne aims to meet **WCAG 2.2 level AA** in the web editor, in the VS Code webview (the same editor), in the
 `<ariadne-saga>` viewer and in the exports. This page says what is checked, what is not, and what is known not to
 work. It does not claim conformance: the checks below find problems, they cannot prove there are none, and nobody has
-yet recorded a test with a screen reader (see [what has been tested by people](#what-has-been-tested-by-people)).
+yet recorded a test with a screen reader (see [what has been tested by people](#known-limitations)).
 
 _Last reviewed: 4 October 2026._
 

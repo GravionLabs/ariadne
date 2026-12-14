@@ -1,21 +1,21 @@
 ---
-layout: home
 title: Ariadne
-hero:
+template: splash
+head:
+  - tag: title
+    content: Ariadne
+vpHero:
   name: Ariadne
   text: Diagrams for MassTransit sagas
   tagline: Build a saga as a picture, keep it in git as a small YAML file, and read it side by side with the code.
-  image:
-    src: /logo.svg
-    alt: The Ariadne logo
+hero:
   actions:
-    - theme: brand
-      text: Try the editor
+    - text: Try the editor
       link: /app/
-      target: _self
-    - theme: alt
-      text: Read the guide
-      link: /guide/
+      variant: primary
+    - text: Read the guide
+      link: /guide
+      variant: secondary
 features:
   - title: Draw a saga
     details: States, transitions, events, activities, requests, timeouts and joins, the way MassTransit state machines are written.

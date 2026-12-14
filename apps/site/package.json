@@ -2,19 +2,24 @@
   "name": "@ariadne/site",
   "version": "0.0.0",
   "private": true,
-  "description": "The documentation site: docs/guide as a website (VitePress), published with the editor demo on GitHub Pages.",
+  "description": "The documentation site: docs/guide as a website (Astro Starlight), published with the editor demo on GitHub Pages.",
   "type": "module",
   "scripts": {
-    "dev": "vitepress dev",
-    "build": "vitepress build",
-    "preview": "vitepress preview",
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
     "test": "vitest run",
     "test:ci": "vitest run --reporter=default --reporter=junit --outputFile.junit=../../test-results/junit-site.xml --coverage.enabled --coverage.provider=v8 --coverage.reporter=cobertura --coverage.reportsDirectory=../../coverage/site",
-    "typecheck": "tsc --noEmit -p ."
+    "typecheck": "astro sync && tsc --noEmit -p ."
   },
   "devDependencies": {
+    "@astrojs/markdown-remark": "^7.3.10",
+    "@astrojs/starlight": "~0.43.2",
+    "@gravionlabs/helix-starlight": "23.6.2",
     "@types/node": "^26.6.6",
-    "vitepress": "^1.6.4",
+    "astro": "^7.4.14",
+    "starlight-links-validator": "^0.27.1",
+    "unist-util-visit": "^5.2.0",
     "vitest": "^5.1.1"
   }
 }

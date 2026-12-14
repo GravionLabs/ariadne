@@ -103,8 +103,6 @@
     {
       // TypeScript 7 (7.0.2 is out) is held back: Angular 22 (@angular/compiler-cli and @angular/build) declares
       // the peer range `typescript >=6.0 <6.1`. Raise it with the Angular release that allows 7 (#521).
-      // The lockfile may still resolve typescript 7 transitively for apps/site (an optional peer of vitepress and
-      // vue): that is intended, only the TypeScript the repository itself declares is held.
       matchPackageNames: ['typescript'],
       allowedVersions: '<6.1.0',
     },

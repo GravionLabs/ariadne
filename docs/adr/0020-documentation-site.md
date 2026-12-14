@@ -1,6 +1,6 @@
 # ADR 0020: The documentation site: VitePress, with `docs/` as the only source
 
-- Status: accepted
+- Status: accepted; the generator (VitePress) is replaced by [ADR 0033](0033-documentation-site-astro-starlight.md)
 - Date: 2026-10-05
 - Issues: #282, #321
 - Builds on: [ADR 0006](0006-typescript-monorepo.md), [ADR 0019](0019-dependency-updates-and-supply-chain.md)

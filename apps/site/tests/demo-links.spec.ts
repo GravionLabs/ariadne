@@ -1,9 +1,10 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { createMarkdownRenderer } from 'vitepress';
+import { pathToFileURL } from 'node:url';
+import { createMarkdownProcessor } from '@astrojs/markdown-remark';
 import { describe, expect, it } from 'vitest';
-import { SAMPLES_WITH_PATH, demoLinksPlugin, sampleIdOf } from '../.vitepress/demo-links';
-import { repoLinksPlugin } from '../.vitepress/repo-links';
+import { SAMPLES_WITH_PATH, sampleIdOf } from '../src/lib/demo-links';
+import { remarkSite } from '../src/lib/remark-site';
 
 const repoRoot = resolve(import.meta.dirname, '../../..');
 
@@ -58,19 +59,16 @@ describe('the ids the guide links to are samples of the app', () => {
   });
 });
 
-describe('the markdown-it plugin', () => {
-  const render = async (markdown: string, page = 'guide/README.md', base = '/ariadne/') => {
-    const md = await createMarkdownRenderer(
-      '/docs',
-      {
-        config: (m) => {
-          demoLinksPlugin(m as never, base);
-          repoLinksPlugin(m as never, { kind: () => 'file' });
-        },
-      },
-      base,
-    );
-    return md.render(markdown, { relativePath: page, path: page, cleanUrls: true });
+describe('the demo links on the site', () => {
+  const render = async (markdown: string, page = 'guide/README.md') => {
+    const processor = await createMarkdownProcessor({
+      syntaxHighlight: false,
+      remarkPlugins: [
+        [remarkSite, { repoRoot, base: '/ariadne/', files: { kind: () => 'file' as const } }],
+      ],
+    });
+    const fileURL = pathToFileURL(resolve(repoRoot, 'docs', page));
+    return (await processor.render(markdown, { fileURL })).code;
   };
   const table = [
     '| Sample | Shows |',
@@ -81,14 +79,12 @@ describe('the markdown-it plugin', () => {
 
   it('adds "Open in the demo" after the sample link of the first column, with the base of the site', async () => {
     const html = await render(table);
-    expect(html).toContain(
-      '<a href="/ariadne/app/?sample=order" target="_self">Open in the demo</a>',
-    );
+    expect(html).toContain('<a href="/ariadne/app/?sample=order">Open in the demo</a>');
     expect(html).toContain('href="/ariadne/app/?sample=order-fulfilment"');
     expect(html.match(/Open in the demo/g)).toHaveLength(2);
     // A tour sample has an example instance, a library sample not.
     expect(html).toContain(
-      '<a href="/ariadne/app/?sample=order&amp;path=example" target="_self">with a path</a>',
+      '<a href="/ariadne/app/?sample=order&#x26;path=example">with a path</a>',
     );
     expect(html.match(/with a path/g)).toHaveLength(1);
     // The sample link itself still goes to the repository.
@@ -101,9 +97,5 @@ describe('the markdown-it plugin', () => {
     expect(await render(table)).not.toContain('sample=booking');
     expect(await render('[Order](../examples/order.saga.yaml)')).not.toContain('Open in the demo');
     expect(await render(table, 'guide/modelling.md')).not.toContain('Open in the demo');
-  });
-
-  it('also works under the name the page has once rewritten', async () => {
-    expect(await render(table, 'guide/index.md')).toContain('sample=order');
   });
 });

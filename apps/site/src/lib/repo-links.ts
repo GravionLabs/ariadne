@@ -1,11 +1,15 @@
 import { existsSync, statSync } from 'node:fs';
 import { posix, resolve } from 'node:path';
+import { routeOf } from './pages';
 
 /** Where the repository is, for links to files that are not pages of the site. */
 export const REPO_URL = 'https://github.com/GravionLabs/ariadne';
 export const REPO_BRANCH = 'main';
 
-/** The pages of the site, as paths in the repository: the guide, the file format and self-hosting. */
+/**
+ * The pages of the site that a link leads to, as paths in the repository: the guide, the file format
+ * and self-hosting. A link to another document goes to GitHub.
+ */
 export function isSitePage(repoPath: string): boolean {
   return (
     (repoPath.startsWith('docs/guide/') && repoPath.endsWith('.md')) ||
@@ -63,35 +67,24 @@ export function repoLink(href: string, relativePath: string, files: RepoFiles): 
   return `${base}/${repoPath.replace(/\/$/, '')}${suffix}`;
 }
 
-/** The shape of the markdown-it renderer that the plugin needs (what VitePress gives to `config`). */
-interface Token {
-  type: string;
-  children: Token[] | null;
-  attrGet(name: string): string | null;
-  attrSet(name: string, value: string): void;
-}
-interface Markdown {
-  core: {
-    ruler: {
-      push(
-        name: string,
-        rule: (state: { tokens: Token[]; env: { relativePath?: string } }) => void,
-      ): void;
-    };
-  };
-}
-
-/** A markdown-it plugin: the links of every page go through {@link repoLink}. */
-export function repoLinksPlugin(md: Markdown, files: RepoFiles): void {
-  md.core.ruler.push('ariadne_repo_links', (state) => {
-    const page = state.env.relativePath;
-    if (!page) return;
-    for (const block of state.tokens) {
-      for (const token of block.children ?? []) {
-        if (token.type !== 'link_open') continue;
-        const href = token.attrGet('href');
-        if (href) token.attrSet('href', repoLink(href, page, files));
-      }
-    }
-  });
+/**
+ * The address of a link on the built site. Starlight does not resolve `.md` links, so this does:
+ * {@link repoLink} first, then a link to a page becomes its route below `base` (`modelling.md` on a
+ * guide page gives `<base>/guide/modelling`). A root link (`/app/`) gets `base`. A link that leads
+ * nowhere stays as it is, so the link check fails the build.
+ */
+export function siteLink(href: string, page: string, files: RepoFiles, base: string): string {
+  const prefix = base.replace(/\/$/, '');
+  if (href.startsWith('/') && !href.startsWith('//')) {
+    return href.startsWith(`${prefix}/`) ? href : `${prefix}${href}`;
+  }
+  const out = repoLink(href, page, files);
+  if (EXTERNAL.test(out)) return out;
+  const [target = '', ...rest] = out.split(/(?=[?#])/);
+  if (!target.endsWith('.md')) return out;
+  const repoPath = posix.normalize(posix.join('docs', posix.dirname(page), target));
+  if (!isSitePage(repoPath)) return out;
+  // As Starlight writes its own links: no trailing slash, except for the home page.
+  const route = routeOf(repoPath.slice('docs/'.length)).replace(/(?<=.)\/$/, '');
+  return `${prefix}${route}${rest.join('')}`;
 }
