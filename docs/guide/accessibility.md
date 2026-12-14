@@ -39,6 +39,8 @@ library announces the selection as it changes. The animated fit and centring are
 reduced motion. That every task can be done this way has not yet been tried by a person: that is what the
 [manual test checklist](../specs/accessibility-checklist.md) is for.
 
+<a id="vs-code-s-high-contrast-themes"></a>
+
 ## VS Code's high-contrast themes
 
 In VS Code the editor takes its canvas colour, text colour, font and focus ring from the workbench, so it follows

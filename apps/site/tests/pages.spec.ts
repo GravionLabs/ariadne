@@ -1,7 +1,6 @@
 import { execFile } from 'node:child_process';
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -57,7 +56,10 @@ describe('the built site', () => {
     // Vitest sets these for its own run; a `BASE_URL` of `/` would override the `base` of the build.
     const env = { ...process.env };
     for (const name of ['BASE_URL', 'MODE', 'DEV', 'PROD', 'SSR', 'VITEST']) delete env[name];
-    out = mkdtempSync(join(tmpdir(), 'ariadne-site-build-'));
+    // Inside the site, not `os.tmpdir()`: Astro renames files from `.astro/` into the output, which fails across file
+    // systems (the dev container).
+    mkdirSync(join(site, '.astro'), { recursive: true });
+    out = mkdtempSync(join(site, '.astro/test-build-'));
     await promisify(execFile)(process.execPath, [astro, 'build', '--outDir', out], {
       cwd: site,
       env: {
@@ -77,6 +79,10 @@ describe('the built site', () => {
       .filter((file) => file.endsWith('.html') && !file.startsWith('pagefind'))
       .sort();
     expect(built).toEqual(BUILT);
+  });
+
+  it('keeps the section address that VitePress served', () => {
+    expect(read('guide/accessibility.html')).toContain('id="vs-code-s-high-contrast-themes"');
   });
 
   it('has the logo, the images and the search index', () => {
