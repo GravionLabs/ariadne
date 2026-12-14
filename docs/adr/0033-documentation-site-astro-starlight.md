@@ -35,6 +35,8 @@ move to one generator with one shared theme, `@gravionlabs/helix-starlight`.
 - Heading anchors are those of GitHub, which differ from VitePress' where a heading has an apostrophe.
 - Images have a fixed address (`/images/…`) instead of a hashed one.
 - The home page has no large logo next to the hero: the hero of the theme shows none.
+- The theme brings the Inter font (`@fontsource-variable/inter`, OFL-1.1), which the dependency review exempts from
+  its license check by name ([ADR 0019](0019-dependency-updates-and-supply-chain.md)).
 - The theme relies on Starlight internals, so Starlight stays on one minor until the theme supports the next.
 
 ## Alternatives
