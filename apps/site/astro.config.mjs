@@ -8,7 +8,7 @@ import helixStarlight from '@gravionlabs/helix-starlight';
 import { defineConfig } from 'astro/config';
 import starlightLinksValidator from 'starlight-links-validator';
 import { siteAssets } from './src/lib/assets';
-import { guideIndex } from './src/lib/guide-index';
+import { flatPages } from './src/lib/flat-pages';
 import { remarkSite } from './src/lib/remark-site';
 import { REPO_URL } from './src/lib/repo-links';
 import { sidebarOf } from './src/lib/sidebar';
@@ -30,10 +30,8 @@ const unchecked = (link) =>
 
 export default defineConfig({
   base,
-  // The addresses of the pages have no trailing slash: `guide/viewer.html` is `/guide/viewer`, and
-  // `guide/index.html` is `/guide/`. Not `format: "file"`: with it Starlight writes `.html` into
-  // every link.
-  build: { format: 'preserve' },
+  // The addresses of the pages have no trailing slash and no `.html`; `flatPages` puts each page
+  // into its `.html` file after the build.
   trailingSlash: 'never',
   markdown: {
     // Astro 7 defaults to Sätteri; remark plugins need the unified processor. Quotes and dashes stay
@@ -41,7 +39,6 @@ export default defineConfig({
     processor: unified({ remarkPlugins: [[remarkSite, { repoRoot, base }]], smartypants: false }),
   },
   integrations: [
-    guideIndex,
     starlight({
       title: 'Ariadne',
       description:
@@ -51,6 +48,7 @@ export default defineConfig({
       // Resolved against the path of a page from this folder (`../../docs/…`).
       editLink: { baseUrl: `${REPO_URL}/edit/main/apps/site/` },
       sidebar: sidebarOf(readme),
+      components: { Hero: './src/components/Hero.astro' },
       plugins: [
         // No `brand`: the site keeps the indigo of the VitePress default theme.
         helixStarlight({
@@ -73,6 +71,7 @@ export default defineConfig({
         }),
       ],
     }),
+    flatPages,
     siteAssets(repoRoot),
   ],
 });

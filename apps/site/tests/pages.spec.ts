@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync }
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { promisify } from 'node:util';
+import { gunzipSync } from 'node:zlib';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { pageId, routeOf, titleOf } from '../src/lib/pages';
 
@@ -81,6 +82,18 @@ describe('the built site', () => {
     expect(built).toEqual(BUILT);
   });
 
+  it('gives the search results the published addresses, without `.html`', () => {
+    const urls = readdirSync(join(out, 'pagefind/fragment')).map((file) => {
+      const fragment = gunzipSync(readFileSync(join(out, 'pagefind/fragment', file))).toString();
+      return (JSON.parse(fragment.slice(fragment.indexOf('{'))) as { url: string }).url;
+    });
+    // Starlight cuts the trailing slash off when it shows a result.
+    const published = BUILT.filter((file) => file !== '404.html').map(
+      (file) => `/${file.replace(/(index)?\.html$/, '').replace(/([^/])$/, '$1/')}`,
+    );
+    expect(urls.sort()).toEqual(published.sort());
+  });
+
   it('keeps the section address that VitePress served', () => {
     expect(read('guide/accessibility.html')).toContain('id="vs-code-s-high-contrast-themes"');
   });
@@ -104,6 +117,7 @@ describe('the built site', () => {
     const home = read('index.html');
     expect(home).toContain('<title>Ariadne</title>');
     expect(home).toContain('Diagrams for MassTransit sagas');
+    expect(home).toContain(`src="${base}logo.svg" alt="The Ariadne logo"`);
     expect(home.match(/class="VPFeature"/g)).toHaveLength(4);
     for (const link of ['guide', 'app/', 'viewer/', 'specs/diagram-format']) {
       expect(home).toContain(`href="${base}${link}"`);

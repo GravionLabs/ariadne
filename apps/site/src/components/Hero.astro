@@ -1,0 +1,78 @@
+---
+// The hero of the theme shows no image and puts at most three feature cards in a row. The home page
+// had the large logo next to the hero, its four cards in one row and no line under the header, so
+// this wraps the theme's hero.
+import ThemeHero from '@gravionlabs/helix-starlight/components/Hero.astro';
+
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+---
+
+<div class="home-hero">
+  <ThemeHero />
+  <img class="home-logo" src={`${base}/logo.svg`} alt="The Ariadne logo" width="320" height="320" />
+</div>
+
+<style>
+  /* No line under the header of the home page. */
+  :global([data-has-hero] .page > .header) {
+    border-bottom-color: transparent;
+  }
+  .home-hero {
+    display: grid;
+    justify-items: center;
+    max-width: 1152px;
+    margin: 0 auto;
+    text-align: center;
+  }
+  .home-logo {
+    grid-row: 1;
+    width: 192px;
+    height: 192px;
+    margin-top: 36px;
+  }
+  .home-hero :global(.VPHero) {
+    grid-row: 2;
+    padding-top: 16px;
+  }
+  .home-hero :global(.VPHero .actions) {
+    justify-content: center;
+  }
+  .home-hero :global(.VPFeatures) {
+    grid-row: 3;
+    justify-self: stretch;
+    text-align: start;
+  }
+  @media (min-width: 640px) {
+    .home-logo {
+      width: 256px;
+      height: 256px;
+    }
+  }
+  @media (min-width: 960px) {
+    .home-hero {
+      grid-template-columns: 1fr 1fr;
+      justify-items: start;
+      align-items: center;
+      text-align: start;
+    }
+    .home-hero :global(.VPHero) {
+      grid-area: 1 / 1;
+      margin: 0;
+      padding-top: 80px;
+    }
+    .home-logo {
+      grid-area: 1 / 2;
+      justify-self: center;
+      width: 320px;
+      height: 320px;
+      margin: 0 48px 48px 0;
+    }
+    .home-hero :global(.VPHero .actions) {
+      justify-content: start;
+    }
+    .home-hero :global(.VPFeatures) {
+      grid-area: 2 / 1 / auto / -1;
+      grid-template-columns: repeat(4, 1fr);
+    }
+  }
+</style>
