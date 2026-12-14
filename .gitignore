@@ -54,8 +54,8 @@ apps/web/capture/report
 # Failed VS Code captures (apps/vscode/capture)
 apps/vscode/capture/failures
 
-# VitePress (apps/site)
-.vitepress/cache
+# Astro (apps/site)
+.astro/
 
 # The config the lint probe writes for its own oxlint run (lint-probe/check.mjs)
 lint-probe/.oxlintrc.probe.json

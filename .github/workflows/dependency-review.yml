@@ -24,6 +24,8 @@ jobs:
           # license check only (ADR 0019). purl without version: every version matches.
           # ovsx (publishes the .vsix to Open VSX from the release job, ADR 0032) is EPL-2.0. A CI-only tool, never part of the
           # .vsix or the image, exempt from the license check only. Its other dependencies pass the allowed list.
+          # @fontsource-variable/inter is the font of the site theme @gravionlabs/helix-starlight, under the SIL Open
+          # Font License (OFL-1.1). Served with the documentation site, exempt from the license check only (ADR 0019).
           allow-dependencies-licenses: >-
             pkg:npm/%40vscode/vsce-sign,
             pkg:npm/%40vscode/vsce-sign-alpine-arm64,
@@ -35,4 +37,5 @@ jobs:
             pkg:npm/%40vscode/vsce-sign-linux-x64,
             pkg:npm/%40vscode/vsce-sign-win32-arm64,
             pkg:npm/%40vscode/vsce-sign-win32-x64,
-            pkg:npm/ovsx
+            pkg:npm/ovsx,
+            pkg:npm/%40fontsource-variable/inter

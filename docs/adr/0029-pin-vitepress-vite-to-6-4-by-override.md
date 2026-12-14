@@ -1,6 +1,6 @@
 # ADR 0029: Pin VitePress' vite to 6.4 by override
 
-- Status: Proposed
+- Status: Superseded by [ADR 0033](0033-documentation-site-astro-starlight.md)
 - Date: 2026-11-15
 - Issues: #544
 - Builds on: [ADR 0019](0019-dependency-updates-and-supply-chain.md), [ADR 0020](0020-documentation-site.md)

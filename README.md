@@ -147,7 +147,7 @@ apps/
   cli/        the ariadne command: lint, export, generate, import, diff
   vscode/     the VS Code extension (extension host; the editor runs in a webview)
   viewer-demo/ a small Angular app that uses the viewer's Angular wrapper (and runs its specs)
-  site/       the documentation site: docs/guide as a website (VitePress; `pnpm --filter @ariadne/site dev`)
+  site/       the documentation site: docs/guide as a website (Astro Starlight; `pnpm --filter @ariadne/site dev`)
   web/        the Angular editor
     src/app/
       model/      the diagram store with undo/redo (NgRx SignalStore)

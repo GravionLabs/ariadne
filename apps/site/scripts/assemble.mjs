@@ -1,6 +1,6 @@
 // Puts the pieces of the public site into one folder, the artifact that GitHub Pages serves:
 //
-//   /          the documentation site (VitePress, apps/site)
+//   /          the documentation site (Astro Starlight, apps/site)
 //   /app/      the editor, built as the demo (apps/web, configuration "demo")
 //   /viewer/   the viewer's plain HTML demo (/viewer/demo/) and its Angular demo (/viewer/angular/)
 //
@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 
 /** Where each piece is built, relative to the top folder of the repository. */
 export const PIECES = {
-  site: 'apps/site/.vitepress/dist',
+  site: 'apps/site/dist',
   app: 'apps/web/dist/ariadne/browser',
   viewerScript: 'packages/viewer/dist/ariadne-viewer.js',
   viewerDemo: 'packages/viewer/dist/demo',

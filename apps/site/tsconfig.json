@@ -4,5 +4,5 @@
     "types": ["vitest/globals", "node"],
     "noEmit": true
   },
-  "include": [".vitepress/**/*.ts", "tests/**/*.ts", "vitest.config.ts"]
+  "include": [".astro/types.d.ts", "src/**/*.ts", "tests/**/*.ts", "vitest.config.ts"]
 }

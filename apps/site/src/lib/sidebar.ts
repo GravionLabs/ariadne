@@ -16,18 +16,16 @@ export function guidePages(readme: string): SidebarItem[] {
   return items;
 }
 
-/** The sidebar of the site: the guide, then the reference pages that are not in the list. */
+/** The sidebar of the site (Starlight items): the guide, then the reference pages not in the list. */
 export function sidebarOf(readme: string) {
+  const pages = guidePages(readme).map(({ text, link }) => ({ label: text, link }));
   return [
+    { label: 'User guide', items: [{ label: 'Overview and samples', link: '/guide/' }, ...pages] },
     {
-      text: 'User guide',
-      items: [{ text: 'Overview and samples', link: '/guide/' }, ...guidePages(readme)],
-    },
-    {
-      text: 'Reference',
+      label: 'Reference',
       items: [
-        { text: 'Diagram file format', link: '/specs/diagram-format' },
-        { text: 'Self-hosting', link: '/self-hosting' },
+        { label: 'Diagram file format', link: '/specs/diagram-format' },
+        { label: 'Self-hosting', link: '/self-hosting' },
       ],
     },
   ];
