@@ -853,6 +853,8 @@ export class AriadneSagaElement extends Base {
   #setView(view: View): void {
     this.#view = view;
     this.#stage.style.transform = `translate(${view.x}px, ${view.y}px) scale(${view.scale})`;
+    // Path badges keep their size on screen below a scale of 1 (styles.ts).
+    this.#stage.style.setProperty('--ariadne-unscale', String(Math.max(1, 1 / view.scale)));
   }
 
   #zoom(factor: number, anchor?: { x: number; y: number }): void {
