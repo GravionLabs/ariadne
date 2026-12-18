@@ -59,12 +59,13 @@ Give the element a height (`ariadne-saga { height: 480px }`); it fills it.
 | `fetcher` †          | A `fetch` of your own for `src` (gets the URL and the init), e.g. to refresh a token.                                                        |
 | `direction`          | `top-bottom`, `bottom-top`, `left-right` or `right-left`, overriding the file's.                                                             |
 | `theme`              | `light`, `dark` or `auto` (the default: follows `prefers-color-scheme`).                                                                     |
-| `features`           | Opt-in extras, space separated: `walkthrough`, `messages`, `problems`. Each adds a button and a read-only panel.                             |
+| `features`           | Opt-in extras, space separated: `walkthrough`, `messages`, `problems` (each adds a button and a read-only panel) and `events` (below).       |
 | `emphasis` †         | `{ nodes: ['Reserving stock'], edges: ['edge-2'] }`: states (id or name) and transitions (id) to pick out from outside.                      |
 | `selection` †        | `{ kind: 'node' \| 'edge', id }`: the picked state or transition. Setting it fires no `select`.                                              |
 | `path` †             | The steps a saga instance took (below). Set it again as the instance moves on and the view follows.                                          |
 | `show-untaken`       | With a `path`, keep what the instance did not take at full strength instead of fading it.                                                    |
 | `path-view`          | With a `path`: `diagram` (the default) draws it on the diagram, `timeline` as the states and steps left to right under it, `both` does both. |
+| `correlation-id`     | The instance's correlation id. The viewer only passes it on in `eventrequested`.                                                             |
 
 † A property, not an attribute.
 
@@ -91,13 +92,14 @@ A 401 or 403 (or any failed status) fires `error` with `kind: 'network'` and the
 
 All of them bubble and cross the shadow boundary; the data is in `event.detail`.
 
-| Event          | Detail                                                                                                         |
-| -------------- | -------------------------------------------------------------------------------------------------------------- |
-| `load`         | `{ diagram }`: the saga was read and drawn.                                                                    |
-| `error`        | `{ kind: 'network' \| 'invalid' \| 'version', message, version?, status?, line?, column? }`: nothing is shown. |
-| `select`       | `{ selection }`: the state or transition the user picked (with its `node` or `edge`), or `null` when cleared.  |
-| `walkthrough`  | `{ steps, path }`: the transitions (ids) and states (ids) of the walkthrough, after each step.                 |
-| `pathresolved` | The resolved `path`: `{ transitions, problems, current, finished, stepNumbers, visits, nodes }`.               |
+| Event            | Detail                                                                                                                      |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `load`           | `{ diagram }`: the saga was read and drawn.                                                                                 |
+| `error`          | `{ kind: 'network' \| 'invalid' \| 'version', message, version?, status?, line?, column? }`: nothing is shown.              |
+| `select`         | `{ selection }`: the state or transition the user picked (with its `node` or `edge`), or `null` when cleared.               |
+| `walkthrough`    | `{ steps, path }`: the transitions (ids) and states (ids) of the walkthrough, after each step.                              |
+| `pathresolved`   | The resolved `path`: `{ transitions, problems, current, finished, stepNumbers, visits, nodes }`.                            |
+| `eventrequested` | With `events`: `{ correlationId, state, event, messageType, correlation, transitions }`, the event the user picked to send. |
 
 ### Loading and errors
 
@@ -132,6 +134,31 @@ them. A loop shows as often as it was taken ("2nd time"), the state the instance
 path stopped is shown at the end. On a long path the timeline scrolls, keeping the current state in view; its text
 alternative lists the steps. It is styled with `::part(timeline)`.
 
+### Continuing an instance
+
+With `features="events"` and a `path`, the viewer offers the events the instance's **current state** can receive
+from outside, as buttons next to the path summary, each with where it leads (and the guard of each way). An operator
+can use them to continue a stuck instance from your admin tool:
+
+```js
+saga.setAttribute('features', 'events');
+saga.correlationId = instance.id; // only passed on
+saga.path = instance.history;
+saga.addEventListener('eventrequested', async ({ detail }) => {
+  // { correlationId, state: { id, name }, event, messageType, correlation, transitions: [{ transition, target, targetName, guard? }] }
+  await myApi.sendSagaEvent(detail); // your bus, your authorization, your audit
+});
+```
+
+**Ariadne sends nothing.** Picking an event only raises `eventrequested`; your app builds the payload, checks the
+state again and publishes the message. Offered are only events from outside: never those the saga publishes itself,
+scheduled timeouts, request replies, faults and timeouts, routing slip outcomes, the composite event of a join, or
+events the state ignores. Nothing is offered without a path, after the instance finished, or when the path has
+problems (the viewer then does not know where the instance is). What the host has to do is in
+[the guide](../../docs/guide/viewer.md#continuing-an-instance).
+
+The actions are a labelled group of buttons (`::part(events)`, each `::part(button event)`).
+
 ### Theming
 
 The element reads CSS custom properties; set them on the element or on any ancestor. Without them it looks like the
@@ -155,7 +182,7 @@ ariadne-saga {
 
 A dark theme set on the element wins over properties inherited from an ancestor; set the property on the element
 itself (`ariadne-saga[theme='dark'] { ... }`) for that. The parts `frame`, `header`, `viewport`, `diagram`, `tabs`,
-`panels`, `panel`, `toolbar`, `button`, `status`, `path-info` and `timeline` can be styled with `::part()`.
+`panels`, `panel`, `toolbar`, `button`, `status`, `path-info`, `events`, `event` and `timeline` can be styled with `::part()`.
 
 ### Accessibility
 
@@ -197,13 +224,14 @@ authentication and base URLs apply (it does not use `fetch`); `source` takes the
 zoneless change detection, renders nothing on the server, and fills in after hydration. Angular 21 and 22 are
 supported (`@angular/core` and `@angular/common` are peer dependencies, as is `rxjs`).
 
-| Input                                                                                                                                              | Output               | Data                                                   |
-| -------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------- | ------------------------------------------------------ |
-| `url`, `source`, `diagram`, `credentials`, `headers`, `direction`, `theme`, `features`, `emphasis`, `selection`, `path`, `showUntaken`, `pathView` | `loaded`             | `{ diagram }`                                          |
-|                                                                                                                                                    | `failed`             | `{ kind, message, version?, status?, line?, column? }` |
-|                                                                                                                                                    | `selected`           | `{ selection }`                                        |
-|                                                                                                                                                    | `walkthroughChanged` | `{ steps, path }`                                      |
-|                                                                                                                                                    | `pathResolved`       | the resolved path                                      |
+| Input                                                                                                                                                               | Output               | Data                                                                     |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------- | ------------------------------------------------------------------------ |
+| `url`, `source`, `diagram`, `credentials`, `headers`, `direction`, `theme`, `features`, `emphasis`, `selection`, `path`, `showUntaken`, `pathView`, `correlationId` | `loaded`             | `{ diagram }`                                                            |
+|                                                                                                                                                                     | `failed`             | `{ kind, message, version?, status?, line?, column? }`                   |
+|                                                                                                                                                                     | `selected`           | `{ selection }`                                                          |
+|                                                                                                                                                                     | `walkthroughChanged` | `{ steps, path }`                                                        |
+|                                                                                                                                                                     | `pathResolved`       | the resolved path                                                        |
+|                                                                                                                                                                     | `eventRequested`     | `{ correlationId, state, event, messageType, correlation, transitions }` |
 
 ## Demos
 

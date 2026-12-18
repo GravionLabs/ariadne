@@ -1,6 +1,7 @@
-// Renovate keeps npm packages and GitHub Actions current: a few grouped pull requests a week, gated
-// by CI, merged by a person (no automerge). Ecosystems: npm, GitHub Actions, Dockerfile and compose.yaml, the dev
-// container and .nvmrc through the managers of config:recommended, and the .NET SDK of the generated-C# check. See docs/adr/0019-dependency-updates-and-supply-chain.md.
+// Renovate keeps npm packages and GitHub Actions current: at most two grouped pull requests a week against release/next,
+// one for every non-major update and one for every major, gated by CI, merged by a person (no automerge). Ecosystems:
+// npm, GitHub Actions, Dockerfile and compose.yaml, the dev container and .nvmrc through the managers of
+// config:recommended, and the .NET SDK of the generated-C# check. See docs/adr/0019-dependency-updates-and-supply-chain.md.
 {
   $schema: 'https://docs.renovatebot.com/renovate-schema.json',
   extends: [
@@ -11,6 +12,11 @@
     // 'strict'`; security fixes exempt), and every action in .github/workflows is pinned to a commit SHA, which
     // Renovate moves together with its comment (ADR 0019).
     'github>GravionLabs/ci',
+    // The release-next preset: pull requests against release/next (ADR 0027), and two groups, `all non-major
+    // dependencies` (minor, patch, pin, digest and security fixes) and `all major dependencies` (GravionLabs/ci#365).
+    // No groupName below: a later rule would split those groups again. A version the repository must not take
+    // stays out with `allowedVersions`.
+    'github>GravionLabs/ci:release-next',
   ],
   // `chore(deps): …` keeps dependency updates out of the release notes (ADR 0015).
   // The issue titles of the repository start with their level (CONTRIBUTING.md): the dashboard is a PBI.
@@ -20,7 +26,7 @@
   },
   semanticCommitType: 'chore',
   semanticCommitScope: 'deps',
-  // Renovate runs with GH_PAT, so the author is not distinctive: the project view "Dependencies" filters on this label.
+  // The project view "Dependencies" filters on this label.
   labels: ['dependencies'],
   timezone: 'Europe/Zurich',
   schedule: ['before 6am on monday'],
@@ -34,9 +40,6 @@
   // Setting ignorePaths replaces the preset default, so the node_modules entry is repeated.
   ignorePaths: ['**/node_modules/**', '.agents/skills/**'],
   postUpdateOptions: ['pnpmDedupe'],
-  // A week's updates are opened, not held back on the dashboard (the defaults are 2 per hour and 10 open).
-  prHourlyLimit: 10,
-  prConcurrentLimit: 20,
   // A known vulnerability gets a pull request at once, outside the schedule. This also covers what
   // a separate `pnpm audit` job would.
   // The preset exempts a security fix from the minimum release age; on install pnpm's own 7 days still apply
@@ -77,26 +80,6 @@
   ],
   packageRules: [
     {
-      groupName: 'angular',
-      // Angular pins the range of TypeScript it supports: they move together.
-      matchPackageNames: [
-        '@angular/{/,}**',
-        '@angular-devkit/{/,}**',
-        '@schematics/angular',
-        'angular-eslint',
-        '@angular-eslint/{/,}**',
-        'zone.js',
-        'typescript',
-      ],
-    },
-    { groupName: 'ngrx', matchPackageNames: ['@ngrx/{/,}**'] },
-    { groupName: 'foblex', matchPackageNames: ['@foblex/{/,}**'] },
-    { groupName: 'codemirror', matchPackageNames: ['@codemirror/{/,}**', '@lezer/{/,}**'] },
-    {
-      groupName: 'vscode tooling',
-      matchPackageNames: ['@vscode/{/,}**', '@types/vscode'],
-    },
-    {
       // Never newer than `engines.vscode` of apps/vscode/package.json (^1.96.0), or the .vsix will
       // not install on that VS Code. Raise both together, by hand.
       matchPackageNames: ['@types/vscode'],
@@ -109,37 +92,10 @@
       matchPackageNames: ['typescript'],
       allowedVersions: '<6.1.0',
     },
-    {
-      // The WebAssembly files of the two must stay compatible (the vsix test checks it).
-      groupName: 'tree-sitter',
-      matchPackageNames: ['tree-sitter-c-sharp', 'web-tree-sitter'],
-    },
-    {
-      // Pinned to exact versions and raised together: the Angular rules run as an alpha JS plugin of
-      // oxlint, and `pnpm lint` (the lint probe) shows when an update stops reporting one (ADR 0006 of
-      // GravionLabs/skills).
-      groupName: 'oxc',
-      matchPackageNames: ['oxlint', 'oxlint-tsgolint', 'oxfmt'],
-    },
-    {
-      groupName: 'build and test tooling',
-      matchPackageNames: [
-        'vitest',
-        'esbuild',
-        'rollup',
-        'rollup-plugin-dts',
-        'eslint',
-        'typescript-eslint',
-        'jsdom',
-        'axe-core',
-        'fast-check',
-      ],
-    },
-    {
-      groupName: 'types',
-      matchPackageNames: ['@types/{/,}**', '!@types/vscode'],
-    },
-    { groupName: 'github-actions', matchManagers: ['github-actions'] },
+    // tree-sitter-c-sharp and web-tree-sitter must stay compatible (the vsix test checks their WebAssembly); both are
+    // 0.x, so an update of either lands in the same group, and the test fails the group pull request if they part.
+    // oxlint, oxlint-tsgolint and oxfmt are pinned to exact versions and move in the same group; `pnpm lint` (the lint
+    // probe) shows when an update stops reporting one of the Angular rules (ADR 0006 of GravionLabs/skills).
     {
       // The shared workflows and actions of the organisation follow the moving major tag `@v1` (ADR 0019):
       // no SHA pin, but a pull request when `v2` appears.
@@ -147,7 +103,7 @@
       pinDigests: false,
     },
     {
-      // Majors get their own pull requests, labelled, and a person decides.
+      // Majors are labelled, and a person decides.
       matchUpdateTypes: ['major'],
       addLabels: ['major'],
       automerge: false,
