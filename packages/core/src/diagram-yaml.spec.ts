@@ -748,7 +748,9 @@ describe('saga and event metadata', () => {
   });
 });
 
-describe('limits', () => {
+// Files at the limits take seconds to read on a shared CI runner, with coverage on (the 20 000 edges took
+// 6.2 s there, over Vitest's 5 s default, and failed #671 at random).
+describe('limits', { timeout: 30_000 }, () => {
   /** A file of exactly `bytes` bytes (UTF-8): a name padded with `pad`, which is `width` bytes wide. */
   const fileOfBytes = (bytes: number, pad = 'x', width = 1) => {
     const head = 'version: 3\nname: ';
