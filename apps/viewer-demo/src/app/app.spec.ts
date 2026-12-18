@@ -51,10 +51,9 @@ const offered = (viewer: Element) =>
   [...viewer.shadowRoot.querySelectorAll<HTMLButtonElement>('.path-events button')].map(
     (b) => b.dataset['event'],
   );
-const click = (viewer: Element, event: string) =>
-  viewer.shadowRoot
-    .querySelector<HTMLButtonElement>(`.path-events [data-event="${event}"]`)!
-    .click();
+const button = (viewer: Element, event: string) =>
+  viewer.shadowRoot.querySelector<HTMLButtonElement>(`.path-events [data-event="${event}"]`)!;
+const click = (viewer: Element, event: string) => button(viewer, event).click();
 const text = (fixture: ComponentFixture<App>, selector: string) =>
   (fixture.nativeElement as HTMLElement).querySelector(selector)?.textContent?.trim();
 
@@ -93,6 +92,12 @@ describe('the demo app as a host', () => {
       outcome: 'rejected',
       text: 'StockReserved: order-42 is no longer in ReservingStock',
     });
+    // The host settles the viewer: the button no longer waits and the next click is sent.
+    expect(button(viewer, 'StockReserved').hasAttribute('aria-busy')).toBe(false);
+    expect(button(viewer, 'StockUnavailable').disabled).toBe(false);
+    click(viewer, 'StockReserved');
+    await flush(fixture);
+    expect(app.path().map((s) => s.event)).toEqual(['OrderSubmitted', 'StockReserved']);
   });
 
   it('puts a changed correlation id into the next request and resets the instance', async () => {

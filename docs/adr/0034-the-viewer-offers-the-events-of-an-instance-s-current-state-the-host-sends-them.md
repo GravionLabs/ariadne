@@ -2,7 +2,7 @@
 
 - Status: Proposed
 - Date: 2026-12-16
-- Issues: #680, #679
+- Issues: #680, #679, #703
 - Amends: [ADR 0001](0001-flow-editor-foundations.md) (point 2, "Documentation only"), [ADR 0017](0017-saga-viewer.md) ("Ariadne documents sagas only: it does not run or monitor them")
 - Builds on: [ADR 0017](0017-saga-viewer.md), [ADR 0012](0012-validation-catalog-walkthrough.md)
 
@@ -50,6 +50,12 @@ of them by hand fakes something that did not happen.
 6. **The boundary.** Ariadne keeps no bus, no credentials and no network connection of its own for this. Only the
    viewer offers events: the editor, the CLI, the server (ADR 0014) and the desktop app do not, because none of them
    is a host with a bus.
+7. **A requested event waits for the host** (#703). A click marks the button pending (`aria-busy="true"`,
+   `data-pending`, `part="button event pending"`) and disables the other event buttons of the state; while one is
+   pending, clicks raise no `eventrequested`, so one button raises one per pending cycle. The wait ends when the host
+   answers: a new `path` (or `src`, `source`, `diagram`, `correlation-id`) re-renders the offer, and after a rejection
+   the host calls the element's `settle()` (the Angular wrapper forwards it). After `PENDING_TIMEOUT_MS` (10 s) it
+   ends anyway, so a host that never answers blocks the buttons for that long at most.
 
 ADR 0001, point 2 reads, with this ADR: a diagram describes a saga and is never executed by Ariadne; an embedding
 host may use it to offer the events a running instance can receive, and sends them itself. The sentence of ADR 0017
@@ -65,8 +71,9 @@ reads: Ariadne does not run, monitor or send to sagas; the host may, with what t
 - The offer is only as right as the diagram. Drift between diagram and code (`ariadne diff`) now has an operational
   cost; the guide points the host to check the state before sending, and MassTransit faults an event the state does
   not handle anyway.
-- The element gets one attribute (the correlation id), one feature token and one event; the size budget of ADR 0018
-  applies.
+- The element gets one attribute (the correlation id), one feature token, one event and one method (`settle()`); the
+  size budget of ADR 0018 applies.
+- A host that relied on several `eventrequested` from one button gets one until it answers (point 7).
 - When this ADR is accepted, the Status lines of ADR 0001 and ADR 0017 get "Amended in part by ADR 0034".
 
 ## Alternatives

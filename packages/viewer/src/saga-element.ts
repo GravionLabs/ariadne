@@ -66,6 +66,9 @@ const Base: typeof HTMLElement =
 
 let instances = 0;
 
+/** How long a requested event waits for the host (a new `path` or `settle()`) before it is offered again. */
+export const PENDING_TIMEOUT_MS = 10_000;
+
 /** Controls drawn over the diagram: they take their own pointer and key events. */
 const OVERLAY = '.toolbar, .tabs, .panels, .path-info';
 
@@ -146,6 +149,8 @@ export class AriadneSagaElement extends Base {
   #open: PanelFeature | null = null;
   #panel?: Panel;
   #resize?: ResizeObserver;
+  /** The timer of the requested event that waits for the host; unset while none waits. */
+  #pending?: ReturnType<typeof setTimeout>;
 
   constructor() {
     super();
@@ -342,16 +347,17 @@ export class AriadneSagaElement extends Base {
   disconnectedCallback(): void {
     this.#resize?.disconnect();
     this.#abort?.abort();
+    this.settle();
   }
 
   attributeChangedCallback(name: string, before: string | null, after: string | null): void {
     if (before === after || !this.isConnected) return;
-    if (name === 'features') {
-      this.#setupFeatures();
+    if (name === 'features' || name === 'correlation-id') {
+      if (name === 'features') this.#setupFeatures();
       this.#describePath(this.#resolved);
       return;
     }
-    if (name === 'theme' || name === 'correlation-id') return;
+    if (name === 'theme') return;
     if (name === 'show-untaken') {
       this.#mark();
       return;
@@ -372,6 +378,14 @@ export class AriadneSagaElement extends Base {
   showError(error: ViewerError): void {
     this.#hostStatus({ message: error.message, state: 'error' });
     this.#emit('error', error);
+  }
+
+  /**
+   * The host answered a requested event without a new `path` (e.g. it rejected the request): the
+   * event buttons are offered again. A new `path` does it by itself.
+   */
+  settle(): void {
+    this.#wait();
   }
 
   zoomIn(): void {
@@ -480,6 +494,7 @@ export class AriadneSagaElement extends Base {
   }
 
   #clear(): void {
+    this.settle();
     this.#diagram = undefined;
     this.#svg = undefined;
     this.#closePanel();
@@ -667,6 +682,7 @@ export class AriadneSagaElement extends Base {
     const info = this.#pathInfo;
     const status = this.#pathStatus;
     status.replaceChildren();
+    this.settle();
     info.querySelector('.path-events')?.remove();
     info.hidden = !path;
     const diagram = this.#diagram;
@@ -721,6 +737,8 @@ export class AriadneSagaElement extends Base {
         h('span', { class: 'to' }, `→ ${ways.join(' · ')}`),
       );
       button.addEventListener('click', () => {
+        if (this.#pending !== undefined) return;
+        this.#wait(button);
         const detail: SagaEventRequestDetail = {
           ...offered,
           correlationId: this.correlationId,
@@ -741,6 +759,23 @@ export class AriadneSagaElement extends Base {
       h('div', { class: 'hint' }, 'Send an event:'),
       list,
     );
+  }
+
+  /**
+   * Marks `button` as requested and disables the other event buttons until the host answers or the
+   * timeout ends; without a button, releases them all.
+   */
+  #wait(button?: HTMLElement): void {
+    clearTimeout(this.#pending);
+    this.#pending = button && setTimeout(() => this.#wait(), PENDING_TIMEOUT_MS);
+    this.#pathInfo.querySelectorAll<HTMLButtonElement>('[data-event]').forEach((b) => {
+      const on = b === button;
+      b.disabled = !!button && !on;
+      b.toggleAttribute('data-pending', on);
+      if (on) b.setAttribute('aria-busy', 'true');
+      else b.removeAttribute('aria-busy');
+      b.setAttribute('part', on ? 'button event pending' : 'button event');
+    });
   }
 
   /** Writes selection, emphasis, walkthrough, message and problem marks onto the SVG. */

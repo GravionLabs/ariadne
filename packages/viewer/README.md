@@ -146,7 +146,9 @@ saga.correlationId = instance.id; // only passed on
 saga.path = instance.history;
 saga.addEventListener('eventrequested', async ({ detail }) => {
   // { correlationId, state: { id, name }, event, messageType, correlation, transitions: [{ transition, target, targetName, guard? }] }
-  await myApi.sendSagaEvent(detail); // your bus, your authorization, your audit
+  const sent = await myApi.sendSagaEvent(detail); // your bus, your authorization, your audit
+  if (sent) saga.path = await myApi.history(detail.correlationId);
+  else saga.settle(); // rejected: offer the events again
 });
 ```
 
@@ -156,6 +158,12 @@ scheduled timeouts, request replies, faults and timeouts, routing slip outcomes,
 events the state ignores. Nothing is offered without a path, after the instance finished, or when the path has
 problems (the viewer then does not know where the instance is). What the host has to do is in
 [the guide](../../docs/guide/viewer.md#continuing-an-instance).
+
+**A requested event waits for your app.** After a click the button is pending (`aria-busy="true"`, `data-pending`,
+`::part(button event pending)`), the other event buttons are disabled, and further clicks raise no second
+`eventrequested`. It is released when you answer: a new `path` (or `src`, `source`, `diagram`, `correlation-id`)
+offers the events again; after a rejection, without a new path, call `saga.settle()`. After 10 seconds
+(`PENDING_TIMEOUT_MS`) it is released anyway.
 
 The actions are a labelled group of buttons (`::part(events)`, each `::part(button event)`).
 
@@ -222,7 +230,8 @@ export class SagaPage {}
 `provideAriadneViewer()` registers the element once. `url` is loaded with your app's `HttpClient`, so interceptors,
 authentication and base URLs apply (it does not use `fetch`); `source` takes the YAML or JSON text, `diagram` a parsed object (it wins), `credentials` (`include` sets `withCredentials`) and `headers` go with the request; `fetcher` has no counterpart, use an interceptor. The component works with
 zoneless change detection, renders nothing on the server, and fills in after hydration. Angular 21 and 22 are
-supported (`@angular/core` and `@angular/common` are peer dependencies, as is `rxjs`).
+supported (`@angular/core` and `@angular/common` are peer dependencies, as is `rxjs`). `settle()` of the component
+(e.g. through `viewChild(AriadneSaga)`) calls the element's `settle()`.
 
 | Input                                                                                                                                                               | Output               | Data                                                                     |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------- | ------------------------------------------------------------------------ |

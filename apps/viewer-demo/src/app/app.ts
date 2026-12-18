@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, signal, viewChild } from '@angular/core';
 import type { Diagram, PathStep, ResolvedPath } from '@ariadne/core';
 import type { SagaEventRequestDetail, SagaSelectDetail } from '@ariadne/viewer';
 import { AriadneSaga } from '@ariadne/viewer/angular';
@@ -34,6 +34,8 @@ export class App {
   readonly lastRequest = signal<SagaEventRequestDetail | null>(null);
   readonly log = signal<readonly HostLogEntry[]>([]);
 
+  /** The viewer: told to offer the events again when the host rejects a request. */
+  private readonly viewer = viewChild.required(AriadneSaga);
   protected readonly diagram = signal<Diagram | null>(null);
   protected readonly resolved = signal<ResolvedPath | null>(null);
   protected readonly selected = signal('nothing');
@@ -55,6 +57,8 @@ export class App {
     if (this.stateChangedMeanwhile() || state.id !== this.resolved()?.current) {
       this.stateChangedMeanwhile.set(false);
       this.#write('rejected', `${event}: ${correlationId} is no longer in ${state.name}`);
+      // No new path: the requested button waits for the host until it is told.
+      this.viewer().settle();
       return;
     }
     // A real host publishes `detail.messageType` with the correlation id on its own bus here.

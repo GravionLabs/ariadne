@@ -56,4 +56,22 @@ describe.each(['light', 'dark'])('<ariadne-saga> accessibility, %s theme', (them
       expect(await axeFindings(element)).toEqual([]);
     });
   }
+
+  it('has no serious axe findings with a requested event waiting for the host', async () => {
+    const element = document.createElement('ariadne-saga') as AriadneSagaElement;
+    element.setAttribute('features', 'events');
+    element.setAttribute('theme', theme);
+    element.setAttribute('source', serializeDiagram(saga));
+    const loaded = next(element, 'load');
+    document.body.append(element);
+    await loaded;
+    element.path = path;
+    const buttons = element.shadowRoot!.querySelectorAll<HTMLButtonElement>('.path-events button');
+    expect(buttons.length).toBeGreaterThan(1);
+    buttons[0].click();
+    expect(buttons[0].getAttribute('aria-busy')).toBe('true');
+    expect(buttons[1].disabled).toBe(true);
+    expect(await axeFindings(element)).toEqual([]);
+    element.settle();
+  });
 });
