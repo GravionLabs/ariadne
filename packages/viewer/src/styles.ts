@@ -243,4 +243,25 @@ export const STYLES = `
 .timeline svg { display: block; }
 .path-info ul { margin: 4px 0 0; padding-left: 16px; color: var(--ariadne-fault, #dc2626); }
 .path-info .summary { color: var(--ariadne-text-subtle, #676c81); }
+.path-info .path-events { margin-top: 6px; }
+.path-info .path-events .hint { color: var(--ariadne-text-subtle, #676c81); }
+.path-info .path-events ul { margin: 4px 0 0; padding: 0; list-style: none; color: inherit; display: flex; flex-wrap: wrap; gap: 4px; }
+.path-info .path-events button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  padding: 4px 8px;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  background: none;
+  border: 1px solid var(--ariadne-border, #e2e5eb);
+  border-radius: 6px;
+  cursor: pointer;
+}
+.path-info .path-events button:hover { border-color: var(--ariadne-line, #868ea3); }
+.path-info .path-events button:focus-visible { outline: 2px solid var(--ariadne-focus); outline-offset: 1px; }
+.path-info .path-events .event { font-weight: 600; }
+.path-info .path-events .to { color: var(--ariadne-text-subtle, #676c81); }
 `;

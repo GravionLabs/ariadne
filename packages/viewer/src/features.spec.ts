@@ -1,9 +1,14 @@
-import { parseFeatures } from './features';
+import { PANEL_FEATURES, parseFeatures } from './features';
 
 describe('parseFeatures', () => {
   it('reads space and comma separated names, in a fixed order', () => {
     expect(parseFeatures('problems  walkthrough')).toEqual(['walkthrough', 'problems']);
     expect(parseFeatures('messages,problems')).toEqual(['messages', 'problems']);
+  });
+
+  it('reads events, which has no panel of its own', () => {
+    expect(parseFeatures('events walkthrough')).toEqual(['walkthrough', 'events']);
+    expect(PANEL_FEATURES).not.toContain('events');
   });
 
   it('ignores unknown names and accepts lists, null and nothing', () => {
