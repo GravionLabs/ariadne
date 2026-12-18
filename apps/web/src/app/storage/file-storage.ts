@@ -34,7 +34,7 @@ export interface PickFilesOptions {
 
 /**
  * Platform-neutral access to local diagram files. The web build uses
- * {@link BrowserFileStorage}; the Tauri shell provides its own implementation.
+ * {@link BrowserFileStorage}; another host binds its own implementation.
  * Methods resolve to `null` when the user cancels a dialog.
  */
 export abstract class FileStorage {

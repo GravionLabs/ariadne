@@ -1,6 +1,6 @@
 # ADR 0027: Work goes into a rolling release branch, `release/next`
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-14
 - Issues: #523, #475, #478, #479
 - Amends: [ADR 0015](0015-versioning-and-releases.md)
