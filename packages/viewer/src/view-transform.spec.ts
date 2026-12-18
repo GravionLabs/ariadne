@@ -16,6 +16,28 @@ describe('fitView', () => {
     expect(view.y).toBeCloseTo(75);
   });
 
+  it('fits into the room the insets leave and centres there', () => {
+    const view = fitView({ width: 400, height: 400 }, { width: 400, height: 400 }, 16, {
+      top: 60,
+      bottom: 40,
+    });
+    expect(view.scale).toBeCloseTo(268 / 400);
+    expect(view.x).toBeCloseTo(66);
+    expect(view.y).toBeCloseTo(60 + 16);
+    expect(fitView({ width: 200, height: 100 }, { width: 400, height: 300 }, 16, {})).toEqual(
+      fitView({ width: 200, height: 100 }, { width: 400, height: 300 }),
+    );
+  });
+
+  it('never lets the insets take more than half of an axis', () => {
+    const view = fitView({ width: 100, height: 100 }, { width: 400, height: 400 }, 0, {
+      left: 300,
+      right: 300,
+    });
+    // left and right shrink to 100 each: 200 px are left in the middle
+    expect(view).toEqual({ scale: 1, x: 150, y: 150 });
+  });
+
   it('never goes below the minimum zoom', () => {
     expect(fitView({ width: 1e6, height: 1e6 }, { width: 100, height: 100 }).scale).toBe(MIN_SCALE);
   });

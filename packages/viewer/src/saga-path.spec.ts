@@ -169,6 +169,27 @@ describe('path view', () => {
     expect(title(node(element, 'start'))).toBe('Initial: visited once');
   });
 
+  it('keeps the badges readable when zoomed out: counter-scaled below a scale of 1 only', async () => {
+    const element = await open();
+    element.path = events('OrderSubmitted', 'StockReserved');
+    const stage = $(element, '.stage');
+    const unscale = () => Number(stage.style.getPropertyValue('--ariadne-unscale'));
+    const rule = [...element.shadowRoot!.adoptedStyleSheets, ...element.shadowRoot!.styleSheets]
+      .flatMap((sheet) => [...sheet.cssRules])
+      .find((r) => r instanceof CSSStyleRule && r.selectorText === '[data-path-badge]');
+    expect(rule?.cssText).toContain('var(--ariadne-unscale, 1)');
+    expect(unscale()).toBe(1);
+    element.zoomIn();
+    expect(unscale()).toBe(1);
+    element.zoomOut();
+    element.zoomOut();
+    expect(unscale()).toBeCloseTo(1.25);
+    expect($$(element, '[data-path-badge]')).toHaveLength(5);
+    expect(node(element, 'start').querySelector('title')!.textContent).toBe(
+      'Initial: visited once',
+    );
+  });
+
   it('lists steps it cannot resolve, marks the last good state and draws nothing after them', async () => {
     const element = await open();
     element.path = [
