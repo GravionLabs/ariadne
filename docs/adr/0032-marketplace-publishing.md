@@ -1,6 +1,6 @@
 # ADR 0032: The extension is published to the Marketplace and Open VSX from the release
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-30
 - Issues: #201, #200, #270
 - Amends: [ADR 0015](0015-versioning-and-releases.md)

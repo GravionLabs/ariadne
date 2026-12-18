@@ -14,8 +14,10 @@
   ],
   // `chore(deps): …` keeps dependency updates out of the release notes (ADR 0015).
   // The issue titles of the repository start with their level (CONTRIBUTING.md): the dashboard is a PBI.
-  dependencyDashboard: true,
-  dependencyDashboardTitle: '[PBI] chore: Dependency Dashboard',
+  dependencyDashboard: {
+    enabled: true,
+    title: '[PBI] chore: Dependency Dashboard',
+  },
   semanticCommitType: 'chore',
   semanticCommitScope: 'deps',
   // Renovate runs with GH_PAT, so the author is not distinctive: the project view "Dependencies" filters on this label.
@@ -103,8 +105,7 @@
     {
       // TypeScript 7 (7.0.2 is out) is held back: Angular 22 (@angular/compiler-cli and @angular/build) declares
       // the peer range `typescript >=6.0 <6.1`. Raise it with the Angular release that allows 7 (#521).
-      // The lockfile may still resolve typescript 7 transitively for apps/site (an optional peer of vitepress and
-      // vue): that is intended, only the TypeScript the repository itself declares is held.
+      // Only the TypeScript the repository itself declares is held; a transitive typescript 7 in the lockfile is fine.
       matchPackageNames: ['typescript'],
       allowedVersions: '<6.1.0',
     },

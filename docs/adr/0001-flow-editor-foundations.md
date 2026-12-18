@@ -35,8 +35,9 @@ on them.
 4. **Web first, desktop optional.**
    - The product is a web app. Everything native, such as opening and saving files, sits behind an
      interface (`FileStorage`), so the web build runs without any desktop shell.
-   - A Tauri 2 desktop shell stays possible because of that interface. It is on hold (#36): the web
-     app covers the use cases, and the planned VS Code extension covers working next to the code.
+   - A Tauri 2 desktop shell stayed possible because of that interface. It was on hold (#36) and is
+     dropped (2026-12-18, #221 closed): the web app and the container cover the use cases, and the
+     VS Code extension covers working next to the code.
 
 Conventions that go with these:
 
