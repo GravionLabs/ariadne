@@ -37,6 +37,8 @@ jobs:
       # (it updates workflow files), Issues write for the Dependency Dashboard, Commit statuses write for the
       # renovate/stability-days and renovate/artifacts statuses it sets on its branch. Without that last one Renovate
       # pushes the branch, fails on the status and aborts the run with "repository-changed" (#697, GravionLabs/ci#358).
+      # Dependabot alerts read lets vulnerabilityAlerts see the alerts of this repository ("Cannot access vulnerability
+      # alerts" otherwise).
       # Pull requests opened by the app start CI, unlike those of the GITHUB_TOKEN.
       - name: Create CI app token
         id: app-token
@@ -51,6 +53,7 @@ jobs:
           permission-pull-requests: write
           permission-statuses: write
           permission-workflows: write
+          permission-vulnerability-alerts: read
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
