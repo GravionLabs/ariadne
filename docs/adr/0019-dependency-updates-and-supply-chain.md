@@ -2,7 +2,8 @@
 
 - Status: accepted
 - Date: 2026-10-04
-- Issues: #285, #310, #311, #312, #362, #522
+- Issues: #285, #310, #311, #312, #362, #522, #697
+- Amended: 2026-12-18 (#697): two grouped pull requests from the shared preset instead of the groups below, and the GitHub App "GravionLabs CI" instead of `RENOVATE_TOKEN`
 - Builds on: [ADR 0006](0006-typescript-monorepo.md), [ADR 0015](0015-versioning-and-releases.md)
 
 ## Context
@@ -23,22 +24,26 @@ are a daily chore; updated blindly, they break things that only a real VS Code o
   (label `security`) as soon as a vulnerability is known. This also covers what a separate `pnpm audit` job would.
 - **Commits are `chore(deps): …`**, so they stay out of the release notes (ADR 0015).
 - **No automerge.** CI is the gate (build, unit tests, the integration tests in a real VS Code, the `.vsix` test,
-  the generated-C# check), and a person merges. **Majors** get their own pull requests, labelled `major`.
+  the generated-C# check), and a person merges. **Majors** come in their own grouped pull request, labelled `major`.
 
 ### Groups
 
-A group is a set of packages that must move together; one pull request is easier to review and to bisect than five.
+Since #697 (2026-12-18) there are **at most two pull requests a week**, from the shared preset
+`github>GravionLabs/ci:release-next` (GravionLabs/ci#365): `all non-major dependencies` (every minor, patch, pin and
+digest update and every security fix) and `all major dependencies`, both against `release/next` (ADR 0027). Before,
+ten groups of this repository (angular, ngrx, foblex, codemirror, vscode tooling, tree-sitter, oxc, build and test
+tooling, types, github-actions) opened up to ten pull requests; packages that must move together now always share a
+pull request, because there are only two.
 
-| Group                    | Packages                                                                                                                 | Why                                                                                                                                           |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| angular                  | `@angular/*`, `@angular-devkit/*`, `@schematics/angular`, `angular-eslint`, `@angular-eslint/*`, `zone.js`, `typescript` | Angular pins the TypeScript range it supports.                                                                                                |
-| ngrx, foblex, codemirror | `@ngrx/*`; `@foblex/*`; `@codemirror/*`, `@lezer/*`                                                                      | Each family is released and tested together.                                                                                                  |
-| vscode tooling           | `@vscode/*`, `@types/vscode`                                                                                             | `@types/vscode` is held at `engines.vscode` (`<1.97.0` for `^1.96.0`): never newer than the VS Code the `.vsix` supports. Raise both by hand. |
-| tree-sitter              | `tree-sitter-c-sharp`, `web-tree-sitter`                                                                                 | The WebAssembly files must stay compatible (the `.vsix` test checks it).                                                                      |
-| oxc                      | `oxlint`, `oxlint-tsgolint`, `oxfmt`                                                                                     | Pinned exactly and raised together; the lint probe of `pnpm lint` shows a rule the Angular JS plugin no longer reports.                       |
-| build and test tooling   | `vitest`, `esbuild`, `rollup`, `rollup-plugin-dts`, `eslint`, `typescript-eslint`, `jsdom`, `axe-core`, `fast-check`     | Tools that change output or reports, not behaviour.                                                                                           |
-| types                    | `@types/*` except `@types/vscode`                                                                                        | Rarely matter, often come in numbers.                                                                                                         |
-| github-actions           | every action                                                                                                             | `GravionLabs/ci/*` is not pinned to a SHA: it follows the major tag `@v1` (below); a new major opens a pull request.                          |
+The configuration sets no `groupName` of its own: a later rule would split the preset's groups again. A version the
+repository must not take is held with `allowedVersions`:
+
+- `@types/vscode <1.97.0`: never newer than `engines.vscode` (`^1.96.0`) of the `.vsix`; raise both by hand.
+- `typescript <6.1.0`: the peer range of Angular 22 (#521, below).
+
+`tree-sitter-c-sharp` and `web-tree-sitter` must stay compatible (the `.vsix` test checks their WebAssembly); the
+oxc tools are pinned exactly and the lint probe of `pnpm lint` shows a rule the Angular JS plugin no longer reports.
+`GravionLabs/ci/*` is not pinned to a SHA: it follows the major tag `@v1` (below).
 
 ### Install scripts are reviewed (#311)
 
@@ -117,7 +122,7 @@ The review of November 2026, with the repository public and npm, Marketplace and
   majors, pinned by commit SHA. The Renovate version is stated in `renovate.yml` (`renovate-version: 44.239.1`) and
   kept current by a custom manager; the configuration passes `renovate-config-validator --strict` and uses no
   deprecated option.
-- **Rate limits.** `prHourlyLimit: 10` and `prConcurrentLimit: 20` (defaults 2 and 10): a week's updates are opened.
+- **Rate limits.** The preset's `prConcurrentLimit: 2`, which the two groups fill. (Before #697: `prHourlyLimit: 10`, `prConcurrentLimit: 20`.)
 - **`minimumReleaseAge: '3 days'` is kept** (#534) for every update, with `internalChecksFilter: 'strict'`; security
   fixes are exempt. Three days is long enough for most compromised releases to be pulled and short enough not to
   starve the weekly run. (Raised to 7 days with #592, see above.)
@@ -153,7 +158,7 @@ The review of November 2026, with the repository public and npm, Marketplace and
       detected managers: npm, github-actions, dockerfile, docker-compose, devcontainer, `.nvmrc`, nuget and the two custom
       managers. Result: all detected except nuget, which has no files yet (no `.csproj`); it is found once the .NET
       exporter lands.
-- [x] `RENOVATE_TOKEN` (checked 2026-11-15 by the owner; the expiry date is not recorded here): check scopes (contents, pull requests and workflows write, issues write for the dashboard, on
+- [x] `RENOVATE_TOKEN` (replaced by the CI app with #697; delete the secret and revoke the token; checked 2026-11-15 by the owner): check scopes (contents, pull requests and workflows write, issues write for the dashboard, on
       this repository only) and the expiry; prefer a fine-grained token that expires within a year, and note the
       expiry date here (not the value). Not readable through the API.
 
@@ -188,8 +193,12 @@ so a typo does not silently stop the updates.
 ## Consequences
 
 - Renovate runs from `.github/workflows/renovate.yml` (weekly, or by hand) instead of the Renovate GitHub app, which
-  the owner did not want to install. It needs the repository secret `RENOVATE_TOKEN` (a token that may write
-  contents, pull requests and workflows): pull requests opened with `GITHUB_TOKEN` would not start CI.
-- A new package family needs a line in a group, or it gets a pull request of its own.
-- Every week there are a handful of pull requests instead of dozens. The Dependency Dashboard issue lists what is
+  the owner did not want to install. It runs as the GitHub App "GravionLabs CI" (secrets `CI_APP_ID`,
+  `CI_APP_PRIVATE_KEY`), with a token scoped to this repository: Contents, Issues, Pull requests, Workflows and
+  **Commit statuses** write. Without the last one Renovate pushes its branch, fails to set `renovate/stability-days`
+  and aborts with `repository-changed`, which kept it from opening any pull request from 2026-11 on (#697,
+  GravionLabs/ci#358). Pull requests opened with `GITHUB_TOKEN` would not start CI. The step
+  `GravionLabs/ci/renovate/check-result@v1` fails a run that does not end with `done`.
+- A new package family needs nothing: it joins one of the two groups.
+- Every week there are at most two pull requests. The Dependency Dashboard issue lists what is
   waiting.
