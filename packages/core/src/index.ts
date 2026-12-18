@@ -19,6 +19,7 @@ export * from './diagram-yaml';
 export * from './layout';
 export * from './messages';
 export * from './node-info';
+export * from './offered-events';
 export * from './path';
 export * from './source-location';
 export * from './suggestions';
