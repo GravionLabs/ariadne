@@ -1,25 +1,86 @@
-<h1>&lt;ariadne-saga&gt; in Angular</h1>
-<ariadne-saga
-  style="display: block; height: 480px"
-  url="order.saga.yaml"
-  [features]="['walkthrough', 'messages', 'problems', 'events']"
-  [path]="path()"
-  pathView="both"
-  correlationId="order-42"
-  (selected)="selected.set(describe($event))"
-  (pathResolved)="resolved.set($event)"
-  (eventRequested)="requested.set(describeRequest($event))"
-/>
-<h2>A saga fetched as JSON</h2>
-<ariadne-saga
-  style="display: block; height: 320px"
-  url="order.saga.json"
-  credentials="same-origin"
-  [headers]="{ 'X-Demo': 'viewer' }"
-/>
-<p>Selected: {{ selected() }}</p>
-<p role="status">Event requested (nothing is sent): {{ requested() }}</p>
-<p>
-  Path: {{ resolved()?.transitions?.length ?? 0 }} step(s)
-  <button type="button" (click)="advance()">Next event</button>
-</p>
+<header>
+  <h1>&lt;ariadne-saga&gt; in Angular</h1>
+  <p>The Angular wrapper of the viewer: inputs and outputs instead of attributes and DOM events.</p>
+</header>
+
+<main>
+  <section aria-labelledby="continuing-title">
+    <h2 id="continuing-title">Continuing an instance: the viewer offers, this app sends</h2>
+    <p>
+      Click an event under the path. The viewer emits <code>eventRequested</code>; this app plays
+      the host: it checks the state again, “publishes” and sets the new <code>path</code>. Nothing
+      leaves the page.
+    </p>
+    <div class="continue">
+      <ariadne-saga
+        url="order.saga.yaml"
+        [features]="['walkthrough', 'messages', 'problems', 'events']"
+        [path]="path()"
+        pathView="both"
+        [correlationId]="correlationId()"
+        (loaded)="diagram.set($event.diagram)"
+        (selected)="selected.set(describe($event))"
+        (pathResolved)="resolved.set($event)"
+        (eventRequested)="request($event)"
+      />
+      <aside class="host" aria-labelledby="host-title">
+        <h3 id="host-title">Simulated host <small>nothing leaves this page</small></h3>
+        <div class="host-state">
+          <span
+            >Instance <code>{{ correlationId() || '–' }}</code> is in</span
+          >
+          <b data-testid="current-state">{{ currentState() }}</b>
+        </div>
+        <label
+          >Correlation id
+          <input type="text" [value]="correlationId()" (input)="correlationId.set(onInput($event))"
+        /></label>
+        <label
+          ><input
+            type="checkbox"
+            [checked]="stateChangedMeanwhile()"
+            (change)="stateChangedMeanwhile.set(onCheck($event))"
+          />
+          State changed meanwhile (reject the next request)</label
+        >
+        <div>
+          <button type="button" (click)="reset()">↺ Reset instance</button>
+        </div>
+        <div>
+          <h4>Last <code>eventRequested</code> detail</h4>
+          <pre><code>{{ lastRequestJson() ?? 'Click an event under the path.' }}</code></pre>
+        </div>
+        <div>
+          <h4>Host log</h4>
+          @if (log().length) {
+            <ol class="host-log" aria-live="polite">
+              @for (entry of log(); track $index) {
+                <li>
+                  <time>{{ entry.at }}</time>
+                  <span [class]="entry.outcome">{{ entry.text }}</span>
+                </li>
+              }
+            </ol>
+          } @else {
+            <p class="muted">No request yet.</p>
+          }
+        </div>
+        <p class="muted">Selected: {{ selected() }}</p>
+      </aside>
+    </div>
+  </section>
+
+  <section aria-labelledby="json-title">
+    <h2 id="json-title">A saga fetched as JSON</h2>
+    <p>
+      <code>url</code> with <code>credentials</code> and <code>headers</code>, fetched through
+      Angular's <code>HttpClient</code>.
+    </p>
+    <ariadne-saga
+      style="height: 320px"
+      url="order.saga.json"
+      credentials="same-origin"
+      [headers]="{ 'X-Demo': 'viewer' }"
+    />
+  </section>
+</main>
