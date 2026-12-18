@@ -17,6 +17,7 @@ diagram and C#. It documents a saga; it never runs one.
 | Put a saga into docs, a wiki or a pull request                     | [Exports](exports.md): SVG, PNG, Mermaid, Markdown                                        |
 | Work next to the code                                              | [VS Code extension](vscode.md)                                                            |
 | Show a saga, or an instance's path, in your own app                | [The viewer](viewer.md), [sagas from a REST API](sagas-from-rest-api.md)                  |
+| Continue a stuck instance from your admin tool (your app sends)    | [The viewer: continuing an instance](viewer.md#continuing-an-instance)                    |
 | Let a coding agent draw and check sagas                            | [Coding agents](agents.md)                                                                |
 
 ## The guide

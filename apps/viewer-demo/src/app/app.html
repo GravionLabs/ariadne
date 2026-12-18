@@ -2,11 +2,13 @@
 <ariadne-saga
   style="display: block; height: 480px"
   url="order.saga.yaml"
-  [features]="['walkthrough', 'messages', 'problems']"
+  [features]="['walkthrough', 'messages', 'problems', 'events']"
   [path]="path()"
   pathView="both"
+  correlationId="order-42"
   (selected)="selected.set(describe($event))"
   (pathResolved)="resolved.set($event)"
+  (eventRequested)="requested.set(describeRequest($event))"
 />
 <h2>A saga fetched as JSON</h2>
 <ariadne-saga
@@ -16,6 +18,7 @@
   [headers]="{ 'X-Demo': 'viewer' }"
 />
 <p>Selected: {{ selected() }}</p>
+<p role="status">Event requested (nothing is sent): {{ requested() }}</p>
 <p>
   Path: {{ resolved()?.transitions?.length ?? 0 }} step(s)
   <button type="button" (click)="advance()">Next event</button>
