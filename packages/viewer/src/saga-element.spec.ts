@@ -333,13 +333,13 @@ describe('<ariadne-saga>', () => {
 
   describe('fit and the overlays', () => {
     // jsdom has no layout: the viewport is 600 x 320 at (0, 0), the overlays get stubbed boxes.
-    const box = (top: number, height: number) =>
-      ({ top, bottom: top + height, left: 10, right: 110, width: 100, height }) as DOMRect;
+    const box = (top: number, height: number, left = 10, width = 100) =>
+      ({ top, bottom: top + height, left, right: left + width, width, height }) as DOMRect;
     const layout = (element: AriadneSagaElement, boxes: Record<string, DOMRect>) => {
       const viewport = root(element).querySelector<HTMLElement>('.viewport')!;
       Object.defineProperty(viewport, 'clientWidth', { value: 600 });
       Object.defineProperty(viewport, 'clientHeight', { value: 320 });
-      viewport.getBoundingClientRect = () => box(0, 320);
+      viewport.getBoundingClientRect = () => box(0, 320, 0, 600);
       for (const [selector, rect] of Object.entries(boxes)) {
         root(element).querySelector(selector)!.getBoundingClientRect = () => rect;
       }
@@ -364,16 +364,32 @@ describe('<ariadne-saga>', () => {
       );
     });
 
-    it('keeps the diagram between the tabs and the path panel', async () => {
+    const diagramBox = (element: AriadneSagaElement) => {
+      const { x, y, scale } = view(element);
+      const svg = root(element).querySelector('svg')!;
+      const [width, height] = ['width', 'height'].map((n) => Number(svg.getAttribute(n)) * scale);
+      return { x, y, right: x + width, bottom: y + height, scale };
+    };
+
+    it('keeps the diagram between wide tabs and a wide path panel (bands win)', async () => {
       const element = create({ source: yaml });
       await next(element, 'load');
-      layout(element, { '.tabs': box(10, 30), '.path-info': box(250, 60) });
+      layout(element, { '.tabs': box(10, 30, 10, 580), '.path-info': box(250, 60, 10, 580) });
       element.fit();
-      const { y, scale } = view(element);
-      const svg = root(element).querySelector('svg')!;
-      const height = Number(svg.getAttribute('height')) * scale;
+      const { y, bottom } = diagramBox(element);
       expect(y).toBeGreaterThanOrEqual(40);
-      expect(y + height).toBeLessThanOrEqual(250);
+      expect(bottom).toBeLessThanOrEqual(250);
+    });
+
+    it('puts a tall, narrow path panel beside the diagram (the side strip wins)', async () => {
+      const element = create({ source: yaml });
+      await next(element, 'load');
+      layout(element, { '.path-info': box(150, 160, 10, 100) });
+      element.fit();
+      const beside = diagramBox(element);
+      expect(beside.x).toBeGreaterThanOrEqual(110);
+      // a band would keep the whole diagram above the panel
+      expect(beside.bottom).toBeGreaterThan(150);
     });
 
     it('fits again when a panel changes, until the user moved the view', async () => {
@@ -383,7 +399,7 @@ describe('<ariadne-saga>', () => {
       layout(element, { '.path-info': panel });
       element.fit();
       const fitted = transform(element);
-      Object.assign(panel, box(150, 160));
+      Object.assign(panel, box(150, 160, 10, 580));
       resized();
       expect(transform(element)).not.toBe(fitted);
 

@@ -29,7 +29,16 @@ import {
   ViewerError,
 } from './read-saga';
 import { STYLES } from './styles';
-import { fitView, PAN_STEP, panBy, revealBox, View, ZOOM_STEP, zoomAt } from './view-transform';
+import {
+  fitView,
+  Insets,
+  PAN_STEP,
+  panBy,
+  revealBox,
+  View,
+  ZOOM_STEP,
+  zoomAt,
+} from './view-transform';
 
 export type ViewerTheme = 'light' | 'dark' | 'auto';
 export type ViewerDirection = Direction;
@@ -401,16 +410,24 @@ export class AriadneSagaElement extends Base {
   fit(): void {
     this.#moved = false;
     const frame = this.#viewport.getBoundingClientRect();
-    const insets = { top: 0, bottom: 0 };
+    const [content, extent] = [this.#content(), this.#extent()];
+    const view = (room: Insets) => fitView(content, extent, 16, room);
+    let insets: Insets = {};
     for (const overlay of this.shadowRoot!.querySelectorAll('.tabs, .path-info, .toolbar')) {
       const box = overlay.getBoundingClientRect();
       if (!box.height) continue;
-      // An overlay in the upper half takes a band at the top, one in the lower half at the bottom.
-      if (box.top - frame.top < frame.bottom - box.bottom) {
-        insets.top = Math.max(insets.top, box.bottom - frame.top);
-      } else insets.bottom = Math.max(insets.bottom, frame.bottom - box.top);
+      // Each overlay takes a band at the nearer top or bottom edge, or a strip at the nearer side
+      // no wider than half the viewport: whichever leaves the diagram larger.
+      const edge = (start: number, end: number, near: keyof Insets, far: keyof Insets) =>
+        start < end
+          ? { ...insets, [near]: Math.max(insets[near] ?? 0, box[far] - frame[near]) }
+          : { ...insets, [far]: Math.max(insets[far] ?? 0, frame[far] - box[near]) };
+      const band = edge(box.top - frame.top, frame.bottom - box.bottom, 'top', 'bottom');
+      const side = edge(box.left - frame.left, frame.right - box.right, 'left', 'right');
+      const narrow = (side.left ?? 0) + (side.right ?? 0) <= extent.width / 2;
+      insets = narrow && view(side).scale > view(band).scale ? side : band;
     }
-    this.#setView(fitView(this.#content(), this.#extent(), 16, insets));
+    this.#setView(view(insets));
   }
 
   #hostStatus(status: { message: string; state: 'loading' | 'error' }): void {
