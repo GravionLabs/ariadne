@@ -749,6 +749,10 @@ describe('saga and event metadata', () => {
 });
 
 describe('limits', () => {
+  // Parsing a file at the node or edge limit takes about 2 s; a busy CI runner took 6 (#692).
+  // The perf budgets (ADR 0018) watch the parser's speed, these tests only the limits.
+  const LIMIT_TIMEOUT = 30_000;
+
   /** A file of exactly `bytes` bytes (UTF-8): a name padded with `pad`, which is `width` bytes wide. */
   const fileOfBytes = (bytes: number, pad = 'x', width = 1) => {
     const head = 'version: 3\nname: ';
@@ -791,23 +795,31 @@ describe('limits', () => {
   const edgesFile = (count: number) =>
     `${nodesFile(2)}edges:\n${Array.from({ length: count }, (_, i) => `  - { id: e${i}, source: n0, target: n1 }`).join('\n')}\n`;
 
-  it('reads the most nodes allowed, and refuses one more', () => {
-    expect(parseDiagram(nodesFile(DIAGRAM_LIMITS.maxNodes)).nodes).toHaveLength(
-      DIAGRAM_LIMITS.maxNodes,
-    );
-    expect(() => parseDiagram(nodesFile(DIAGRAM_LIMITS.maxNodes + 1))).toThrow(
-      'The file has 5001 nodes; Ariadne reads diagrams with up to 5000.',
-    );
-  });
+  it(
+    'reads the most nodes allowed, and refuses one more',
+    () => {
+      expect(parseDiagram(nodesFile(DIAGRAM_LIMITS.maxNodes)).nodes).toHaveLength(
+        DIAGRAM_LIMITS.maxNodes,
+      );
+      expect(() => parseDiagram(nodesFile(DIAGRAM_LIMITS.maxNodes + 1))).toThrow(
+        'The file has 5001 nodes; Ariadne reads diagrams with up to 5000.',
+      );
+    },
+    LIMIT_TIMEOUT,
+  );
 
-  it('reads the most edges allowed, and refuses one more', () => {
-    expect(parseDiagram(edgesFile(DIAGRAM_LIMITS.maxEdges)).edges).toHaveLength(
-      DIAGRAM_LIMITS.maxEdges,
-    );
-    expect(() => parseDiagram(edgesFile(DIAGRAM_LIMITS.maxEdges + 1))).toThrow(
-      'The file has 20001 edges; Ariadne reads diagrams with up to 20000.',
-    );
-  });
+  it(
+    'reads the most edges allowed, and refuses one more',
+    () => {
+      expect(parseDiagram(edgesFile(DIAGRAM_LIMITS.maxEdges)).edges).toHaveLength(
+        DIAGRAM_LIMITS.maxEdges,
+      );
+      expect(() => parseDiagram(edgesFile(DIAGRAM_LIMITS.maxEdges + 1))).toThrow(
+        'The file has 20001 edges; Ariadne reads diagrams with up to 20000.',
+      );
+    },
+    LIMIT_TIMEOUT,
+  );
 
   const aliasesFile = (count: number) =>
     `version: 3\nname: &n Saga\nnodes:\n${Array.from({ length: count }, (_, i) => `  - { id: n${i}, type: state, name: *n }`).join('\n')}\n`;
