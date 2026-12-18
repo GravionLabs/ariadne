@@ -40,6 +40,19 @@
     ></ariadne-saga>
     <p id="log">Pick a state or transition, or walk the saga: the host app hears about it.</p>
 
+    <h2>Continuing an instance: the viewer offers, the host sends</h2>
+    <pre>
+&lt;ariadne-saga src="order.saga.yaml" features="events" correlation-id="order-42"&gt;&lt;/ariadne-saga&gt;</pre>
+    <ariadne-saga
+      id="continue"
+      src="order.saga.yaml"
+      features="events"
+      correlation-id="order-42"
+    ></ariadne-saga>
+    <p id="continue-log" role="status">
+      Pick an event next to the path: the host app hears about it. This page sends nothing.
+    </p>
+
     <h2>Dark, left to right, themed with CSS custom properties</h2>
     <ariadne-saga
       class="branded"
@@ -181,6 +194,17 @@ edges:
       extras.pathView = 'both';
       // A running instance is in this state: emphasise it from outside.
       extras.addEventListener('load', () => (extras.emphasis = { nodes: ['ReservingStock'] }));
+      // The instance waits in ReservingStock; the viewer offers what it can receive, the host would send it.
+      const continued = document.getElementById('continue');
+      continued.path = [{ event: 'OrderSubmitted', at: '10:00' }];
+      continued.addEventListener('eventrequested', (e) => {
+        const { correlationId, state, event, messageType, correlation, transitions } = e.detail;
+        document.getElementById('continue-log').textContent =
+          `eventrequested: ${event} (${messageType}) for ${correlationId} in ${state.name}, ` +
+          `correlated by ${correlation}, to ${transitions.map((t) => t.targetName).join(' or ')}. ` +
+          'A real host would check the state again and publish it with its own bus.';
+        console.info('eventrequested', e.detail);
+      });
       for (const viewer of document.querySelectorAll('ariadne-saga')) {
         viewer.addEventListener('error', (e) =>
           console.warn('ariadne-saga error:', e.detail.message),
