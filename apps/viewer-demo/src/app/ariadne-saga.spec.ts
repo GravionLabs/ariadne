@@ -2,7 +2,7 @@
 import { HttpRequest } from '@angular/common/http';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { ChangeDetectionStrategy, Component, PLATFORM_ID, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, PLATFORM_ID, signal, viewChild } from '@angular/core';
 import type { ComponentFixture } from '@angular/core/testing';
 import { TestBed } from '@angular/core/testing';
 import { type Diagram, type PathStep, serializeDiagram, serializeDiagramJson } from '@ariadne/core';
@@ -95,6 +95,7 @@ class Host {
   readonly walks: string[][] = [];
   readonly resolved: string[] = [];
   readonly requested: SagaEventRequestDetail[] = [];
+  readonly saga = viewChild.required(AriadneSaga);
 }
 
 type Element = HTMLElement & { shadowRoot: ShadowRoot };
@@ -376,6 +377,24 @@ describe('AriadneSaga', () => {
     host.correlationId.set(null);
     await flush(fixture);
     expect(el.hasAttribute('correlation-id')).toBe(false);
+  });
+
+  it('settle() releases a requested event, so a click emits eventRequested again', async () => {
+    const { fixture, host, el } = await create();
+    host.source.set(yaml);
+    host.features.set(['events']);
+    host.path.set([{ event: 'OrderSubmitted' }]);
+    await flush(fixture);
+    const button = $(el, '.path-events button');
+    button.click();
+    button.click();
+    expect(host.requested).toHaveLength(1);
+    expect(button.getAttribute('aria-busy')).toBe('true');
+    host.saga().settle();
+    expect(button.hasAttribute('aria-busy')).toBe(false);
+    button.click();
+    expect(host.requested).toHaveLength(2);
+    host.saga().settle();
   });
 
   it('emits selected and walkthroughChanged', async () => {

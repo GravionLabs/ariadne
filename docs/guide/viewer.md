@@ -57,6 +57,10 @@ Your app does, and it has to:
 4. **Check the state again.** The instance may have moved on since the path was loaded: read its current state and
    compare it with `detail.state` before you send.
 5. **Publish with your own authorization and audit**: who may continue which saga, and a record of who did.
+6. **Answer the viewer.** The clicked button waits for you (it is pending, the other event buttons are disabled,
+   and further clicks raise nothing). Set the new `path` after you sent; when you reject the request (the state
+   moved on, the operator cancelled), call `saga.settle()` (in Angular: `settle()` of the `AriadneSaga` component)
+   to offer the events again. Without an answer the buttons are released after 10 seconds.
 
 Which events are offered: only those that come **from outside** in the current state, including those of
 **DuringAny**. Never offered are events the saga publishes itself (it would be sending them to itself), scheduled

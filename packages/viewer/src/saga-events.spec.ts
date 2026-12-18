@@ -1,5 +1,10 @@
 import { Diagram, serializeDiagram } from '@ariadne/core';
-import { AriadneSagaElement, defineAriadneSaga, SagaEventRequestDetail } from './saga-element';
+import {
+  AriadneSagaElement,
+  defineAriadneSaga,
+  PENDING_TIMEOUT_MS,
+  SagaEventRequestDetail,
+} from './saga-element';
 
 // Charging payment offers PaymentCharged and PaymentFailed (two guarded ways) from outside, Cancel
 // through the Any node, and reacts to PaymentChecked, which the saga publishes itself.
@@ -185,5 +190,113 @@ describe('events of the current state', () => {
     element.addEventListener('select', () => selects++);
     actions(element)[0].click();
     expect(selects).toBe(0);
+  });
+});
+
+describe('a requested event waits for the host', () => {
+  const requests = (element: AriadneSagaElement) => {
+    const events: string[] = [];
+    element.addEventListener('eventrequested', (e) =>
+      events.push((e as CustomEvent<SagaEventRequestDetail>).detail.event),
+    );
+    return events;
+  };
+  const pending = (element: AriadneSagaElement) =>
+    actions(element).map((b) => [
+      b.dataset['event'],
+      b.getAttribute('aria-busy'),
+      b.hasAttribute('data-pending'),
+      b.disabled,
+      b.getAttribute('part'),
+    ]);
+  const idle = [
+    ['PaymentCharged', null, false, false, 'button event'],
+    ['PaymentFailed', null, false, false, 'button event'],
+    ['Cancel', null, false, false, 'button event'],
+  ];
+
+  afterEach(() => vi.useRealTimers());
+
+  it('marks the clicked button pending and disables the others', async () => {
+    const element = await open();
+    element.path = charging;
+    actions(element)[1].click();
+    expect(pending(element)).toEqual([
+      ['PaymentCharged', null, false, true, 'button event'],
+      ['PaymentFailed', 'true', true, false, 'button event pending'],
+      ['Cancel', null, false, true, 'button event'],
+    ]);
+  });
+
+  it('raises no second eventrequested while one is pending', async () => {
+    const element = await open();
+    element.path = charging;
+    const events = requests(element);
+    actions(element)[0].click();
+    actions(element)[0].click();
+    actions(element)[2].click(); // disabled: a real click does nothing; a scripted one is ignored
+    expect(events).toEqual(['PaymentCharged']);
+  });
+
+  it('offers the events of a new path without anything pending', async () => {
+    const element = await open();
+    element.path = charging;
+    actions(element)[0].click();
+    element.path = [{ event: 'OrderSubmitted' }];
+    expect(offered(element)).toEqual(['StockReserved']);
+    expect(actions(element)[0].hasAttribute('data-pending')).toBe(false);
+    const events = requests(element);
+    actions(element)[0].click();
+    expect(events).toEqual(['StockReserved']);
+  });
+
+  it('is released by a new correlation id', async () => {
+    const element = await open();
+    element.path = charging;
+    actions(element)[0].click();
+    element.correlationId = 'order-8';
+    expect(pending(element)).toEqual(idle);
+  });
+
+  it('is released by settle(), and a click raises again', async () => {
+    const element = await open();
+    element.path = charging;
+    const events = requests(element);
+    actions(element)[0].click();
+    element.settle();
+    expect(pending(element)).toEqual(idle);
+    actions(element)[0].click();
+    expect(events).toEqual(['PaymentCharged', 'PaymentCharged']);
+    element.settle();
+    element.settle(); // nothing pending: does nothing
+    expect(pending(element)).toEqual(idle);
+  });
+
+  it('is released after the timeout', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const element = await open();
+    element.path = charging;
+    actions(element)[0].click();
+    vi.advanceTimersByTime(PENDING_TIMEOUT_MS - 1);
+    expect(actions(element)[0].hasAttribute('data-pending')).toBe(true);
+    vi.advanceTimersByTime(1);
+    expect(pending(element)).toEqual(idle);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('leaves no timer behind: a new path, settle() and a removed element clear it', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const element = await open();
+    element.path = charging;
+    actions(element)[0].click();
+    expect(vi.getTimerCount()).toBe(1);
+    element.path = charging;
+    expect(vi.getTimerCount()).toBe(0);
+    actions(element)[0].click();
+    element.settle();
+    expect(vi.getTimerCount()).toBe(0);
+    actions(element)[0].click();
+    element.remove();
+    expect(vi.getTimerCount()).toBe(0);
   });
 });

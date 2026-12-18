@@ -397,11 +397,13 @@
           </li>
           <li>
             <strong>A click raises <code>eventrequested</code></strong>
-            Its detail names the event, message type, correlation and correlation id.
+            Its detail names the event, message type, correlation and correlation id; the button
+            waits for the host meanwhile.
           </li>
           <li>
             <strong>The host decides</strong>
-            It checks the state again, publishes on its own bus and sets the new <code>path</code>.
+            It checks the state again, publishes on its own bus and sets the new <code>path</code>,
+            or calls <code>settle()</code> when it rejects the request.
           </li>
         </ol>
         <pre><code>&lt;ariadne-saga src="order.saga.yaml" features="events" correlation-id="order-42"&gt;&lt;/ariadne-saga&gt;
@@ -409,7 +411,8 @@
 viewer.path = instance.history;           // the steps so far, e.g. [&#123; event: 'OrderSubmitted' &#125;]
 viewer.addEventListener('eventrequested', async (e) =&gt; &#123;
   const &#123; event, messageType, correlationId, state &#125; = e.detail;
-  await bus.publishIfStillIn(state.id, messageType, &#123; orderId: correlationId &#125;);
+  const sent = await bus.publishIfStillIn(state.id, messageType, &#123; orderId: correlationId &#125;);
+  if (!sent) return viewer.settle(); // rejected: offer the events again
   viewer.path = [...viewer.path, &#123; event, at: new Date().toISOString() &#125;];
 &#125;);</code></pre>
         <div class="continue">
@@ -651,6 +654,7 @@ edges:
         if (host.changed.checked || state.id !== stateId) {
           host.changed.checked = false;
           addLog('rejected', `rejected ${event}: ${correlationId} is no longer in ${state.name}`);
+          continued.settle(); // no new path: offer the events again
           return;
         }
         // 2. Publish: a real host sends `messageType` with the correlation id on its own bus.
