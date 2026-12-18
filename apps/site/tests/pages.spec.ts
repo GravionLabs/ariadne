@@ -23,6 +23,7 @@ const BUILT = [
   'guide/import-and-generate.html',
   'guide/index.html',
   'guide/modelling.html',
+  'guide/reading.html',
   'guide/sagas-from-rest-api.html',
   'guide/shortcuts.html',
   'guide/viewer.html',
@@ -118,7 +119,10 @@ describe('the built site', () => {
     expect(home).toContain('<title>Ariadne</title>');
     expect(home).toContain('Diagrams for MassTransit sagas');
     expect(home).toContain(`src="${base}logo.svg" alt="The Ariadne logo"`);
-    expect(home.match(/class="VPFeature"/g)).toHaveLength(4);
+    // Each card leads into the guide, the walkthrough and the path among them.
+    expect(home.match(/class="VPFeature"/g)).toHaveLength(8);
+    expect(home).toContain(`href="${base}guide/reading#walkthrough-step-through-the-saga"`);
+    expect(home).toContain(`href="${base}guide/reading#path-what-a-saga-instance-really-did"`);
     for (const link of ['guide', 'app/', 'viewer/', 'specs/diagram-format']) {
       expect(home).toContain(`href="${base}${link}"`);
     }
