@@ -91,6 +91,11 @@ export class AriadneSaga {
   /** With the feature `events`: the user picked an event to send. Ariadne sends nothing; the host does. */
   readonly eventRequested = output<SagaEventRequestDetail>();
 
+  /** After a rejected request (no new `path`): offer the events again. */
+  settle(): void {
+    if (this.browser) this.element.settle();
+  }
+
   constructor() {
     if (!this.browser) return;
     const el = this.element;

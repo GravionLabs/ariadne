@@ -262,6 +262,8 @@ export const STYLES = `
 }
 .path-info .path-events button:hover { border-color: var(--ariadne-line, #868ea3); }
 .path-info .path-events button:focus-visible { outline: 2px solid var(--ariadne-focus); outline-offset: 1px; }
+.path-info .path-events button[data-pending] { border-color: var(--ariadne-focus); cursor: progress; }
+.path-info .path-events button:disabled { opacity: 0.5; cursor: default; }
 .path-info .path-events .event { font-weight: 600; }
 .path-info .path-events .to { color: var(--ariadne-text-subtle, #676c81); }
 `;

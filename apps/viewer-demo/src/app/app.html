@@ -8,8 +8,8 @@
     <h2 id="continuing-title">Continuing an instance: the viewer offers, this app sends</h2>
     <p>
       Click an event under the path. The viewer emits <code>eventRequested</code>; this app plays
-      the host: it checks the state again, “publishes” and sets the new <code>path</code>. Nothing
-      leaves the page.
+      the host: it checks the state again, “publishes” and sets the new <code>path</code>, or calls
+      <code>settle()</code> when it rejects the request. Nothing leaves the page.
     </p>
     <div class="continue">
       <ariadne-saga
