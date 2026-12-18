@@ -1,5 +1,5 @@
 import { contrastFailures, type ContrastPair } from '@ariadne/core/testing';
-import { DARK } from './styles';
+import { DARK, STYLES } from './styles';
 
 describe('the dark colours of the viewer (WCAG 2.2 AA)', () => {
   /** `--ariadne-text: #e8eaf0;` and the rest of the block. */
@@ -60,5 +60,29 @@ describe('the dark colours of the viewer (WCAG 2.2 AA)', () => {
       (n) => !covered.has(n) && n !== 'color-scheme' && n !== 'border',
     );
     expect(unchecked).toEqual([]);
+  });
+});
+
+describe('the path badges (WCAG 2.2 AA, 1.4.3)', () => {
+  /** The badge text (`--ariadne-on-path`) on the pill: the path colour, or the fault colour for `!`. */
+  const pairs: ContrastPair[] = [
+    ['on-path', 'path', 4.5],
+    ['on-path', 'fault', 4.5],
+  ];
+  const token = (block: string, name: string) =>
+    new RegExp(`--ariadne-${name}:\\s*(#[0-9a-f]{6});`).exec(block)![1];
+
+  it('has enough contrast in light: the :host colours and the fallbacks of marks.ts', () => {
+    const host = /:host \{[^}]*\}/.exec(STYLES)![0];
+    const light = { path: token(host, 'path'), 'on-path': '#ffffff', fault: '#dc2626' };
+    expect(light.path).toBe('#2563eb');
+    expect(contrastFailures('badge light', light, pairs)).toEqual([]);
+  });
+
+  it('has enough contrast in dark', () => {
+    const dark = Object.fromEntries(
+      ['path', 'on-path', 'fault'].map((name) => [name, token(DARK, name)]),
+    );
+    expect(contrastFailures('badge dark', dark, pairs)).toEqual([]);
   });
 });

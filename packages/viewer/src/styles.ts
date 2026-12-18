@@ -214,6 +214,7 @@ export const STYLES = `
 [data-emphasis] { filter: drop-shadow(0 0 4px var(--ariadne-emphasis)); }
 [data-walk] { filter: drop-shadow(0 0 3px var(--ariadne-start, #22c55e)); }
 [data-walk='current'] { filter: drop-shadow(0 0 5px var(--ariadne-start, #22c55e)); }
+[data-path-badge] { transform-box: fill-box; transform-origin: center; scale: var(--ariadne-unscale, 1); }
 [data-path] { filter: drop-shadow(0 0 3px var(--ariadne-path, #2563eb)); }
 [data-path='current'] { filter: drop-shadow(0 0 6px var(--ariadne-path, #2563eb)); }
 [data-path='finished'] { filter: drop-shadow(0 0 6px var(--ariadne-start, #22c55e)); }
