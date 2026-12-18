@@ -20,5 +20,6 @@ jobs:
       - uses: GravionLabs/ci/node/setup@v1
         with:
           package-manager: pnpm
-      # No install of the repository: the validator is a one-off tool.
-      - run: pnpm dlx --package renovate renovate-config-validator --strict
+      # No install of the repository: the validator is a one-off tool. pnpm builds no dependency unless
+      # allowed; Renovate needs the native build of re2 (without it: "Cannot find module './build/Release/re2.node'").
+      - run: pnpm dlx --allow-build=re2 --package renovate renovate-config-validator --strict
