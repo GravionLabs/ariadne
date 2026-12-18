@@ -17,6 +17,7 @@ import type {
   ResolvedPath,
   SagaEmphasis,
   SagaErrorDetail,
+  SagaEventRequestDetail,
   SagaLoadDetail,
   SagaSelectDetail,
   SagaSelection,
@@ -62,7 +63,7 @@ export class AriadneSaga {
   /** Overrides the direction of the file. */
   readonly direction = input<ViewerDirection>();
   readonly theme = input<ViewerTheme>();
-  /** Opt-in extras: `walkthrough`, `messages`, `problems`. */
+  /** Opt-in extras: `walkthrough`, `messages`, `problems`, `events`. */
   readonly features = input<readonly ViewerFeature[]>();
   /** States (id or name) and transitions (id) to pick out, e.g. where a running instance is. */
   readonly emphasis = input<SagaEmphasis | null>();
@@ -74,6 +75,8 @@ export class AriadneSaga {
   readonly showUntaken = input(false, { transform: booleanAttribute });
   /** Where the path is shown: on the diagram (the default), as a timeline under it, or both. */
   readonly pathView = input<PathView>('diagram');
+  /** The instance's correlation id; only passed on in `eventRequested`. */
+  readonly correlationId = input<string | null>();
 
   /** The saga was read and drawn. */
   readonly loaded = output<SagaLoadDetail>();
@@ -85,6 +88,8 @@ export class AriadneSaga {
   readonly walkthroughChanged = output<SagaWalkDetail>();
   /** The `path` was resolved against the diagram: the transitions and the problems found. */
   readonly pathResolved = output<ResolvedPath>();
+  /** With the feature `events`: the user picked an event to send. Ariadne sends nothing; the host does. */
+  readonly eventRequested = output<SagaEventRequestDetail>();
 
   constructor() {
     if (!this.browser) return;
@@ -96,6 +101,7 @@ export class AriadneSaga {
     forward('select', (d: SagaSelectDetail) => this.selected.emit(d));
     forward('walkthrough', (d: SagaWalkDetail) => this.walkthroughChanged.emit(d));
     forward('pathresolved', (d: ResolvedPath) => this.pathResolved.emit(d));
+    forward('eventrequested', (d: SagaEventRequestDetail) => this.eventRequested.emit(d));
 
     effect(() => (el.direction = this.direction() ?? null));
     effect(() => (el.theme = this.theme() ?? null));
@@ -108,6 +114,7 @@ export class AriadneSaga {
     effect(() => (el.path = this.path() ?? null));
     effect(() => (el.showUntaken = this.showUntaken()));
     effect(() => (el.pathView = this.pathView()));
+    effect(() => (el.correlationId = this.correlationId() ?? null));
 
     effect(() => (el.diagram = this.diagram() ?? null));
 

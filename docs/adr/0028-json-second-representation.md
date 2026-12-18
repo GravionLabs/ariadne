@@ -1,6 +1,6 @@
 # ADR 0028: JSON as a second representation of a diagram
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-15
 - Issues: #493, #492, #502
 - Amends: [ADR 0002](0002-yaml-files-and-file-storage.md)

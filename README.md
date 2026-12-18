@@ -183,8 +183,7 @@ Decisions are recorded as ADRs: [the foundations](docs/adr/0001-flow-editor-foun
 Work is tracked on the [project board](https://github.com/users/GravionLabs/projects/11) as Epic → Feature → PBI → Task, with GitHub sub-issues.
 
 - **[v1.0 Web](https://github.com/GravionLabs/ariadne/milestone/2)**: a self-hosted web app. Import a saga from C# and generate C# from a diagram (all in TypeScript), exports (Mermaid, SVG, PNG, Markdown), validation, a dark theme, a TypeScript monorepo with a CLI, and a container for self-hosting.
-- **[v1.1 VS Code](https://github.com/GravionLabs/ariadne/milestone/1)**: the VS Code extension: diagrams next to the code, import and generate C#, drift in the Problems panel, exports and a Markdown preview. Installed from the `.vsix` on the release; publishing to the Marketplace and Open VSX is planned.
-- A Tauri desktop shell is possible, as native features sit behind interfaces, but it is on hold.
+- **[v1.1 VS Code](https://github.com/GravionLabs/ariadne/milestone/1)**: the VS Code extension: diagrams next to the code, import and generate C#, drift in the Problems panel, exports and a Markdown preview. Published to the VS Code Marketplace and Open VSX.
 
 ## Contributing
 

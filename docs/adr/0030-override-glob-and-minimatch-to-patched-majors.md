@@ -1,6 +1,6 @@
 # ADR 0030: Override glob and minimatch to the patched majors
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-15
 - Issues: #545
 - Builds on: [ADR 0019](0019-dependency-updates-and-supply-chain.md), [ADR 0029](0029-pin-vitepress-vite-to-6-4-by-override.md)

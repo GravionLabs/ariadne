@@ -42,8 +42,9 @@ File System Access API) and later inside a Tauri 2 shell (native dialogs and fil
 
 ## Consequences
 
-- The web build works without Tauri. The Tauri shell (#39/#40) only has to provide another
-  `FileStorage` implementation and bind it at bootstrap.
+- The web build works without a native host. Another host only has to provide another `FileStorage`
+  implementation and bind it at bootstrap. (The Tauri shell, #39/#40, planned as one, is dropped:
+  2026-12-18, #221 closed.)
 - In browsers without the File System Access API (Firefox, Safari), "Save" downloads a new copy each
   time instead of overwriting the opened file.
 - Format changes require bumping `version` and adding a migration in the parser.

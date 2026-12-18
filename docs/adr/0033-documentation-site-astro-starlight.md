@@ -1,6 +1,6 @@
 # ADR 0033: The documentation site: Astro Starlight with the Helix theme
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-14
 - Issues: #673, #675
 - Amends: [ADR 0020](0020-documentation-site.md) (the generator)

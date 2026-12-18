@@ -36,7 +36,7 @@ The [README](README.md#project-layout) describes each of them. The rules that ke
 - packages never import from `apps/`;
 - `@ariadne/core` has no framework dependency;
 - native features (opening and saving files) go behind the `FileStorage` interface, so the web
-  build works without Tauri or VS Code.
+  build works without VS Code.
 
 ## Scripts
 

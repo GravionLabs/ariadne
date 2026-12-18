@@ -7,6 +7,8 @@ export type {
   Diagram,
   DiagramEdge,
   DiagramNode,
+  OfferedEvent,
+  OfferedTransition,
   PathProblem,
   PathStep,
   ResolvedPath,
