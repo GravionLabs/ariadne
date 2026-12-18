@@ -3,17 +3,37 @@
 Ariadne draws MassTransit saga state machines, keeps them in git as small YAML files, and converts between the
 diagram and C#. It documents a saga; it never runs one.
 
+## What Ariadne can do
+
+| You want to …                                                      | Use                                                                                       |
+| ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------- |
+| Draw a saga: states, events, activities, requests, timeouts, joins | the [editor](getting-started.md), [modelling](modelling.md)                               |
+| Step through it event by event, "what happens if …?"               | [**Walkthrough**](reading.md#walkthrough-step-through-the-saga)                           |
+| See what one running or failed instance really did                 | [**Path**](reading.md#path-what-a-saga-instance-really-did), on the diagram or a timeline |
+| List the commands and events and who sends or reacts to them       | [**Messages**](reading.md#messages-the-commands-and-events-of-the-saga)                   |
+| Find modelling mistakes, also in CI                                | [**Problems**](reading.md#problems-is-the-diagram-sound) and `ariadne lint`               |
+| Turn existing C# into a diagram, or a diagram into C#              | [Import and generate](import-and-generate.md), `ariadne import` / `generate`              |
+| Know when diagram and code drift apart                             | `ariadne diff`, drift in [VS Code](vscode.md)                                             |
+| Put a saga into docs, a wiki or a pull request                     | [Exports](exports.md): SVG, PNG, Mermaid, Markdown                                        |
+| Work next to the code                                              | [VS Code extension](vscode.md)                                                            |
+| Show a saga, or an instance's path, in your own app                | [The viewer](viewer.md), [sagas from a REST API](sagas-from-rest-api.md)                  |
+| Let a coding agent draw and check sagas                            | [Coding agents](agents.md)                                                                |
+
+## The guide
+
 1. [Getting started](getting-started.md): open the editor, load a sample, save a file.
 2. [Modelling sagas](modelling.md): states, transitions, events, activities, external events, compensation.
-3. [Import and generate C#](import-and-generate.md): from code to a diagram, from a diagram to code, and checking
+3. [Read a saga](reading.md): step through it (walkthrough), draw what an instance really did (path), its messages
+   and its problems.
+4. [Import and generate C#](import-and-generate.md): from code to a diagram, from a diagram to code, and checking
    that they still agree.
-4. [Exports](exports.md): images, Mermaid and a Markdown page.
-5. [Keyboard shortcuts](shortcuts.md).
-6. [Ariadne in VS Code](vscode.md): install the extension from a release and work next to the code.
-7. [Show a saga in your own app](viewer.md): the `<ariadne-saga>` viewer for web and Angular apps.
-8. [Sagas from a REST API](sagas-from-rest-api.md): draw the sagas a backend returns as JSON, and keep a response as YAML.
-9. [Accessibility](accessibility.md): what is checked, what is not, and what is known not to work.
-10. [Coding agents](agents.md): let an AI coding agent check, draw and convert sagas with a skill.
+5. [Exports](exports.md): images, Mermaid and a Markdown page.
+6. [Keyboard shortcuts](shortcuts.md).
+7. [Ariadne in VS Code](vscode.md): install the extension from a release and work next to the code.
+8. [Show a saga in your own app](viewer.md): the `<ariadne-saga>` viewer for web and Angular apps.
+9. [Sagas from a REST API](sagas-from-rest-api.md): draw the sagas a backend returns as JSON, and keep a response as YAML.
+10. [Accessibility](accessibility.md): what is checked, what is not, and what is known not to work.
+11. [Coding agents](agents.md): let an AI coding agent check, draw and convert sagas with a skill.
 
 Operators: [self-hosting](../self-hosting.md). The file format: [diagram-format.md](../specs/diagram-format.md).
 
