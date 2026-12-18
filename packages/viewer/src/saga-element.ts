@@ -339,7 +339,8 @@ export class AriadneSagaElement extends Base {
       this.#resize = new ResizeObserver(() => {
         if (this.#svg && !this.#moved) this.fit();
       });
-      this.#resize.observe(this.#viewport);
+      for (const target of [this.#viewport, this.#tabs, this.#pathInfo])
+        this.#resize.observe(target);
     }
     this.#schedule();
   }
@@ -396,10 +397,20 @@ export class AriadneSagaElement extends Base {
     this.#zoom(1 / ZOOM_STEP);
   }
 
-  /** Shows the whole diagram, centred. */
+  /** Shows the whole diagram, centred in the room the tabs, the path panel and the zoom buttons leave. */
   fit(): void {
     this.#moved = false;
-    this.#setView(fitView(this.#content(), this.#extent()));
+    const frame = this.#viewport.getBoundingClientRect();
+    const insets = { top: 0, bottom: 0 };
+    for (const overlay of this.shadowRoot!.querySelectorAll('.tabs, .path-info, .toolbar')) {
+      const box = overlay.getBoundingClientRect();
+      if (!box.height) continue;
+      // An overlay in the upper half takes a band at the top, one in the lower half at the bottom.
+      if (box.top - frame.top < frame.bottom - box.bottom) {
+        insets.top = Math.max(insets.top, box.bottom - frame.top);
+      } else insets.bottom = Math.max(insets.bottom, frame.bottom - box.top);
+    }
+    this.#setView(fitView(this.#content(), this.#extent(), 16, insets));
   }
 
   #hostStatus(status: { message: string; state: 'loading' | 'error' }): void {

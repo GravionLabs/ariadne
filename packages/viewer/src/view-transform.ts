@@ -20,22 +20,40 @@ export const PAN_STEP = 60;
 
 const clamp = (scale: number) => Math.min(MAX_SCALE, Math.max(MIN_SCALE, scale));
 
-/** The whole diagram, centred, and never larger than its real size. */
-export function fitView(content: Extent, viewport: Extent, padding = 16): View {
+/** Room the overlays take at the viewport's edges, in the viewer's pixels. */
+export interface Insets {
+  top?: number;
+  right?: number;
+  bottom?: number;
+  left?: number;
+}
+
+/**
+ * The whole diagram, centred in the viewport minus `insets`, and never larger than its real size.
+ * The insets of an axis never take more than half of it.
+ */
+export function fitView(
+  content: Extent,
+  viewport: Extent,
+  padding = 16,
+  insets: Insets = {},
+): View {
   if (!content.width || !content.height || !viewport.width || !viewport.height) {
     return { scale: 1, x: 0, y: 0 };
   }
+  const room = (size: number, start = 0, end = 0) => {
+    const cut = Math.min(1, size / 2 / (start + end || 1));
+    return { start: start * cut, size: size - (start + end) * cut };
+  };
+  const h = room(viewport.width, insets.left, insets.right);
+  const v = room(viewport.height, insets.top, insets.bottom);
   const scale = clamp(
-    Math.min(
-      1,
-      (viewport.width - 2 * padding) / content.width,
-      (viewport.height - 2 * padding) / content.height,
-    ),
+    Math.min(1, (h.size - 2 * padding) / content.width, (v.size - 2 * padding) / content.height),
   );
   return {
     scale,
-    x: (viewport.width - content.width * scale) / 2,
-    y: (viewport.height - content.height * scale) / 2,
+    x: h.start + (h.size - content.width * scale) / 2,
+    y: v.start + (v.size - content.height * scale) / 2,
   };
 }
 

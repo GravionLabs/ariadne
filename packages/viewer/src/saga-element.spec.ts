@@ -331,6 +331,77 @@ describe('<ariadne-saga>', () => {
     });
   });
 
+  describe('fit and the overlays', () => {
+    // jsdom has no layout: the viewport is 600 x 320 at (0, 0), the overlays get stubbed boxes.
+    const box = (top: number, height: number) =>
+      ({ top, bottom: top + height, left: 10, right: 110, width: 100, height }) as DOMRect;
+    const layout = (element: AriadneSagaElement, boxes: Record<string, DOMRect>) => {
+      const viewport = root(element).querySelector<HTMLElement>('.viewport')!;
+      Object.defineProperty(viewport, 'clientWidth', { value: 600 });
+      Object.defineProperty(viewport, 'clientHeight', { value: 320 });
+      viewport.getBoundingClientRect = () => box(0, 320);
+      for (const [selector, rect] of Object.entries(boxes)) {
+        root(element).querySelector(selector)!.getBoundingClientRect = () => rect;
+      }
+    };
+    const view = (element: AriadneSagaElement) => {
+      const [, x, y, scale] = /translate\(([-\d.]+)px(?:, ([-\d.]+)px)?\) scale\(([\d.]+)\)/.exec(
+        transform(element),
+      )!;
+      return { x: +x, y: +(y ?? 0), scale: +scale };
+    };
+    let resized: () => void;
+    beforeEach(() => {
+      vi.stubGlobal(
+        'ResizeObserver',
+        class {
+          constructor(callback: () => void) {
+            resized = callback;
+          }
+          observe() {}
+          disconnect() {}
+        },
+      );
+    });
+
+    it('keeps the diagram between the tabs and the path panel', async () => {
+      const element = create({ source: yaml });
+      await next(element, 'load');
+      layout(element, { '.tabs': box(10, 30), '.path-info': box(250, 60) });
+      element.fit();
+      const { y, scale } = view(element);
+      const svg = root(element).querySelector('svg')!;
+      const height = Number(svg.getAttribute('height')) * scale;
+      expect(y).toBeGreaterThanOrEqual(40);
+      expect(y + height).toBeLessThanOrEqual(250);
+    });
+
+    it('fits again when a panel changes, until the user moved the view', async () => {
+      const element = create({ source: yaml });
+      await next(element, 'load');
+      const panel = box(250, 60);
+      layout(element, { '.path-info': panel });
+      element.fit();
+      const fitted = transform(element);
+      Object.assign(panel, box(150, 160));
+      resized();
+      expect(transform(element)).not.toBe(fitted);
+
+      const viewport = root(element).querySelector('.viewport')!;
+      const pointer = (type: string, x: number) =>
+        viewport.dispatchEvent(
+          new MouseEvent(type, { clientX: x, clientY: 0, button: 0, bubbles: true }),
+        );
+      pointer('pointerdown', 10);
+      pointer('pointermove', 40);
+      pointer('pointerup', 40);
+      const panned = transform(element);
+      Object.assign(panel, box(250, 60));
+      resized();
+      expect(transform(element)).toBe(panned);
+    });
+  });
+
   describe('accessibility', () => {
     it("labels the diagram with the saga's name", async () => {
       const element = create({ source: yaml });
