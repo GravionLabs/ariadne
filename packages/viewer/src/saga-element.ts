@@ -5,6 +5,8 @@ import {
   eventLabel,
   Finding,
   MessageEntry,
+  OfferedEvent,
+  offeredEvents,
   PathStep,
   ResolvedPath,
   resolvePath,
@@ -14,7 +16,8 @@ import {
   Direction,
 } from '@ariadne/core';
 import { renderDiagramSvg, renderTimelineSvg, SvgExport } from '@ariadne/export';
-import { FEATURES, parseFeatures, ViewerFeature } from './features';
+import { h } from './dom';
+import { PANEL_FEATURES, PanelFeature, parseFeatures, ViewerFeature } from './features';
 import { applyMarks, drawPath, Marks, SagaEmphasis, SagaSelection } from './marks';
 import { messagesPanel, Panel, problemsPanel, SagaWalk, walkthroughPanel } from './panels';
 import {
@@ -46,6 +49,16 @@ export type PathView = 'diagram' | 'timeline' | 'both';
 export type SagaPathDetail = ResolvedPath;
 /** The `walkthrough` event: the path of the walkthrough after each step. */
 export type SagaWalkDetail = SagaWalk;
+/**
+ * The `eventrequested` event: the user picked an event to send to the instance (feature `events`).
+ * The viewer sends nothing: the host builds the message, checks the state again and publishes it.
+ */
+export type SagaEventRequestDetail = OfferedEvent & {
+  /** The `correlation-id` the host set; `null` when it set none. */
+  correlationId: string | null;
+  /** The state the instance is in, as the resolved path says. */
+  state: { id: string; name: string };
+};
 
 /** Without a DOM (server-side rendering) the module still loads; the element just cannot exist. */
 const Base: typeof HTMLElement =
@@ -71,7 +84,9 @@ const inOverlay = (event: Event) =>
  *   `error` of kind `network` with the `status`;
  * - `direction`: `top-bottom`, `bottom-top`, `left-right` or `right-left`, overriding the file's;
  * - `theme`: `light`, `dark` or `auto` (the default; follows `prefers-color-scheme`);
- * - `features`: any of `walkthrough`, `messages`, `problems`, each with its panel (read-only);
+ * - `features`: any of `walkthrough`, `messages`, `problems`, each with its panel (read-only), and
+ *   `events`: the events the instance's current state can be sent from outside, offered with the path;
+ * - `correlation-id`: the instance's correlation id, passed on in `eventrequested` and nothing else;
  * - `emphasis` (property): states (id or name) and transitions (id) to pick out, e.g. where a running
  *   saga instance is; `selection` (property): the picked state or transition.
  *
@@ -80,7 +95,7 @@ const inOverlay = (event: Event) =>
  *   `path-view` (`diagram`, the default; `timeline`; `both`) shows it on the diagram, as a timeline of the
  *   states and steps left to right under it, or both.
  *
- * Events `load`, `error`, `select`, `walkthrough` and `pathresolved`; they bubble.
+ * Events `load`, `error`, `select`, `walkthrough`, `pathresolved` and `eventrequested`; they bubble.
  */
 export class AriadneSagaElement extends Base {
   static readonly observedAttributes = [
@@ -92,6 +107,7 @@ export class AriadneSagaElement extends Base {
     'features',
     'show-untaken',
     'path-view',
+    'correlation-id',
   ];
 
   readonly #id = `ariadne-${++instances}-`;
@@ -104,6 +120,7 @@ export class AriadneSagaElement extends Base {
   readonly #tabs: HTMLElement;
   readonly #panels: HTMLElement;
   readonly #pathInfo: HTMLElement;
+  readonly #pathStatus: HTMLElement;
   readonly #timeline: HTMLElement;
 
   #diagram?: Diagram;
@@ -126,7 +143,7 @@ export class AriadneSagaElement extends Base {
   #walk: SagaWalk | null = null;
   #message: MessageEntry | null = null;
   #findings: Finding[] = [];
-  #open: ViewerFeature | null = null;
+  #open: PanelFeature | null = null;
   #panel?: Panel;
   #resize?: ResizeObserver;
 
@@ -140,7 +157,7 @@ export class AriadneSagaElement extends Base {
     <div class="stage" part="diagram"></div>
     <div class="tabs" part="tabs" role="toolbar" aria-label="Views" hidden></div>
     <div class="panels" part="panels"></div>
-    <div class="path-info" part="path-info" role="status" hidden></div>
+    <div class="path-info" part="path-info" hidden><div class="path-status" role="status"></div></div>
     <div class="toolbar" part="toolbar" role="toolbar" aria-label="Zoom">
       <button type="button" part="button" data-action="zoom-in" aria-label="Zoom in" title="Zoom in">+</button>
       <button type="button" part="button" data-action="zoom-out" aria-label="Zoom out" title="Zoom out">−</button>
@@ -160,6 +177,7 @@ export class AriadneSagaElement extends Base {
     this.#tabs = find('.tabs');
     this.#panels = find('.panels');
     this.#pathInfo = find('.path-info');
+    this.#pathStatus = find('.path-status');
     this.#timeline = find('.timeline');
     this.#listen(root);
   }
@@ -223,7 +241,7 @@ export class AriadneSagaElement extends Base {
     this.#reflect('theme', value);
   }
 
-  /** Which extras are on: `walkthrough`, `messages`, `problems`. */
+  /** Which extras are on: `walkthrough`, `messages`, `problems`, `events`. */
   get features(): ViewerFeature[] {
     return parseFeatures(this.getAttribute('features'));
   }
@@ -262,6 +280,14 @@ export class AriadneSagaElement extends Base {
   set path(value: readonly PathStep[] | null) {
     this.#path = value;
     this.#resolvePath();
+  }
+
+  /** The instance's correlation id (attribute `correlation-id`); only passed on in `eventrequested`. */
+  get correlationId(): string | null {
+    return this.getAttribute('correlation-id');
+  }
+  set correlationId(value: string | null) {
+    this.#reflect('correlation-id', value);
   }
 
   /** Keep what the path did not take at full strength (attribute `show-untaken`). */
@@ -322,9 +348,10 @@ export class AriadneSagaElement extends Base {
     if (before === after || !this.isConnected) return;
     if (name === 'features') {
       this.#setupFeatures();
+      this.#describePath(this.#resolved);
       return;
     }
-    if (name === 'theme') return;
+    if (name === 'theme' || name === 'correlation-id') return;
     if (name === 'show-untaken') {
       this.#mark();
       return;
@@ -472,7 +499,10 @@ export class AriadneSagaElement extends Base {
     this.toggleAttribute('aria-busy', state === 'loading');
   }
 
-  #emit<T>(type: 'load' | 'error' | 'select' | 'walkthrough' | 'pathresolved', detail: T): void {
+  #emit<T>(
+    type: 'load' | 'error' | 'select' | 'walkthrough' | 'pathresolved' | 'eventrequested',
+    detail: T,
+  ): void {
     this.dispatchEvent(new CustomEvent<T>(type, { detail, bubbles: true, composed: true }));
   }
 
@@ -496,8 +526,8 @@ export class AriadneSagaElement extends Base {
     const features = this.#diagram ? this.features : [];
     this.#tabs.replaceChildren();
     this.#tabs.hidden = !features.length;
-    if (this.#open && !features.includes(this.#open)) this.#closePanel();
-    for (const feature of FEATURES.filter((f) => features.includes(f))) {
+    if (this.#open && !(features as string[]).includes(this.#open)) this.#closePanel();
+    for (const feature of PANEL_FEATURES.filter((f) => features.includes(f))) {
       const count = feature === 'problems' ? this.#findings.length : 0;
       const tab = document.createElement('button');
       tab.type = 'button';
@@ -512,7 +542,7 @@ export class AriadneSagaElement extends Base {
     this.#mark();
   }
 
-  #togglePanel(feature: ViewerFeature): void {
+  #togglePanel(feature: PanelFeature): void {
     if (this.#open === feature) this.#closePanel();
     else this.#openPanel(feature);
     this.#tabs
@@ -520,7 +550,7 @@ export class AriadneSagaElement extends Base {
       .forEach((t) => t.setAttribute('aria-pressed', String(t.dataset['feature'] === this.#open)));
   }
 
-  #openPanel(feature: ViewerFeature): void {
+  #openPanel(feature: PanelFeature): void {
     const diagram = this.#diagram;
     if (!diagram) return;
     this.#panels.replaceChildren();
@@ -635,17 +665,20 @@ export class AriadneSagaElement extends Base {
 
   #describePath(path: ResolvedPath | null): void {
     const info = this.#pathInfo;
-    info.replaceChildren();
+    const status = this.#pathStatus;
+    status.replaceChildren();
+    info.querySelector('.path-events')?.remove();
     info.hidden = !path;
-    if (!path || !this.#diagram) return;
-    const name = (id?: string) => this.#diagram!.nodes.find((n) => n.id === id)?.name ?? '';
+    const diagram = this.#diagram;
+    if (!path || !diagram) return;
+    const name = (id?: string) => diagram.nodes.find((n) => n.id === id)?.name ?? '';
     const taken = path.transitions.length;
     const summary = document.createElement('div');
     summary.className = 'summary';
     summary.textContent = path.finished
       ? `Finished in ${name(path.current)} after ${taken} step${taken === 1 ? '' : 's'}.`
       : `Now in ${name(path.current)} after ${taken} step${taken === 1 ? '' : 's'}.`;
-    info.append(summary);
+    status.append(summary);
     if (path.problems.length) {
       const list = document.createElement('ul');
       for (const problem of path.problems) {
@@ -653,8 +686,61 @@ export class AriadneSagaElement extends Base {
         item.textContent = problem.message;
         list.append(item);
       }
-      info.append(list);
+      status.append(list);
     }
+    const events = this.#offered(path);
+    if (events.length) info.append(this.#eventActions(path.current!, name(path.current), events));
+  }
+
+  /**
+   * The events to offer: those of the instance's current state, only with the feature `events` and only
+   * when the path resolved without problems (otherwise the viewer does not know where the instance is).
+   */
+  #offered(path: ResolvedPath): OfferedEvent[] {
+    if (!this.#diagram || !this.features.includes('events')) return [];
+    if (!path.current || path.finished || path.problems.length) return [];
+    return offeredEvents(this.#diagram, path.current);
+  }
+
+  /** One button per event; picking one raises `eventrequested`, nothing is sent. */
+  #eventActions(stateId: string, stateName: string, events: OfferedEvent[]): HTMLElement {
+    const list = h('ul', {});
+    for (const offered of events) {
+      const ways = offered.transitions.map(
+        (t) => `${t.targetName}${t.guard ? ` [${t.guard}]` : ''}`,
+      );
+      const button = h(
+        'button',
+        {
+          type: 'button',
+          part: 'button event',
+          'data-event': offered.event,
+          'aria-label': `Send ${offered.event}: to ${ways.join(' or ')}`,
+        },
+        h('span', { class: 'event' }, offered.event),
+        h('span', { class: 'to' }, `→ ${ways.join(' · ')}`),
+      );
+      button.addEventListener('click', () => {
+        const detail: SagaEventRequestDetail = {
+          ...offered,
+          correlationId: this.correlationId,
+          state: { id: stateId, name: stateName },
+        };
+        this.#emit('eventrequested', detail);
+      });
+      list.append(h('li', {}, button));
+    }
+    return h(
+      'div',
+      {
+        class: 'path-events',
+        part: 'events',
+        role: 'group',
+        'aria-label': `Events to send in ${stateName}`,
+      },
+      h('div', { class: 'hint' }, 'Send an event:'),
+      list,
+    );
   }
 
   /** Writes selection, emphasis, walkthrough, message and problem marks onto the SVG. */

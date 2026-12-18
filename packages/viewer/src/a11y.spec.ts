@@ -33,7 +33,7 @@ describe.each(['light', 'dark'])('<ariadne-saga> accessibility, %s theme', (them
   for (const [name, feature, label] of PANELS) {
     it(`has no serious axe findings: ${name}, with a path set`, async () => {
       const element = document.createElement('ariadne-saga') as AriadneSagaElement;
-      element.setAttribute('features', 'walkthrough messages problems');
+      element.setAttribute('features', 'walkthrough messages problems events');
       element.setAttribute('theme', theme);
       element.setAttribute('source', serializeDiagram(saga));
       const loaded = next(element, 'load');
@@ -50,6 +50,8 @@ describe.each(['light', 'dark'])('<ariadne-saga> accessibility, %s theme', (them
         expect(element.shadowRoot!.querySelectorAll('.panel')).toHaveLength(0);
       }
       expect(element.shadowRoot!.querySelectorAll('[data-node-id]').length).toBeGreaterThan(10);
+      // The events of the current state are offered (feature `events`), so axe checks them too.
+      expect(element.shadowRoot!.querySelectorAll('.path-events button').length).toBeGreaterThan(0);
       // axe reaches into the open shadow root by itself.
       expect(await axeFindings(element)).toEqual([]);
     });

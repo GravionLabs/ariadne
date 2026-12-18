@@ -9,6 +9,7 @@ import { type Diagram, type PathStep, serializeDiagram, serializeDiagramJson } f
 import type {
   SagaEmphasis,
   SagaErrorDetail,
+  SagaEventRequestDetail,
   SagaSelectDetail,
   ViewerFeature,
 } from '@ariadne/viewer';
@@ -65,11 +66,13 @@ const yaml = serializeDiagram(diagram);
       [emphasis]="emphasis()"
       [path]="path()"
       [showUntaken]="showUntaken()"
+      [correlationId]="correlationId()"
       (loaded)="loaded.push($event.diagram.name ?? '')"
       (failed)="failed.push($event)"
       (selected)="selected.push($event)"
       (walkthroughChanged)="walks.push($event.steps)"
       (pathResolved)="resolved.push($event.current ?? '')"
+      (eventRequested)="requested.push($event)"
     />
   `,
 })
@@ -85,11 +88,13 @@ class Host {
   readonly emphasis = signal<SagaEmphasis | null>(null);
   readonly path = signal<readonly PathStep[] | null>(null);
   readonly showUntaken = signal(false);
+  readonly correlationId = signal<string | null>(null);
   readonly loaded: string[] = [];
   readonly failed: SagaErrorDetail[] = [];
   readonly selected: SagaSelectDetail[] = [];
   readonly walks: string[][] = [];
   readonly resolved: string[] = [];
+  readonly requested: SagaEventRequestDetail[] = [];
 }
 
 type Element = HTMLElement & { shadowRoot: ShadowRoot };
@@ -349,6 +354,28 @@ describe('AriadneSaga', () => {
     await flush(fixture);
     expect(el.hasAttribute('theme')).toBe(false);
     expect(el.hasAttribute('show-untaken')).toBe(false);
+  });
+
+  it('passes correlationId on and emits eventRequested for an offered event', async () => {
+    const { fixture, host, el } = await create();
+    host.source.set(yaml);
+    host.features.set(['events']);
+    host.path.set([{ event: 'OrderSubmitted' }]);
+    host.correlationId.set('order-42');
+    await flush(fixture);
+    expect(el.getAttribute('correlation-id')).toBe('order-42');
+    $(el, '.path-events button').click();
+    expect(host.requested).toHaveLength(1);
+    expect(host.requested[0]).toMatchObject({
+      correlationId: 'order-42',
+      state: { id: 'reserving', name: 'Reserving stock' },
+      event: 'StockReserved',
+      messageType: 'StockReserved',
+      correlation: 'CorrelationId',
+    });
+    host.correlationId.set(null);
+    await flush(fixture);
+    expect(el.hasAttribute('correlation-id')).toBe(false);
   });
 
   it('emits selected and walkthroughChanged', async () => {
