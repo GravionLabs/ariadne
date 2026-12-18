@@ -3,92 +3,508 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
     <title>&lt;ariadne-saga&gt; demo</title>
     <script type="module" src="../ariadne-viewer.js"></script>
     <style>
+      /* The page follows the system theme; the viewers default to theme="auto" and follow it too. */
+      :root {
+        --page-bg: #f6f7f9;
+        --card-bg: #ffffff;
+        --text: #1f2328;
+        --muted: #59636e;
+        --border: #d8dee4;
+        --accent: #2563eb;
+        --accent-text: #ffffff;
+        --accent-soft: #e8f0fe;
+        --code-bg: #f1f3f5;
+        --ok: #1a7f37;
+        --warn: #b42318;
+        --radius: 10px;
+        --shadow: 0 1px 2px rgb(31 35 40 / 6%), 0 2px 8px rgb(31 35 40 / 4%);
+        color-scheme: light dark;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --page-bg: #0d1117;
+          --card-bg: #161b22;
+          --text: #e6edf3;
+          --muted: #9198a1;
+          --border: #30363d;
+          --accent: #4c8dff;
+          --accent-text: #0d1117;
+          --accent-soft: #1b2a44;
+          --code-bg: #0d1117;
+          --ok: #3fb950;
+          --warn: #ff7b72;
+          --shadow: none;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
       body {
-        font-family: system-ui, sans-serif;
-        max-width: 960px;
-        margin: 2rem auto;
-        padding: 0 1rem;
+        margin: 0;
+        background: var(--page-bg);
+        color: var(--text);
+        font:
+          15px/1.55 system-ui,
+          -apple-system,
+          'Segoe UI',
+          sans-serif;
+      }
+      header,
+      main {
+        max-width: 1100px;
+        margin: 0 auto;
+        padding: 0 1.25rem;
+      }
+      header {
+        padding-block: 2.5rem 1.5rem;
+      }
+      header h1 {
+        margin: 0 0 0.25rem;
+        font-size: 1.9rem;
+        letter-spacing: -0.01em;
+      }
+      header p {
+        margin: 0;
+        color: var(--muted);
+      }
+      nav {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+        margin-top: 1rem;
+      }
+      nav a {
+        padding: 0.25rem 0.7rem;
+        border: 1px solid var(--border);
+        border-radius: 999px;
+        background: var(--card-bg);
+        color: var(--text);
+        font-size: 0.85rem;
+        text-decoration: none;
+      }
+      nav a:hover {
+        border-color: var(--accent);
+        color: var(--accent);
+      }
+      section {
+        margin-bottom: 1.5rem;
+        padding: 1.25rem 1.25rem 1.5rem;
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        background: var(--card-bg);
+        box-shadow: var(--shadow);
+        scroll-margin-top: 1rem;
+      }
+      section > h2 {
+        margin: 0 0 0.35rem;
+        font-size: 1.2rem;
+      }
+      section > p {
+        margin: 0 0 0.9rem;
+        color: var(--muted);
+      }
+      code {
+        font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+        font-size: 0.85em;
+      }
+      :not(pre) > code {
+        padding: 0.1em 0.35em;
+        border-radius: 4px;
+        background: var(--code-bg);
+      }
+      pre {
+        overflow-x: auto;
+        margin: 0 0 1rem;
+        padding: 0.75rem 1rem;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        background: var(--code-bg);
+        font-size: 0.85rem;
+        line-height: 1.5;
       }
       ariadne-saga {
+        display: block;
         height: 480px;
-        margin-bottom: 2rem;
+        border-radius: 8px;
+      }
+      ariadne-saga + ariadne-saga {
+        margin-top: 1rem;
       }
       /* Theming: the element reads --ariadne-* custom properties. */
       ariadne-saga.branded {
         --ariadne-bg: #fffbeb;
         --ariadne-step: #b45309;
       }
+      .status {
+        margin: 0.75rem 0 0;
+        padding: 0.5rem 0.75rem;
+        border-left: 3px solid var(--accent);
+        border-radius: 4px;
+        background: var(--accent-soft);
+        font-size: 0.9rem;
+      }
+      .status:empty {
+        display: none;
+      }
+
+      /* Controls */
+      button,
+      select,
+      input[type='text'] {
+        font: inherit;
+        font-size: 0.9rem;
+        color: var(--text);
+      }
+      button {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+        padding: 0.4rem 0.9rem;
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        background: var(--card-bg);
+        cursor: pointer;
+        transition:
+          background 0.15s,
+          border-color 0.15s;
+      }
+      button:hover {
+        border-color: var(--accent);
+        background: var(--accent-soft);
+      }
+      button.primary {
+        border-color: var(--accent);
+        background: var(--accent);
+        color: var(--accent-text);
+      }
+      select,
+      input[type='text'] {
+        padding: 0.35rem 0.6rem;
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        background: var(--card-bg);
+      }
+      :is(button, select, input, a):focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
+      label {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        font-size: 0.9rem;
+      }
+      .toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.75rem 1.25rem;
+        margin-bottom: 1rem;
+      }
+
+      /* Continuing an instance: the steps, the viewer and the simulated host */
+      .steps {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        gap: 0.75rem;
+        margin: 0 0 1rem;
+        padding: 0;
+        list-style: none;
+        counter-reset: step;
+      }
+      .steps li {
+        position: relative;
+        padding: 0.65rem 0.75rem 0.65rem 2.6rem;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        font-size: 0.9rem;
+        counter-increment: step;
+      }
+      .steps li::before {
+        content: counter(step);
+        position: absolute;
+        top: 0.65rem;
+        left: 0.75rem;
+        display: grid;
+        place-items: center;
+        width: 1.4rem;
+        height: 1.4rem;
+        border-radius: 50%;
+        background: var(--accent);
+        color: var(--accent-text);
+        font-size: 0.8rem;
+        font-weight: 600;
+      }
+      .steps strong {
+        display: block;
+      }
+      .continue {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 340px;
+        gap: 1rem;
+        align-items: start;
+      }
+      @media (width < 900px) {
+        .continue {
+          grid-template-columns: 1fr;
+        }
+      }
+      .continue ariadne-saga {
+        height: 560px;
+      }
+      .host {
+        display: flex;
+        flex-direction: column;
+        gap: 0.9rem;
+        padding: 0.9rem;
+        border: 1px dashed var(--border);
+        border-radius: 8px;
+      }
+      .host h3 {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin: 0;
+        font-size: 0.95rem;
+      }
+      .host h3 small {
+        color: var(--muted);
+        font-size: 0.75rem;
+        font-weight: 400;
+      }
+      .host h4 {
+        margin: 0 0 0.35rem;
+        color: var(--muted);
+        font-size: 0.75rem;
+        font-weight: 600;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+      }
+      .host-state {
+        display: flex;
+        flex-direction: column;
+        gap: 0.1rem;
+        font-size: 0.9rem;
+      }
+      .host-state b {
+        font-size: 1.05rem;
+      }
+      .host .row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+        align-items: center;
+      }
+      .host input[type='text'] {
+        width: 9rem;
+      }
+      .host pre {
+        max-height: 220px;
+        margin: 0;
+        font-size: 0.78rem;
+      }
+      .host-log {
+        display: flex;
+        flex-direction: column;
+        gap: 0.35rem;
+        max-height: 200px;
+        overflow-y: auto;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        font-size: 0.85rem;
+      }
+      .host-log li {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        gap: 0.5rem;
+        padding: 0.3rem 0.5rem;
+        border-radius: 4px;
+        background: var(--code-bg);
+      }
+      .host-log time {
+        color: var(--muted);
+        font-variant-numeric: tabular-nums;
+      }
+      .host-log .ok::before {
+        content: '✓ ';
+        color: var(--ok);
+      }
+      .host-log .rejected::before {
+        content: '✗ ';
+        color: var(--warn);
+      }
+      .muted {
+        color: var(--muted);
+        font-size: 0.85rem;
+      }
     </style>
   </head>
   <body>
-    <h1>&lt;ariadne-saga&gt;</h1>
+    <header>
+      <h1>&lt;ariadne-saga&gt;</h1>
+      <p>
+        A web component that shows a saga diagram, the path of an instance and what it can do next.
+      </p>
+      <nav aria-label="Sections">
+        <a href="#basic">src</a>
+        <a href="#features">Walkthrough</a>
+        <a href="#continuing">Continuing an instance</a>
+        <a href="#theming">Theming</a>
+        <a href="#source">source</a>
+        <a href="#endpoint">JSON endpoint</a>
+        <a href="#errors">Errors</a>
+      </nav>
+    </header>
 
-    <h2>Loaded with <code>src</code></h2>
-    <pre>&lt;ariadne-saga src="order.saga.yaml"&gt;&lt;/ariadne-saga&gt;</pre>
-    <ariadne-saga src="order.saga.yaml"></ariadne-saga>
+    <main>
+      <section id="basic" aria-labelledby="basic-title">
+        <h2 id="basic-title">Loaded with <code>src</code></h2>
+        <p>The element fetches the YAML file and draws it.</p>
+        <pre><code>&lt;ariadne-saga src="order.saga.yaml"&gt;&lt;/ariadne-saga&gt;</code></pre>
+        <ariadne-saga src="order.saga.yaml"></ariadne-saga>
+      </section>
 
-    <h2>Walkthrough, messages and problems</h2>
-    <pre>
-&lt;ariadne-saga src="order.saga.yaml" features="walkthrough messages problems"&gt;&lt;/ariadne-saga&gt;</pre>
-    <ariadne-saga
-      id="extras"
-      src="order.saga.yaml"
-      features="walkthrough messages problems"
-    ></ariadne-saga>
-    <p id="log">Pick a state or transition, or walk the saga: the host app hears about it.</p>
+      <section id="features" aria-labelledby="features-title">
+        <h2 id="features-title">Walkthrough, messages and problems</h2>
+        <p>Extra panels, switched on with <code>features</code>; the path of an instance on top.</p>
+        <pre><code>&lt;ariadne-saga src="order.saga.yaml" features="walkthrough messages problems"&gt;&lt;/ariadne-saga&gt;</code></pre>
+        <ariadne-saga
+          id="extras"
+          src="order.saga.yaml"
+          features="walkthrough messages problems"
+        ></ariadne-saga>
+        <p id="log" class="status">
+          Pick a state or transition, or walk the saga: the host app hears about it.
+        </p>
+      </section>
 
-    <h2>Continuing an instance: the viewer offers, the host sends</h2>
-    <pre>
-&lt;ariadne-saga src="order.saga.yaml" features="events" correlation-id="order-42"&gt;&lt;/ariadne-saga&gt;</pre>
-    <ariadne-saga
-      id="continue"
-      src="order.saga.yaml"
-      features="events"
-      correlation-id="order-42"
-    ></ariadne-saga>
-    <p id="continue-log" role="status">
-      Pick an event next to the path: the host app hears about it. This page sends nothing.
-    </p>
+      <section id="continuing" aria-labelledby="continuing-title">
+        <h2 id="continuing-title">Continuing an instance: the viewer offers, the host sends</h2>
+        <p>
+          The viewer never sends a message (ADR 0034). It offers the events the current state can
+          receive; the page around it, the host, decides and sends. Here a simulated host plays that
+          part: nothing leaves this page.
+        </p>
+        <ol class="steps">
+          <li>
+            <strong>The viewer offers</strong>
+            Under the path, one button per external event the current state can receive.
+          </li>
+          <li>
+            <strong>A click raises <code>eventrequested</code></strong>
+            Its detail names the event, message type, correlation and correlation id.
+          </li>
+          <li>
+            <strong>The host decides</strong>
+            It checks the state again, publishes on its own bus and sets the new <code>path</code>.
+          </li>
+        </ol>
+        <pre><code>&lt;ariadne-saga src="order.saga.yaml" features="events" correlation-id="order-42"&gt;&lt;/ariadne-saga&gt;
 
-    <h2>Dark, left to right, themed with CSS custom properties</h2>
-    <ariadne-saga
-      class="branded"
-      src="order.saga.yaml"
-      theme="light"
-      direction="left-right"
-    ></ariadne-saga>
-    <ariadne-saga src="order.saga.yaml" theme="dark" direction="left-right"></ariadne-saga>
+viewer.path = instance.history;           // the steps so far, e.g. [&#123; event: 'OrderSubmitted' &#125;]
+viewer.addEventListener('eventrequested', async (e) =&gt; &#123;
+  const &#123; event, messageType, correlationId, state &#125; = e.detail;
+  await bus.publishIfStillIn(state.id, messageType, &#123; orderId: correlationId &#125;);
+  viewer.path = [...viewer.path, &#123; event, at: new Date().toISOString() &#125;];
+&#125;);</code></pre>
+        <div class="continue">
+          <ariadne-saga
+            id="continue"
+            src="order.saga.yaml"
+            features="events"
+            correlation-id="order-42"
+          ></ariadne-saga>
+          <aside class="host" aria-labelledby="host-title">
+            <h3 id="host-title">Simulated host <small>nothing leaves this page</small></h3>
+            <div class="host-state">
+              <span>Instance <code id="host-id">order-42</code> is in</span>
+              <b id="host-current">…</b>
+            </div>
+            <div class="row">
+              <label
+                >Correlation id <input id="host-correlation" type="text" value="order-42"
+              /></label>
+            </div>
+            <div class="row">
+              <label
+                ><input id="host-changed" type="checkbox" /> State changed meanwhile (reject the
+                next request)</label
+              >
+            </div>
+            <div class="row">
+              <button id="host-reset" type="button">↺ Reset instance</button>
+            </div>
+            <div>
+              <h4>Last <code>eventrequested</code> detail</h4>
+              <pre id="host-detail"><code>Click an event under the path.</code></pre>
+            </div>
+            <div>
+              <h4>Host log</h4>
+              <ol id="host-log" class="host-log" aria-live="polite"></ol>
+              <p id="host-log-empty" class="muted">No request yet.</p>
+            </div>
+          </aside>
+        </div>
+      </section>
 
-    <h2>Given as text with <code>source</code></h2>
-    <ariadne-saga id="inline"></ariadne-saga>
+      <section id="theming" aria-labelledby="theming-title">
+        <h2 id="theming-title">Dark, left to right, themed with CSS custom properties</h2>
+        <p>
+          <code>theme</code> is <code>light</code>, <code>dark</code> or <code>auto</code>; the
+          colours come from <code>--ariadne-*</code> custom properties.
+        </p>
+        <ariadne-saga
+          class="branded"
+          src="order.saga.yaml"
+          theme="light"
+          direction="left-right"
+        ></ariadne-saga>
+        <ariadne-saga src="order.saga.yaml" theme="dark" direction="left-right"></ariadne-saga>
+      </section>
 
-    <h2>A JSON endpoint: list of sagas, one saga, and an instance</h2>
-    <p>
-      A mock API answers <code>GET /sagas</code> (the list),
-      <code>GET /sagas/&#123;name&#125;</code> (a saga as JSON, behind a bearer token) and
-      <code>GET /instances/&#123;id&#125;</code> (its history). The viewer gets the mock as
-      <code>fetcher</code>; a real app sets <code>credentials</code> or
-      <code>headers</code> instead.
-    </p>
-    <label
-      >Saga
-      <select id="saga-list"></select
-    ></label>
-    <label
-      >Instance
-      <select id="instance-list">
-        <option value="">none</option>
-      </select></label
-    >
-    <ariadne-saga id="api" theme="dark"></ariadne-saga>
-    <p id="api-log" role="status"></p>
+      <section id="source" aria-labelledby="source-title">
+        <h2 id="source-title">Given as text with <code>source</code></h2>
+        <p>No file: the page sets the YAML as a property.</p>
+        <ariadne-saga id="inline" style="height: 280px"></ariadne-saga>
+      </section>
 
-    <h2>Errors</h2>
-    <ariadne-saga src="missing.saga.yaml" style="height: 120px"></ariadne-saga>
-    <ariadne-saga source="version: 99" style="height: 120px"></ariadne-saga>
+      <section id="endpoint" aria-labelledby="endpoint-title">
+        <h2 id="endpoint-title">A JSON endpoint: list of sagas, one saga, and an instance</h2>
+        <p>
+          A mock API answers <code>GET /sagas</code> (the list),
+          <code>GET /sagas/&#123;name&#125;</code> (a saga as JSON, behind a bearer token) and
+          <code>GET /instances/&#123;id&#125;</code> (its history). The viewer gets the mock as
+          <code>fetcher</code>; a real app sets <code>credentials</code> or
+          <code>headers</code> instead.
+        </p>
+        <div class="toolbar">
+          <label
+            >Saga
+            <select id="saga-list"></select
+          ></label>
+          <label
+            >Instance
+            <select id="instance-list">
+              <option value="">none</option>
+            </select></label
+          >
+        </div>
+        <ariadne-saga id="api" theme="dark"></ariadne-saga>
+        <p id="api-log" class="status" role="status"></p>
+      </section>
+
+      <section id="errors" aria-labelledby="errors-title">
+        <h2 id="errors-title">Errors</h2>
+        <p>A missing file and an unknown format version: the element says what went wrong.</p>
+        <ariadne-saga src="missing.saga.yaml" style="height: 120px"></ariadne-saga>
+        <ariadne-saga source="version: 99" style="height: 120px"></ariadne-saga>
+      </section>
+    </main>
 
     <script type="module">
       // --- The mock API: in a page, `fetch` is replaced by a function that answers like a backend.
@@ -194,17 +610,68 @@ edges:
       extras.pathView = 'both';
       // A running instance is in this state: emphasise it from outside.
       extras.addEventListener('load', () => (extras.emphasis = { nodes: ['ReservingStock'] }));
-      // The instance waits in ReservingStock; the viewer offers what it can receive, the host would send it.
+
+      // --- A simulated host for the viewer that offers events. A real host keeps the instance in its
+      // own store, checks the state again and publishes with its own bus; this one keeps it in memory.
       const continued = document.getElementById('continue');
-      continued.path = [{ event: 'OrderSubmitted', at: '10:00' }];
-      continued.addEventListener('eventrequested', (e) => {
-        const { correlationId, state, event, messageType, correlation, transitions } = e.detail;
-        document.getElementById('continue-log').textContent =
-          `eventrequested: ${event} (${messageType}) for ${correlationId} in ${state.name}, ` +
-          `correlated by ${correlation}, to ${transitions.map((t) => t.targetName).join(' or ')}. ` +
-          'A real host would check the state again and publish it with its own bus.';
-        console.info('eventrequested', e.detail);
+      const host = {
+        current: document.getElementById('host-current'),
+        id: document.getElementById('host-id'),
+        correlation: document.getElementById('host-correlation'),
+        changed: document.getElementById('host-changed'),
+        detail: document.querySelector('#host-detail code'),
+        log: document.getElementById('host-log'),
+        empty: document.getElementById('host-log-empty'),
+      };
+      const FIRST_STEP = [{ event: 'OrderSubmitted', at: '10:00:00' }];
+      const time = () => new Date().toLocaleTimeString([], { hour12: false });
+      let stateId = null; // the state the host's store has for the instance
+      let stateName = '…';
+      const addLog = (kind, text) => {
+        const item = document.createElement('li');
+        const at = document.createElement('time');
+        const message = document.createElement('span');
+        at.textContent = time();
+        message.className = kind;
+        message.textContent = text;
+        item.append(at, message);
+        host.log.prepend(item);
+        host.empty.hidden = true;
+      };
+      continued.addEventListener('pathresolved', (e) => {
+        const { current, finished } = e.detail;
+        stateId = current ?? null;
+        stateName = continued.diagram?.nodes.find((n) => n.id === current)?.name ?? current ?? '…';
+        host.current.textContent = finished ? stateName + ' (finished)' : stateName;
       });
+      continued.addEventListener('eventrequested', (e) => {
+        const { event, messageType, correlationId, state, transitions } = e.detail;
+        host.detail.textContent = JSON.stringify(e.detail, null, 2);
+        // 1. Check the state again: the page may be older than the instance.
+        if (host.changed.checked || state.id !== stateId) {
+          host.changed.checked = false;
+          addLog('rejected', `rejected ${event}: ${correlationId} is no longer in ${state.name}`);
+          return;
+        }
+        // 2. Publish: a real host sends `messageType` with the correlation id on its own bus.
+        console.info('publish', messageType, { correlationId });
+        // 3. The instance moved on: the new history goes back to the viewer.
+        continued.path = [...continued.path, { event, at: time() }];
+        const to = transitions.map((t) => t.targetName).join(' or ');
+        addLog('ok', `${event} for ${correlationId}: ${state.name} → ${to}`);
+      });
+      host.correlation.addEventListener('input', () => {
+        continued.correlationId = host.correlation.value;
+        host.id.textContent = host.correlation.value || '–';
+      });
+      document.getElementById('host-reset').addEventListener('click', () => {
+        continued.path = FIRST_STEP;
+        host.log.replaceChildren();
+        host.empty.hidden = false;
+        host.detail.textContent = 'Click an event under the path.';
+      });
+      continued.path = FIRST_STEP;
+
       for (const viewer of document.querySelectorAll('ariadne-saga')) {
         viewer.addEventListener('error', (e) =>
           console.warn('ariadne-saga error:', e.detail.message),

@@ -1,6 +1,274 @@
+/* The demo app follows the system theme; the viewers default to theme="auto" and follow it too. */
+:root {
+  --page-bg: #f6f7f9;
+  --card-bg: #ffffff;
+  --text: #1f2328;
+  --muted: #59636e;
+  --border: #d8dee4;
+  --accent: #2563eb;
+  --accent-text: #ffffff;
+  --accent-soft: #e8f0fe;
+  --code-bg: #f1f3f5;
+  --ok: #1a7f37;
+  --warn: #b42318;
+  --radius: 10px;
+  --shadow: 0 1px 2px rgb(31 35 40 / 6%), 0 2px 8px rgb(31 35 40 / 4%);
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page-bg: #0d1117;
+    --card-bg: #161b22;
+    --text: #e6edf3;
+    --muted: #9198a1;
+    --border: #30363d;
+    --accent: #4c8dff;
+    --accent-text: #0d1117;
+    --accent-soft: #1b2a44;
+    --code-bg: #0d1117;
+    --ok: #3fb950;
+    --warn: #ff7b72;
+    --shadow: none;
+  }
+}
+* {
+  box-sizing: border-box;
+}
 body {
-  max-width: 960px;
-  margin: 2rem auto;
-  padding: 0 1rem;
-  font-family: system-ui, sans-serif;
+  margin: 0;
+  background: var(--page-bg);
+  color: var(--text);
+  font:
+    15px/1.55 system-ui,
+    -apple-system,
+    'Segoe UI',
+    sans-serif;
+}
+header,
+main {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 0 1.25rem;
+}
+header {
+  padding-block: 2.5rem 1.5rem;
+}
+header h1 {
+  margin: 0 0 0.25rem;
+  font-size: 1.9rem;
+  letter-spacing: -0.01em;
+}
+header p {
+  margin: 0;
+  color: var(--muted);
+}
+section {
+  margin-bottom: 1.5rem;
+  padding: 1.25rem 1.25rem 1.5rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card-bg);
+  box-shadow: var(--shadow);
+  scroll-margin-top: 1rem;
+}
+section > h2 {
+  margin: 0 0 0.35rem;
+  font-size: 1.2rem;
+}
+section > p {
+  margin: 0 0 0.9rem;
+  color: var(--muted);
+}
+code {
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font-size: 0.85em;
+}
+:not(pre) > code {
+  padding: 0.1em 0.35em;
+  border-radius: 4px;
+  background: var(--code-bg);
+}
+pre {
+  overflow-x: auto;
+  margin: 0 0 1rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--code-bg);
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+ariadne-saga {
+  display: block;
+  height: 480px;
+  border-radius: 8px;
+}
+ariadne-saga + ariadne-saga {
+  margin-top: 1rem;
+}
+.status {
+  margin: 0.75rem 0 0;
+  padding: 0.5rem 0.75rem;
+  border-left: 3px solid var(--accent);
+  border-radius: 4px;
+  background: var(--accent-soft);
+  font-size: 0.9rem;
+}
+.status:empty {
+  display: none;
+}
+
+/* Controls */
+button,
+select,
+input[type='text'] {
+  font: inherit;
+  font-size: 0.9rem;
+  color: var(--text);
+}
+button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.4rem 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--card-bg);
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    border-color 0.15s;
+}
+button:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+button.primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-text);
+}
+select,
+input[type='text'] {
+  padding: 0.35rem 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--card-bg);
+}
+:is(button, select, input, a):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.9rem;
+}
+
+/* Continuing an instance: the viewer and the simulated host */
+.continue {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 1rem;
+  align-items: start;
+}
+@media (width < 900px) {
+  .continue {
+    grid-template-columns: 1fr;
+  }
+}
+.continue ariadne-saga {
+  height: 560px;
+}
+.host {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  padding: 0.9rem;
+  border: 1px dashed var(--border);
+  border-radius: 8px;
+}
+.host h3 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0;
+  font-size: 0.95rem;
+}
+.host h3 small {
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 400;
+}
+.host h4 {
+  margin: 0 0 0.35rem;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.host-state {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  font-size: 0.9rem;
+}
+.host-state b {
+  font-size: 1.05rem;
+}
+.host .row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+.host input[type='text'] {
+  width: 9rem;
+}
+.host pre {
+  max-height: 220px;
+  margin: 0;
+  font-size: 0.78rem;
+}
+.host-log {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  max-height: 200px;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.85rem;
+}
+.host-log li {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.5rem;
+  padding: 0.3rem 0.5rem;
+  border-radius: 4px;
+  background: var(--code-bg);
+}
+.host-log time {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.host-log .sent::before {
+  content: '✓ ';
+  color: var(--ok);
+}
+.host-log .rejected::before {
+  content: '✗ ';
+  color: var(--warn);
+}
+.muted {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.host label {
+  display: flex;
+  align-items: center;
 }
