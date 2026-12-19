@@ -15,7 +15,7 @@
   "devDependencies": {
     "@astrojs/markdown-remark": "^7.3.10",
     "@astrojs/starlight": "~0.43.2",
-    "@gravionlabs/helix-starlight": "23.6.2",
+    "@gravionlabs/helix-starlight": "23.13.0",
     "@types/node": "^26.6.6",
     "astro": "^7.4.14",
     "starlight-links-validator": "^0.27.1",

@@ -36,3 +36,5 @@ minimumReleaseAgeExclude:
   # The shared site theme, the first version that keeps the header usable on phones (GravionLabs/helix#1642);
   # published 2026-12-14, remove after 2026-12-21.
   - '@gravionlabs/helix-starlight@23.6.2'
+  # The showcase hero of the home page (GravionLabs/helix#1688); published 2026-12-19, remove after 2026-12-26.
+  - '@gravionlabs/helix-starlight@23.13.0'
