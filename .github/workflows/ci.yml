@@ -173,6 +173,26 @@ jobs:
           path: apps/cli/npm/*.tgz
           if-no-files-found: error
 
+  # The one check to require on a branch: red when a needed job failed or was cancelled. Every job that
+  # runs on a pull request belongs into `needs` (scripts/ci-aggregate.spec.mjs).
+  aggregate:
+    name: CI
+    if: always()
+    needs: [ci, format, generated-csharp, perf, vscode-extension, vsix, viewer-package, cli-package]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the needed jobs
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "needed job results: $RESULTS"
+          for r in $RESULTS; do
+            case "$r" in
+              success|skipped) ;;
+              *) echo "a needed job ended as $r"; exit 1 ;;
+            esac
+          done
+
   # Every merge to main that passes the checks is a release (GravionLabs/ci docker-package):
   # GitVersion gives the version, the image is published to GHCR with the tags latest, 1, 1.0 and
   # 1.0.0, and a GitHub release v1.0.0 is created with notes from the Conventional Commits.
