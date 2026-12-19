@@ -51,12 +51,21 @@ rmSync(out, { recursive: true, force: true });
 mkdirSync(stage, { recursive: true });
 cpSync(resolve(root, 'dist'), resolve(stage, 'dist'), { recursive: true });
 copyFileSync(resolve(root, 'README.md'), resolve(stage, 'README.md'));
-copyFileSync(resolve(root, '../../LICENSE'), resolve(stage, 'LICENSE'));
+// The license of the repository goes into the package (a copy that is not committed): both texts in one
+// LICENSE file, MIT OR Apache-2.0 at the user's option.
+writeFileSync(
+  resolve(stage, 'LICENSE'),
+  [
+    'Licensed under either of the MIT license or the Apache License, Version 2.0, at your option.\n',
+    readFileSync(resolve(root, '../../LICENSE-MIT'), 'utf8'),
+    readFileSync(resolve(root, '../../LICENSE-APACHE'), 'utf8'),
+  ].join('\n'),
+);
 const packed = {
   name: manifest.name,
   version,
   description: manifest.description,
-  license: 'MIT',
+  license: 'MIT OR Apache-2.0',
   type: 'module',
   bin: manifest.bin,
   files: ['dist'],
