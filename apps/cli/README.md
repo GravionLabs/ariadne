@@ -38,4 +38,4 @@ are found.
 `ariadne --help` lists every option. Exit codes: 0 all good, 1 findings, 2 wrong usage or a file that cannot be
 read or written.
 
-Licence: MIT. The PNG export uses the DejaVu fonts, which come with their own licence (`dist/DejaVu-LICENSE.txt`).
+Licence: MIT OR Apache-2.0. The PNG export uses the DejaVu fonts, which come with their own licence (`dist/DejaVu-LICENSE.txt`).

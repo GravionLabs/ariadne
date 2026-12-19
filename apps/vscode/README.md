@@ -65,4 +65,4 @@ All commands are in the Command Palette under **Ariadne**.
 
 What changed is in the Changelog tab and in the [releases](https://github.com/GravionLabs/ariadne/releases). Source, issues and the file format: <https://github.com/GravionLabs/ariadne>.
 
-Licensed under the [MIT License](https://github.com/GravionLabs/ariadne/blob/main/LICENSE).
+Licensed under either of the [MIT license](https://github.com/GravionLabs/ariadne/blob/main/LICENSE-MIT) or the [Apache License, Version 2.0](https://github.com/GravionLabs/ariadne/blob/main/LICENSE-APACHE), at your option.

@@ -61,7 +61,7 @@ export default defineConfig({
             { text: 'File format', link: '/specs/diagram-format' },
             { text: 'GitHub', link: REPO_URL },
           ],
-          footer: 'Released under the MIT licence.',
+          footer: 'Released under the MIT or Apache-2.0 licence.',
         }),
         // A link that leads nowhere fails the build. The `localhost` addresses are examples of a
         // local run.
