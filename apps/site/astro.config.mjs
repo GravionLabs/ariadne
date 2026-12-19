@@ -50,8 +50,9 @@ export default defineConfig({
       sidebar: sidebarOf(readme),
       components: { Hero: './src/components/Hero.astro' },
       plugins: [
-        // No `brand`: the site keeps the indigo of the VitePress default theme.
+        // The indigo of the logo; on dark ground a lighter step of it.
         helixStarlight({
+          brand: { light: '#4338ca', dark: '#818cf8' },
           logo: '../web/public/favicon.svg',
           nav: [
             { text: 'Guide', link: '/guide' },
