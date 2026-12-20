@@ -71,9 +71,7 @@
           [title]="verbs[activity.kind] + ' ' + activity.kind + ' on entering this state'"
         >
           <app-icon [name]="activity.kind" />
-          <span
-            ><span class="verb">{{ verbs[activity.kind] }}</span> {{ activity.name }}</span
-          >
+          <span><span class="verb">{{ verbs[activity.kind] }}</span> {{ activity.name }}</span>
         </li>
       }
       @for (request of node().requests ?? []; track $index) {
