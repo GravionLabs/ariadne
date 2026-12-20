@@ -7,9 +7,7 @@
     @for (group of groups; track group.title) {
       <table>
         <caption>
-          {{
-            group.title
-          }}
+          {{ group.title }}
         </caption>
         <tbody>
           @for (shortcut of group.shortcuts; track shortcut.keys) {
