@@ -21,8 +21,8 @@
     "theme": "dark"
   },
   "engines": {
-    "vscode": "^1.96.0",
-    "node": ">=26"
+    "vscode": "^1.150.0",
+    "node": ">=26.15.0"
   },
   "categories": [
     "Visualization",
@@ -314,8 +314,8 @@
     "@ariadne/export": "workspace:*",
     "@ariadne/masstransit": "workspace:*",
     "@resvg/resvg-wasm": "^2.6.2",
-    "tree-sitter-c-sharp": "^0.23.5",
-    "web-tree-sitter": "^0.27.2",
+    "tree-sitter-c-sharp": "^0.24.0",
+    "web-tree-sitter": "^0.27.3",
     "yaml": "^2.9.1"
   },
   "devDependencies": {
@@ -332,7 +332,7 @@
     "mocha": "^12.0.3",
     "ovsx": "^1.5.0",
     "playwright": "1.66.0",
-    "sharp": "0.35.5",
+    "sharp": "0.35.6",
     "vitest": "^5.1.2"
   }
 }

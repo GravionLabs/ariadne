@@ -72,7 +72,7 @@
     "axe-core": "^4.14.1",
     "esbuild": "^0.28.2",
     "jsdom": "^31.3.0",
-    "rollup": "^4.68.8",
+    "rollup": "^4.71.0",
     "rollup-plugin-dts": "^6.5.1",
     "rxjs": "~7.8.2",
     "tslib": "^2.9.1",
@@ -82,7 +82,7 @@
   "peerDependencies": {
     "@angular/common": ">=21.0.0 <23.0.0",
     "@angular/core": ">=21.0.0 <23.0.0",
-    "rxjs": "^7.8.0"
+    "rxjs": "^7.8.2"
   },
   "peerDependenciesMeta": {
     "@angular/common": {

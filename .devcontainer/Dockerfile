@@ -15,7 +15,7 @@ RUN apt-get update \
 # pnpm through corepack, at the version `packageManager` in package.json pins. Node.js 26 images do not bundle
 # corepack: it is installed at an exact version, which Renovate keeps current (customManagers in .github/renovate.json5).
 # renovate: datasource=npm depName=corepack
-ARG COREPACK_VERSION=0.36.0
+ARG COREPACK_VERSION=0.37.0
 # --force: the base image already ships a pnpm shim in the global npm bin, and without it npm stops with EEXIST;
 # corepack then takes the pnpm and pnpx names over.
 RUN npm install -g --force corepack@${COREPACK_VERSION} && corepack enable
