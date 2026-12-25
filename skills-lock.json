@@ -1,12 +1,4 @@
 {
   "version": 2,
-  "skills": {
-    "ts-mcp-server-generator": {
-      "source": "GravionLabs/skills",
-      "sourceType": "github",
-      "skillPath": "skills/ts/ts-mcp-server-generator/SKILL.md",
-      "computedHash": "742317d452352ea48c82914768ce6e0e6e69745e628e09b70996f93ae707e690",
-      "commit": "0315734f8cd2209d4d1fabc33c019fe0fef50314"
-    }
-  }
+  "skills": {}
 }
