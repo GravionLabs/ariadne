@@ -50,8 +50,9 @@ export default defineConfig({
       sidebar: sidebarOf(readme),
       components: { Hero: './src/components/Hero.astro' },
       plugins: [
-        // No `brand`: the site keeps the indigo of the VitePress default theme.
+        // The indigo of the logo; on dark ground a lighter step of it.
         helixStarlight({
+          brand: { light: '#4338ca', dark: '#818cf8' },
           logo: '../web/public/favicon.svg',
           nav: [
             { text: 'Guide', link: '/guide' },
@@ -61,7 +62,7 @@ export default defineConfig({
             { text: 'File format', link: '/specs/diagram-format' },
             { text: 'GitHub', link: REPO_URL },
           ],
-          footer: 'Released under the MIT licence.',
+          footer: 'Released under the MIT or Apache-2.0 licence.',
         }),
         // A link that leads nowhere fails the build. The `localhost` addresses are examples of a
         // local run.

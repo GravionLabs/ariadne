@@ -10,7 +10,7 @@
 // refuses `--pre-release` for a package that was not packed as one). CHANGELOG.md is written by git-cliff
 // from the Conventional Commits that touch this folder (a copy that is not committed).
 import { execFileSync } from 'node:child_process';
-import { copyFileSync, mkdirSync, rmSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createVSIX } from '@vscode/vsce';
@@ -29,8 +29,16 @@ execFileSync('pnpm', ['build'], {
 });
 
 mkdirSync(resolve(root, 'vsix'), { recursive: true });
-// The license of the repository goes into the package (a copy that is not committed).
-copyFileSync(resolve(root, '../../LICENSE'), resolve(root, 'LICENSE'));
+// The license of the repository goes into the package (a copy that is not committed): both texts in one
+// LICENSE file, MIT OR Apache-2.0 at the user's option.
+writeFileSync(
+  resolve(root, 'LICENSE'),
+  [
+    'Licensed under either of the MIT license or the Apache License, Version 2.0, at your option.\n',
+    readFileSync(resolve(root, '../../LICENSE-MIT'), 'utf8'),
+    readFileSync(resolve(root, '../../LICENSE-APACHE'), 'utf8'),
+  ].join('\n'),
+);
 const changelog = resolve(root, 'CHANGELOG.md');
 rmSync(changelog, { force: true });
 try {

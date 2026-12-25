@@ -252,4 +252,4 @@ In the repository:
 
 ## License
 
-MIT
+MIT OR Apache-2.0, at your option ([LICENSE-MIT](../../LICENSE-MIT), [LICENSE-APACHE](../../LICENSE-APACHE)).

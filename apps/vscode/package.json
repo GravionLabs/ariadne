@@ -5,7 +5,7 @@
   "private": true,
   "description": "Edit MassTransit saga diagrams (*.saga.yaml) next to the code.",
   "publisher": "gravionlabs",
-  "license": "MIT",
+  "license": "MIT OR Apache-2.0",
   "repository": {
     "type": "git",
     "url": "https://github.com/GravionLabs/ariadne.git",
