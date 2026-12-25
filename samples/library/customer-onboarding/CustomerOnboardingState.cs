@@ -6,7 +6,7 @@ namespace Acme.Accounts;
 public class CustomerOnboardingState : SagaStateMachineInstance
 {
     public Guid CorrelationId { get; set; }
-    public int CurrentState { get; set; }
+    public string CurrentState { get; set; } = null!;
     public Guid? ReminderTokenId { get; set; }
     public Guid? ExpiryTokenId { get; set; }
     public Guid? IdentityCheckRequestId { get; set; }

@@ -14,6 +14,7 @@ diagram and C#. It documents a saga; it never runs one.
 | Find modelling mistakes, also in CI                                | [**Problems**](reading.md#problems-is-the-diagram-sound) and `ariadne lint`               |
 | Turn existing C# into a diagram, or a diagram into C#              | [Import and generate](import-and-generate.md), `ariadne import` / `generate`              |
 | Know when diagram and code drift apart                             | `ariadne diff`, drift in [VS Code](vscode.md)                                             |
+| See what changed in a saga between two versions                    | [`ariadne diff old new`](import-and-generate.md#comparing-two-versions-of-a-diagram)      |
 | Put a saga into docs, a wiki or a pull request                     | [Exports](exports.md): SVG, PNG, Mermaid, Markdown                                        |
 | Work next to the code                                              | [VS Code extension](vscode.md)                                                            |
 | Show a saga, or an instance's path, in your own app                | [The viewer](viewer.md), [sagas from a REST API](sagas-from-rest-api.md)                  |

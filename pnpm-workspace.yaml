@@ -13,7 +13,7 @@ strictDepBuilds: true
 # version using the fixed majors yet. Both are dev tooling only; the APIs used (glob(), Minimatch) are unchanged
 # in the new majors (Node >=18). Remove once mocha and eslint depend on them. Issue #545.
 overrides:
-  glob: '^14.0.8'
+  glob: '^15.0.3'
   minimatch: '^11.0.10'
 
 allowBuilds:
@@ -36,5 +36,7 @@ minimumReleaseAgeExclude:
   # The shared site theme, the first version that keeps the header usable on phones (GravionLabs/helix#1642);
   # published 2026-12-14, remove after 2026-12-21.
   - '@gravionlabs/helix-starlight@23.6.2'
+  # Renovate security update: glob@15.0.3
+  - glob@15.0.3
   # The showcase hero of the home page (GravionLabs/helix#1688); published 2026-12-19, remove after 2026-12-26.
   - '@gravionlabs/helix-starlight@23.13.0'

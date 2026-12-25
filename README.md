@@ -110,7 +110,8 @@ ariadne lint --max-warnings 0 --format json order.saga.yaml
 ariadne export order.saga.yaml --format svg -o order.svg   # mermaid | svg | png | md
 ariadne generate order.saga.yaml -o src/Orders    # diagram -> C#
 ariadne import src/Orders -o docs                 # C# -> diagram (files or folders)
-ariadne diff docs/order.saga.yaml src/Orders       # exit 1 when they differ
+ariadne diff docs/order.saga.yaml src/Orders       # diagram against C#, exit 1 when they differ
+ariadne diff old.saga.yaml new.saga.yaml           # two versions of a diagram (--format text|json|md)
 ```
 
 From a clone: `pnpm --filter @ariadne/cli build`, then `node apps/cli/dist/ariadne.mjs …`. See [apps/cli/README.md](apps/cli/README.md).

@@ -54,9 +54,7 @@
       <ol>
         <li>{{ initial()?.name }}</li>
         @for (step of steps(); track $index) {
-          <li>
-            <span class="event">{{ label(step.edge) }}</span> → {{ step.to.name }}
-          </li>
+          <li><span class="event">{{ label(step.edge) }}</span> → {{ step.to.name }}</li>
         }
       </ol>
     </section>

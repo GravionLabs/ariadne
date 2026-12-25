@@ -11,10 +11,7 @@ public class LoanApplicationStateMachine : MassTransitStateMachine<LoanApplicati
 {
     public LoanApplicationStateMachine()
     {
-        InstanceState(
-            x => x.CurrentState,
-            AwaitingChecks, Scoring,
-            InManualReview, OfferMade, Disbursing, Declined, Withdrawn);
+        InstanceState(x => x.CurrentState);
 
         Event(() => ApplicationSubmitted);
         Event(() => CreditCheckCompleted);

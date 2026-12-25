@@ -21,7 +21,12 @@ function usage(): Map<string, { options: Set<string>; formats: Set<string> }> {
     if (!found) continue;
     const options = new Set(found[2].match(/(?<![\w-])--?[a-z][\w-]*/g) ?? []);
     const formats = new Set(/--format ([\w|]+)/.exec(found[2])?.[1].split('|') ?? []);
-    commands.set(found[1], { options, formats });
+    // A command with several forms has a line for each.
+    const known = commands.get(found[1]);
+    commands.set(found[1], {
+      options: new Set([...(known?.options ?? []), ...options]),
+      formats: new Set([...(known?.formats ?? []), ...formats]),
+    });
   }
   return commands;
 }

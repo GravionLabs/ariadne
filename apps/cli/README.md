@@ -22,7 +22,8 @@ ariadne lint --format json --max-warnings 0 order.saga.yaml
 ariadne export order.saga.yaml --format svg -o order.svg   # mermaid | svg | png | md
 ariadne generate order.saga.yaml -o src/Orders       # diagram -> C#
 ariadne import src/Orders -o docs                    # C# -> diagram (files or folders)
-ariadne diff docs/order.saga.yaml src/Orders          # exit 1 when they differ
+ariadne diff docs/order.saga.yaml src/Orders          # diagram against C#, exit 1 when they differ
+ariadne diff old.saga.yaml new.saga.yaml --format md  # two versions of a diagram, exit 1 when they differ
 ariadne convert docs/order.saga.yaml --to json       # writes docs/order.saga.json, keeps the source
 curl https://host/sagas/order | ariadne convert - --to yaml -o docs/order.saga.yaml
 ariadne convert order.saga.json --to yaml --merge    # keep descriptions, colors, eventSource, ... in order.saga.yaml
@@ -34,6 +35,11 @@ there (the rules are in `docs/specs/diagram-merge.md`), listing the elements tha
 error. `import --format json` writes `*.saga.json` instead of `*.saga.yaml`. `import` and `diff` read a folder with every
 `*.cs` below it (not `bin/`, `obj/`, `*.g.cs`, `*.Designer.cs`), so base classes and extension methods in other files
 are found.
+
+`diff` has two forms. With exactly two arguments of which the second is a `*.yaml`, `*.yml` or `*.json` file, it
+compares two versions of a diagram and lists what was added, removed, renamed or changed; otherwise the arguments
+after the first are C# files or directories. `--format text|json|md` is for two diagrams, `--class` for C#
+(see [Comparing two versions](../../docs/guide/import-and-generate.md#comparing-two-versions-of-a-diagram)).
 
 `ariadne --help` lists every option. Exit codes: 0 all good, 1 findings, 2 wrong usage or a file that cannot be
 read or written.
