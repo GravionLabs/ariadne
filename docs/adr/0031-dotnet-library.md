@@ -133,8 +133,9 @@ files of section 3.
 3. **The id scheme of ADR 0007 is kept**: `start-1`, `state-<kebab-name>`, `end-1`, `any-1`, `edge-1…`, with state
    names as the property names. The .NET reader numbers `edge-n` in the order of the machine (the order the visitor
    visits), the tree-sitter reader in source order; for most machines these are the same. Where they are not, the
-   difference is the order of `edge-n` only. Tools that compare two diagrams (`ariadne diff`, the merge of the
-   editor) match states by name and edges by their ends and event, never by `edge-n`.
+   difference is the order of `edge-n` only. Tools that compare two diagrams never go by `edge-n`: `ariadne diff`
+   against C# and the merge of the editor match states by name, `ariadne diff` of two diagrams matches them by id
+   (which the readers build from the name); edges are matched by their ends and event.
 4. **Who wins when the two readers disagree.** They answer different questions, so neither wins everywhere:
    - **Structure** (states, events and their message types, transitions, which activities run) comes from the
      **built machine**: it is what MassTransit will run. A difference the tree-sitter reader shows against a built
