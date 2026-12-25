@@ -13,9 +13,7 @@ public class PaymentRetriesStateMachine : MassTransitStateMachine<PaymentRetries
 
     public PaymentRetriesStateMachine()
     {
-        InstanceState(
-            x => x.CurrentState,
-            CheckingFraud, InReview, Authorising, WaitingToRetry, Capturing, Captured, Refunding, Failed);
+        InstanceState(x => x.CurrentState);
 
         Event(() => PaymentRequested);
         Event(() => FraudCheckPassed);

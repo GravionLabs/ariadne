@@ -11,9 +11,7 @@ public class CustomerOnboardingStateMachine : MassTransitStateMachine<CustomerOn
 {
     public CustomerOnboardingStateMachine()
     {
-        InstanceState(
-            x => x.CurrentState,
-            AwaitingVerification, Reminded, CheckingIdentity, Activating, Welcoming, Abandoning, Declined);
+        InstanceState(x => x.CurrentState);
 
         Event(() => SignUpReceived);
         Event(() => EmailVerified);

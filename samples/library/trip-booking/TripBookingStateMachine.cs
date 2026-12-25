@@ -11,9 +11,7 @@ public class TripBookingStateMachine : MassTransitStateMachine<TripBookingState>
 {
     public TripBookingStateMachine()
     {
-        InstanceState(
-            x => x.CurrentState,
-            BookingFlight, BookingHotel, BookingCar, Confirmed, CancellingHotel, CancellingFlight, Cancelled);
+        InstanceState(x => x.CurrentState);
 
         Event(() => TripRequested);
         Event(() => FlightBooked);

@@ -12,7 +12,7 @@ public class TenantProvisioningStateMachine : MassTransitStateMachine<TenantProv
 {
     public TenantProvisioningStateMachine()
     {
-        InstanceState(x => x.CurrentState, Provisioning, Active, ProvisioningFailed, Deprovisioning, NeedsAttention);
+        InstanceState(x => x.CurrentState);
 
         Event(() => TenantRequested);
         Event(() => ProvisioningRetried);

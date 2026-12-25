@@ -6,5 +6,5 @@ namespace Acme.Tenants;
 public class TenantProvisioningState : SagaStateMachineInstance
 {
     public Guid CorrelationId { get; set; }
-    public int CurrentState { get; set; }
+    public string CurrentState { get; set; } = null!;
 }

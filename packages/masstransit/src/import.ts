@@ -462,6 +462,21 @@ const JOIN = 'join:';
 
 const UNSUPPORTED = new Set(['IfAsync', 'IfElseAsync', 'Switch']);
 
+/**
+ * The calls of a constructor that the importer passes over without a warning, because they change
+ * nothing in the diagram. Every other call it does not read is warned about.
+ */
+const SILENT_CALLS: ReadonlySet<string> = new Set([
+  // Harmless: removes a finalized instance from the repository; the final state is drawn anyway.
+  'SetCompletedWhenFinalized',
+  // Harmless: says when an instance counts as completed, which concerns the repository only.
+  'SetCompleted',
+  // Harmless: `State(() => X)` declares a state that is already read from its property or field.
+  'State',
+  // Harmless: names the state machine for logs and diagnostics; the diagram uses the class name.
+  'Name',
+]);
+
 /** What a parameter of an inlined method stands for: an argument, read where it was written. */
 interface Bound {
   node: SyntaxNode;
@@ -594,10 +609,10 @@ class SagaReader {
     const at = { path: part.path, line: callLine(call) };
     switch (call.name) {
       case 'InstanceState':
-        this.readInstanceState(call);
+        this.readInstanceState(call, at);
         break;
       case 'Event':
-        this.readEvent(call);
+        this.readEvent(call, part.path);
         break;
       case 'Initially':
         this.readBlock([INITIAL], call.args, at);
@@ -618,8 +633,8 @@ class SagaReader {
       case 'Schedule':
         this.readSchedule(call, at);
         break;
-      case 'SetCompletedWhenFinalized':
-      case 'SetCompleted':
+      case 'SubState':
+        this.readSubState(call, at);
         break;
       case 'CompositeEvent':
         this.readComposite(call, at);
@@ -636,7 +651,10 @@ class SagaReader {
         break;
       default: {
         const method = this.methods.get(call.name);
-        if (!method) break;
+        if (!method) {
+          if (!SILENT_CALLS.has(call.name)) this.warn(at, `${call.name}(…) is not read.`);
+          break;
+        }
         if (depth >= MAX_DEPTH) {
           this.warn(
             at,
@@ -653,10 +671,32 @@ class SagaReader {
     }
   }
 
-  private readInstanceState(call: Call): void {
-    const lambda = call.args[0];
+  /** `InstanceState(x => x.CurrentState)`; the int form lists the states behind the property. */
+  private readInstanceState(call: Call, at: SourceLocation): void {
+    const [lambda, ...states] = call.args;
     const body = lambda ? lambdaBody(lambda) : null;
     if (body?.type === 'member_access_expression') this.stateProperty = lastName(body) ?? undefined;
+    if (states.length > 0) {
+      const listed = states.map((s) => lastName(s) ?? short(s.text)).join(', ');
+      this.warn(
+        at,
+        `InstanceState(…): the int mapping of the states and their order (${listed}) are not kept.`,
+      );
+    }
+  }
+
+  /** `SubState(() => Paused, Processing)`: the diagram draws `Paused` as a state of its own. */
+  private readSubState(call: Call, at: SourceLocation): void {
+    const lambda = call.args[0];
+    const name = lambda ? lastName(lambdaBody(lambda)) : null;
+    // The parent is the last argument, also of `SubState(() => X, x => x.Property, Parent)`.
+    const parent = call.args.length > 1 ? lastName(call.args.at(-1)!) : null;
+    this.warn(
+      at,
+      name && parent
+        ? `SubState(${name}, ${parent}): ${name} is drawn as an ordinary state, not as a sub-state of ${parent}.`
+        : 'SubState(…) is not shown in the diagram yet.',
+    );
   }
 
   /** `Request(() => Ask, x => x.RequestId, r => r.Timeout = …)`: a request and how long it waits. */
@@ -744,8 +784,29 @@ class SagaReader {
     return name ?? undefined;
   }
 
+  /** What an event is configured with that the diagram cannot say. */
+  private warnEventSettings(call: Call, path: string): void {
+    for (const arg of call.args.slice(1)) {
+      for (const node of [arg, ...descendants(arg)]) {
+        const inner = callOf(node);
+        if (inner?.name === 'OnMissingInstance') {
+          this.warn(
+            { path, line: callLine(inner) },
+            'OnMissingInstance(…) is not shown in the diagram.',
+          );
+        } else if (
+          node.type === 'assignment_expression' &&
+          lastName(node.childForFieldName('left')) === 'InsertOnInitial'
+        ) {
+          this.warn({ path, line: line(node) }, 'InsertOnInitial is not shown in the diagram.');
+        }
+      }
+    }
+  }
+
   /** `Event(() => X, x => x.CorrelateById(…))`: what correlates the event. */
-  private readEvent(call: Call): void {
+  private readEvent(call: Call, path: string): void {
+    this.warnEventSettings(call, path);
     const lambda = call.args[0];
     const name = lambda ? lastName(lambdaBody(lambda)) : null;
     if (!name) return;
