@@ -6,7 +6,7 @@ import bookingCode from '../../../samples/sagas/booking/BookingStateMachine.cs?r
 import fancyCode from '../../../samples/sagas/base-class/FancyStateMachine.cs?raw';
 import auditedCode from '../../../samples/sagas/base-class/AuditedStateMachine.cs?raw';
 import fancyGolden from '../../../samples/sagas/base-class/FancyStateMachine.saga.yaml?raw';
-import { parseDiagram, serializeDiagram, serializeDiagramJson } from '@ariadne/core';
+import { Diagram, parseDiagram, serializeDiagram, serializeDiagramJson } from '@ariadne/core';
 import { largeSaga } from '@ariadne/core/testing';
 import { createNodeParser } from '@ariadne/masstransit/node';
 import { describe, expect, it } from 'vitest';
@@ -414,6 +414,247 @@ describe('ariadne diff', () => {
     });
     expect(await t.run('diff', 'fancy.saga.yaml', 'src')).toBe(0);
     expect(t.stdout()).toContain('agree');
+  });
+});
+
+describe('ariadne diff, two diagrams', () => {
+  /** The order saga with `edit` applied to it, as the second file of a comparison. */
+  const changed = (edit: (diagram: Diagram) => void, source = orderGolden) => {
+    const diagram = parseDiagram(source);
+    edit(diagram);
+    return serializeDiagram(diagram);
+  };
+  const compare = async (after: string, before = orderGolden, ...args: string[]) => {
+    const t = setup({ 'old.saga.yaml': before, 'new.saga.yaml': after });
+    const code = await t.run('diff', 'old.saga.yaml', 'new.saga.yaml', ...args);
+    return { code, out: t.stdout(), err: t.stderr() };
+  };
+  const nodeNamed = (d: Diagram, name: string) => d.nodes.find((n) => n.name === name)!;
+  const edgeOn = (d: Diagram, event: string) => d.edges.find((e) => e.event === event)!;
+
+  it('exits with 0 when the two do not differ', async () => {
+    const result = await compare(orderGolden);
+    expect(result).toEqual({
+      code: 0,
+      out: 'old.saga.yaml and new.saga.yaml agree.\n',
+      err: '',
+    });
+  });
+
+  it('reports a renamed state by its old and new name', async () => {
+    const result = await compare(
+      changed((d) => {
+        nodeNamed(d, 'Shipping').name = 'Dispatching';
+      }),
+    );
+    expect(result.code).toBe(1);
+    expect(result.out).toBe(
+      'Structural changes:\n  State Shipping renamed to Dispatching\n1 difference.\n',
+    );
+  });
+
+  it('reports added and removed states, transitions and events by name', async () => {
+    const result = await compare(
+      changed((d) => {
+        d.nodes = d.nodes.filter((n) => n.name !== 'Shipping');
+        d.edges = d.edges.filter((e) => e.event !== 'PaymentCharged' && e.event !== 'OrderShipped');
+        d.nodes.push({ id: 'new', type: 'state', name: 'Refunding' });
+        d.edges.push({
+          id: 'new-edge',
+          source: 'state-charging-payment',
+          target: 'new',
+          kind: 'forward',
+          event: 'RefundRequested',
+        });
+      }),
+    );
+    expect(result.code).toBe(1);
+    for (const line of [
+      'State Shipping removed',
+      'State Shipping no longer sends ShipOrder',
+      'State Refunding added',
+      'Transition ChargingPayment → Shipping on PaymentCharged removed',
+      'Transition ChargingPayment → Refunding on RefundRequested added',
+      'Event OrderShipped removed',
+      'Event RefundRequested added',
+    ]) {
+      expect(result.out).toContain(`  ${line}\n`);
+    }
+    expect(result.out).not.toContain('state-charging-payment');
+  });
+
+  it('reports a transition with another target as changed, with both targets', async () => {
+    const result = await compare(
+      changed((d) => {
+        edgeOn(d, 'StockUnavailable').target = 'state-shipping';
+      }),
+    );
+    expect(result.out).toContain(
+      'Transition from ReservingStock on StockUnavailable: target changed from Final to Shipping\n1 difference.',
+    );
+  });
+
+  it('reports changed activities, requests, timers, routing slips, ignores and events', async () => {
+    const result = await compare(
+      changed((d) => {
+        const shipping = nodeNamed(d, 'Shipping');
+        shipping.activities = [{ kind: 'event', name: 'OrderPacked' }];
+        shipping.requests = [{ name: 'CheckAddress' }];
+        shipping.timers = [{ action: 'schedule', name: 'ShipTimeout', delay: '1d' }];
+        shipping.routingSlips = [{ name: 'Fulfil', activities: [{ name: 'Pick' }] }];
+        shipping.ignores = ['StockReserved'];
+        d.events![0]!.correlation = 'x => x.OrderId';
+      }),
+    );
+    for (const line of [
+      'State Shipping no longer sends ShipOrder',
+      'State Shipping now publishes OrderPacked',
+      'State Shipping now makes request CheckAddress',
+      'State Shipping now schedules timer ShipTimeout',
+      'State Shipping now starts routing slip Fulfil',
+      'State Shipping now ignores StockReserved',
+      'Event OrderSubmitted: correlation changed from',
+    ]) {
+      expect(result.out).toContain(`  ${line}`);
+    }
+  });
+
+  it('lists appearance and notes under their own heading after the structure', async () => {
+    const result = await compare(
+      changed((d) => {
+        d.direction = 'left-right';
+        d.spacing = 'compact';
+        const shipping = nodeNamed(d, 'Shipping');
+        Object.assign(shipping, {
+          name: 'Dispatching',
+          color: 'red',
+          description: 'First line.\nSecond line.',
+          retry: '3 times',
+          timeout: '30s',
+        });
+      }),
+    );
+    expect(result.out).toBe(
+      [
+        'Structural changes:',
+        '  State Shipping renamed to Dispatching',
+        '',
+        'Other changes:',
+        '  State Dispatching: color changed from none to red',
+        '  State Dispatching: description changed from none to First line.\\nSecond line.',
+        '  State Dispatching: retry changed from none to 3 times',
+        '  State Dispatching: timeout changed from none to 30s',
+        '  Diagram: direction changed from top-bottom to left-right',
+        '  Diagram: spacing changed from normal to compact',
+        '7 differences.',
+        '',
+      ].join('\n'),
+    );
+  });
+
+  it('writes a Markdown list with --format md, the values as code', async () => {
+    const result = await compare(
+      changed((d) => {
+        nodeNamed(d, 'Shipping').name = '@team `x`';
+        d.direction = 'left-right';
+      }),
+      orderGolden,
+      '--format',
+      'md',
+    );
+    expect(result.code).toBe(1);
+    expect(result.out).toBe(
+      [
+        '### Structural changes',
+        '',
+        '- State `Shipping` renamed to `` @team `x` ``',
+        '',
+        '### Other changes',
+        '',
+        '- Diagram: direction changed from `top-bottom` to `left-right`',
+        '',
+      ].join('\n'),
+    );
+    const same = await compare(orderGolden, orderGolden, '--format', 'md');
+    expect(same.out).toBe('No differences between `old.saga.yaml` and `new.saga.yaml`.\n');
+    expect(same.code).toBe(0);
+  });
+
+  it('writes both lists with --format json', async () => {
+    const result = await compare(
+      changed((d) => {
+        nodeNamed(d, 'Shipping').name = 'Dispatching';
+      }),
+      orderGolden,
+      '--format',
+      'json',
+    );
+    expect(result.code).toBe(1);
+    expect(JSON.parse(result.out)).toEqual({
+      structure: [
+        {
+          element: 'state',
+          change: 'renamed',
+          name: 'Dispatching',
+          from: 'Shipping',
+          to: 'Dispatching',
+          message: 'State Shipping renamed to Dispatching',
+        },
+      ],
+      other: [],
+    });
+    const same = await compare(orderGolden, orderGolden, '--format', 'json');
+    expect(JSON.parse(same.out)).toEqual({ structure: [], other: [] });
+    expect(same.code).toBe(0);
+  });
+
+  it('reads JSON, format version 1 and 2, the standard input and every diagram ending', async () => {
+    const json = serializeDiagramJson(parseDiagram(orderGolden));
+    const v = (n: number) =>
+      `version: ${n}\nnodes:\n  - { id: s, type: start, name: Initial }\nedges: []\n`;
+    const names = ['a.saga.yml', 'a.saga.json', 'a.yaml', 'a.yml', 'a.json', 'A.SAGA.YAML'];
+    for (const name of names) {
+      const t = setup({ 'o.saga.yaml': orderGolden, [name]: json }, {}, orderGolden);
+      expect(await t.run('diff', 'o.saga.yaml', name), name).toBe(0);
+      expect(await t.run('diff', '-', name), name).toBe(0);
+    }
+    const t = setup({ 'one.saga.yaml': v(1), 'two.saga.yaml': v(2) });
+    expect(await t.run('diff', 'one.saga.yaml', 'two.saga.yaml')).toBe(0);
+  });
+
+  it('takes a directory named like a diagram, and several arguments, as C#', async () => {
+    const t = setup({ 'order.saga.yaml': orderGolden, 'code.json/Order.cs': orderCode });
+    expect(await t.run('diff', 'order.saga.yaml', 'code.json')).toBe(0);
+    expect(t.stdout()).toContain('order.saga.yaml and OrderStateMachine agree.');
+    const several = setup({ 'order.saga.yaml': orderGolden, 'Order.cs': orderCode });
+    await several.run('diff', 'order.saga.yaml', 'Order.cs', 'order.saga.yaml');
+    expect(several.stdout()).not.toContain('Structural changes');
+  });
+
+  it('is a usage error to mix the options of the two forms, or to name an unknown format', async () => {
+    const files = { 'a.saga.yaml': orderGolden, 'O.cs': orderCode };
+    for (const [args, message] of [
+      [['a.saga.yaml', 'O.cs', '--format', 'md'], '--format is for two diagrams'],
+      [['a.saga.yaml', 'O.cs', '--format', 'text'], '--format is for two diagrams'],
+      [['a.saga.yaml', 'a.saga.yaml', '--class', 'X'], '--class is for a diagram and C#'],
+      [['a.saga.yaml', 'a.saga.yaml', '--format', 'xml'], 'Unknown diff format'],
+    ] as const) {
+      const t = setup(files);
+      expect(await t.run('diff', ...args), args.join(' ')).toBe(2);
+      expect(t.stderr()).toContain(message);
+      expect(t.stdout()).toBe('');
+    }
+  });
+
+  it('exits with 1 for a file that is not a diagram, 2 for one it cannot read', async () => {
+    const invalid = await compare('version: 3\nnodes: 7\n');
+    expect(invalid.code).toBe(1);
+    expect(invalid.err).toContain('new.saga.yaml: not a valid saga diagram');
+    expect(invalid.out).toBe('');
+    const t = setup({ 'old.saga.yaml': orderGolden });
+    expect(await t.run('diff', 'old.saga.yaml', 'gone.saga.yaml')).toBe(2);
+    expect(await t.run('diff', 'gone.saga.yaml', 'old.saga.yaml')).toBe(2);
+    expect(t.stderr()).toContain('cannot read gone.saga.yaml');
   });
 });
 

@@ -3,9 +3,12 @@ import { parseArgs } from 'node:util';
 import {
   DiagramFormatError,
   Diagram,
+  DiagramChange,
+  DiagramComparison,
   Finding,
   Severity,
   SourceRange,
+  compareDiagrams,
   locateSourceError,
   mergeDiagram,
   ParsedDiagram,
@@ -66,6 +69,7 @@ Usage:
   ariadne generate <file> [-o <dir>]
   ariadne import <file.cs|dir…> [-o <dir>] [--format yaml|json]
   ariadne diff <file> <file.cs|dir…> [--class <name>]
+  ariadne diff <old> <new> [--format text|json|md]
   ariadne convert <file…> --to json|yaml [-o <file|dir>] [--force] [--merge]
 
 A <file> is a diagram as *.saga.yaml or *.saga.json; - reads it from the standard input.
@@ -87,6 +91,11 @@ Commands:
             transitions, sent and published messages. Exits with 1 when they differ, so it can
             fail a CI build. --class picks the state machine when the files have several. Takes
             C# files and directories like import.
+            With exactly two arguments of which the second is a *.yaml, *.yml or *.json file,
+            compare two versions of a diagram instead: what was added, removed, renamed or
+            changed, then what changed in direction, spacing, colors, descriptions, retry,
+            timeout and other notes and settings. --format md writes a list for a pull request
+            comment. Exits with 1 when they differ or one is not a diagram.
   convert   Write each diagram in the other container, next to the file (order.saga.yaml becomes
             order.saga.json) or to -o: a file for one input, a directory for several; the standard
             input (-) goes to -o or the standard output. The source is kept. A file that is not
@@ -393,11 +402,32 @@ async function importCommand(args: readonly string[], io: Io): Promise<number> {
   return 0;
 }
 
+const DIFF_FORMATS = ['text', 'json', 'md'] as const;
+type DiffFormat = (typeof DIFF_FORMATS)[number];
+
+/** `diff` has two forms: two diagrams, or a diagram and the C# that implements it. */
 async function diffCommand(args: readonly string[], io: Io): Promise<number> {
-  const { values, positionals } = options(args, { class: { type: 'string' } });
+  const { values, positionals } = options(args, {
+    class: { type: 'string' },
+    format: { type: 'string' },
+  });
   const [file, ...code] = positionals;
   if (!file || code.length === 0) {
-    throw new UsageError('diff needs a diagram and at least one C# file or directory.');
+    throw new UsageError('diff needs a diagram and a second diagram, or C# files or directories.');
+  }
+  // A directory called like a diagram is still a directory of C#.
+  if (code.length === 1 && DIAGRAM_EXTENSION.test(code[0]) && !(await io.list(code[0]))) {
+    if (values.class !== undefined) {
+      throw new UsageError('--class is for a diagram and C#, not for two diagrams.');
+    }
+    const format = (values.format ?? 'text') as DiffFormat;
+    if (!DIFF_FORMATS.includes(format)) {
+      throw new UsageError(`Unknown diff format “${format}”: use ${DIFF_FORMATS.join(', ')}.`);
+    }
+    return await compareCommand(file, code[0], format, io);
+  }
+  if (values.format !== undefined) {
+    throw new UsageError('--format is for two diagrams, not for a diagram and C#.');
   }
   const diagram = await loadDiagram(io, file);
   if (!diagram) return 1;
@@ -425,6 +455,74 @@ async function diffCommand(args: readonly string[], io: Io): Promise<number> {
   for (const d of differences) io.stdout(`${file}: ${d.message}\n`);
   io.stdout(`${differences.length} ${differences.length === 1 ? 'difference' : 'differences'}.\n`);
   return 1;
+}
+
+// ---- diff of two diagrams
+
+async function compareCommand(
+  oldFile: string,
+  newFile: string,
+  format: DiffFormat,
+  io: Io,
+): Promise<number> {
+  const before = await loadDiagram(io, oldFile);
+  const after = await loadDiagram(io, newFile);
+  if (!before || !after) return 1;
+  const comparison = compareDiagrams(before, after);
+  io.stdout(formatComparison(comparison, oldFile, newFile, format));
+  return comparison.structure.length + comparison.other.length === 0 ? 0 : 1;
+}
+
+/** A value as part of a line: line breaks written as `\n`. */
+const oneLine = (value: string): string => value.replace(/\r\n|\r|\n/g, '\\n');
+
+/** A Markdown code span, so that nothing in a value is formatting or mentions somebody. */
+function codeSpan(value: string): string {
+  const text = oneLine(value);
+  const runs = text.match(/`+/g) ?? [];
+  const fence = '`'.repeat(Math.max(0, ...runs.map((r) => r.length)) + 1);
+  const pad = text === '' || text.startsWith('`') || text.endsWith('`') ? ' ' : '';
+  return `${fence}${pad}${text}${pad}${fence}`;
+}
+
+function formatComparison(
+  comparison: DiagramComparison,
+  oldFile: string,
+  newFile: string,
+  format: DiffFormat,
+): string {
+  if (format === 'json') {
+    const plain = ({ describe, ...change }: DiagramChange) => ({
+      ...change,
+      message: describe(),
+    });
+    return `${JSON.stringify(
+      { structure: comparison.structure.map(plain), other: comparison.other.map(plain) },
+      null,
+      2,
+    )}\n`;
+  }
+  const quote = format === 'md' ? codeSpan : oneLine;
+  const count = comparison.structure.length + comparison.other.length;
+  if (count === 0) {
+    return format === 'md'
+      ? `No differences between ${codeSpan(oldFile)} and ${codeSpan(newFile)}.\n`
+      : `${oldFile} and ${newFile} agree.\n`;
+  }
+  const lines: string[] = [];
+  for (const [heading, changes] of [
+    ['Structural changes', comparison.structure],
+    ['Other changes', comparison.other],
+  ] as const) {
+    if (changes.length === 0) continue;
+    if (lines.length > 0) lines.push('');
+    lines.push(format === 'md' ? `### ${heading}\n` : `${heading}:`);
+    for (const change of changes) {
+      lines.push(`${format === 'md' ? '- ' : '  '}${change.describe(quote)}`);
+    }
+  }
+  if (format === 'text') lines.push(`${count} ${count === 1 ? 'difference' : 'differences'}.`);
+  return `${lines.join('\n')}\n`;
 }
 
 // ---- convert
@@ -517,6 +615,8 @@ const ensureNewline = (text: string): string => (text.endsWith('\n') ? text : `$
 const STDIN = '-';
 /** The ending of a diagram file, either container: `.saga.yaml`, `.saga.json`, `.yml`, … */
 const CONTAINER_EXTENSION = /\.(saga\.)?(ya?ml|json)$/i;
+/** What makes the second argument of `diff` a diagram rather than C#. */
+const DIAGRAM_EXTENSION = /\.(ya?ml|json)$/i;
 
 /** `dir/order.saga.yaml` → `order`. */
 function baseName(file: string): string {

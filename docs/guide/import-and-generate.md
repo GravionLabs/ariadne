@@ -108,6 +108,36 @@ found. After 2,000 files it stops with a warning.
 correlation of events that exist only on one side. Names are compared as C# identifiers; guards, layout, colours and
 descriptions are not compared. Put `ariadne diff` in your CI to notice when the diagram and the code drift apart.
 
+## Comparing two versions of a diagram
+
+```sh
+ariadne diff old.saga.yaml new.saga.yaml                # what changed in the saga
+ariadne diff old.saga.yaml new.saga.yaml --format md    # a list for a pull request comment
+```
+
+With exactly two arguments, the second is read as a diagram when it is a file ending in `.saga.yaml`, `.saga.yml`,
+`.saga.json`, `.yaml`, `.yml` or `.json`; in every other case the arguments after the first are C# files or
+directories. Both containers and older format versions are read.
+
+`diff` lists the added, removed and changed states, transitions, events, activities, requests, timers, routing slips
+and ignored events by their names:
+
+- States are matched by their id, so a renamed state is reported as renamed.
+- Transitions are matched by source state, event and guard; one that now leads elsewhere is reported with both targets.
+  A changed guard is a removed and an added transition.
+
+Changes of direction, spacing, colour, description, retry and timeout (also event sources, the diagram's name and its
+saga details) follow under **Other changes**. `--format` is `text` (the default), `json` or `md`. The exit code is 0
+when the two diagrams do not differ, 1 when they do or a file is not a valid diagram, and 2 for wrong usage or a file
+that cannot be read. `--class` is only for the C# form, `--format` only for two diagrams.
+
+To compare with the version on another branch, write that one to a file first:
+
+```sh
+git show origin/main:docs/order.saga.yaml > /tmp/old.saga.yaml
+ariadne diff /tmp/old.saga.yaml docs/order.saga.yaml --format md
+```
+
 ## Why it round-trips
 
 Generating C# from a diagram and importing it again gives the same diagram (the tests check this for every sample).
