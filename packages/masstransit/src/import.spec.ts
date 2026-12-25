@@ -294,6 +294,103 @@ describe('importSagas on small sagas', () => {
     expect(importSagas([], parser)).toEqual({ sagas: [], warnings: [] });
   });
 
+  it('warns that a sub-state is drawn as an ordinary state, naming it and its parent', () => {
+    const result = importSagas(
+      saga(
+        `SubState(() => Paused, Working);
+        this.SubState(() => Waiting, x => x.Sub, Working);
+        SubState(() => Paused);`,
+        'public State Paused { get; private set; }',
+      ),
+      parser,
+    );
+    expect(messages(result)).toEqual([
+      'DemoStateMachine: SubState(Paused, Working): Paused is drawn as an ordinary state, not as a sub-state of Working.',
+      'DemoStateMachine: SubState(Waiting, Working): Waiting is drawn as an ordinary state, not as a sub-state of Working.',
+      'DemoStateMachine: SubState(…) is not shown in the diagram yet.',
+    ]);
+    expect(result.warnings.map((w) => [w.path, w.line])).toEqual([
+      ['Demo.cs', 14],
+      ['Demo.cs', 15],
+      ['Demo.cs', 16],
+    ]);
+  });
+
+  it('warns that the int form of InstanceState loses the mapping, and reads the property', () => {
+    const plain = importSagas(saga('InstanceState(x => x.CurrentState);'), parser);
+    expect(plain.warnings).toEqual([]);
+    const result = importSagas(
+      saga('InstanceState(x => x.CurrentState, Working, Waiting, Paused);'),
+      parser,
+    );
+    expect(only(result).saga?.stateProperty).toBe('CurrentState');
+    expect(result.warnings).toEqual([
+      {
+        path: 'Demo.cs',
+        line: 14,
+        message:
+          'DemoStateMachine: InstanceState(…): the int mapping of the states and their order (Working, Waiting, Paused) are not kept.',
+      },
+    ]);
+  });
+
+  it('warns about a call of the constructor that it does not read, each time', () => {
+    const result = importSagas(
+      saga(
+        `Configure(Working);
+        this.Register<Start>();
+        Configure(Waiting);`,
+      ),
+      parser,
+    );
+    expect(result.warnings).toEqual([
+      { path: 'Demo.cs', line: 14, message: 'DemoStateMachine: Configure(…) is not read.' },
+      { path: 'Demo.cs', line: 15, message: 'DemoStateMachine: Register(…) is not read.' },
+      { path: 'Demo.cs', line: 16, message: 'DemoStateMachine: Configure(…) is not read.' },
+    ]);
+  });
+
+  it('stays silent on calls that change nothing, helper methods and calls on other objects', () => {
+    const result = importSagas(
+      saga(
+        `Name("demo");
+        State(() => Working);
+        SetCompleted(x => Task.FromResult(true));
+        SetCompletedWhenFinalized();
+        Helper();
+        Console.WriteLine("x");
+        Other();`,
+        'private void Helper() { }',
+      ),
+      parser,
+    );
+    expect(messages(result)).toEqual(['DemoStateMachine: Other(…) is not read.']);
+  });
+
+  it('warns about OnMissingInstance and InsertOnInitial of an event, and keeps its correlation', () => {
+    const result = importSagas(
+      saga(
+        `Event(() => Start, x =>
+        {
+            x.CorrelateById(m => m.Message.Id);
+            x.OnMissingInstance(m => m.Discard());
+            x.InsertOnInitial = true;
+        });
+        Event(() => Next, x => x.OnMissingInstance(m => m.Fault()));
+        Initially(When(Start).TransitionTo(Working));`,
+      ),
+      parser,
+    );
+    expect(result.warnings.map((w) => [w.line, w.message])).toEqual([
+      [17, 'DemoStateMachine: OnMissingInstance(…) is not shown in the diagram.'],
+      [18, 'DemoStateMachine: InsertOnInitial is not shown in the diagram.'],
+      [20, 'DemoStateMachine: OnMissingInstance(…) is not shown in the diagram.'],
+    ]);
+    expect(only(result).events?.find((e) => e.name === 'Start')?.correlation).toBe(
+      'CorrelateById(m => m.Message.Id)',
+    );
+  });
+
   it('keeps the saga in its state when a handler has no transition: a transition to itself', () => {
     const d = only(importSagas(saga('During(Working, When(Next).Then(x => { }));'), parser));
     expect(edgesOf(d)).toEqual(['Working -Next-> Working']);
