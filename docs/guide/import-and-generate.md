@@ -129,7 +129,8 @@ directories. Both containers and older format versions are read.
 `diff` lists the added, removed and changed states, transitions, events, activities, requests, timers, routing slips
 and ignored events by their names:
 
-- States are matched by their id, so a renamed state is reported as renamed.
+- States are matched by their id, so a state renamed in the editor is reported as renamed. A diagram that `import`
+  wrote takes its ids from the state names: between two imports, a rename shows as a removed and an added state.
 - Transitions are matched by source state, event and guard; one that now leads elsewhere is reported with both targets.
   A changed guard is a removed and an added transition.
 
