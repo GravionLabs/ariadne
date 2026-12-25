@@ -1,7 +1,7 @@
 ---
 name: ariadne
 description: Work with MassTransit saga diagrams (*.saga.yaml) using the ariadne CLI. Use when the user wants to document, draw, review or check a MassTransit saga state machine (a class derived from MassTransitStateMachine<T>), turn its C# into a diagram or a diagram into C#, check that a diagram and its code still agree, lint a *.saga.yaml file, or export a saga as Mermaid, SVG, PNG or a Markdown page.
-license: MIT
+license: MIT OR Apache-2.0
 compatibility: Needs the ariadne command (Node 22 or later); the skill says how to install it.
 ---
 

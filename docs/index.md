@@ -8,6 +8,8 @@ vpHero:
   name: Ariadne
   text: Diagrams for MassTransit sagas
   tagline: Build a saga as a picture, keep it in git as a small YAML file, and read it side by side with the code.
+  backdrop: true
+  frame: true
 hero:
   actions:
     - text: Try the editor

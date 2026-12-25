@@ -14,7 +14,7 @@ strictDepBuilds: true
 # in the new majors (Node >=18). Remove once mocha and eslint depend on them. Issue #545.
 overrides:
   glob: '^15.0.3'
-  minimatch: '^11.0.1'
+  minimatch: '^11.0.10'
 
 allowBuilds:
   # File watching of the Angular builds (`ng serve`, `ng build --watch`); the script selects the prebuilt binary.
@@ -38,3 +38,5 @@ minimumReleaseAgeExclude:
   - '@gravionlabs/helix-starlight@23.6.2'
   # Renovate security update: glob@15.0.3
   - glob@15.0.3
+  # The showcase hero of the home page (GravionLabs/helix#1688); published 2026-12-19, remove after 2026-12-26.
+  - '@gravionlabs/helix-starlight@23.13.0'

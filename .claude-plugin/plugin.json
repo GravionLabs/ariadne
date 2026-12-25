@@ -8,6 +8,6 @@
   },
   "homepage": "https://gravionlabs.github.io/ariadne/",
   "repository": "https://github.com/GravionLabs/ariadne",
-  "license": "MIT",
+  "license": "MIT OR Apache-2.0",
   "keywords": ["masstransit", "saga", "state-machine", "diagram", "csharp"]
 }

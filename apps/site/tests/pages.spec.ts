@@ -118,7 +118,10 @@ describe('the built site', () => {
     const home = read('index.html');
     expect(home).toContain('<title>Ariadne</title>');
     expect(home).toContain('Diagrams for MassTransit sagas');
-    expect(home).toContain(`src="${base}logo.svg" alt="The Ariadne logo"`);
+    // The showcase hero: the editor screenshot of each theme in a window frame on the brand backdrop.
+    expect(home).toMatch(/<div class="VPHero has-media has-backdrop has-frame"/);
+    expect(home).toContain(`class="dark:sl-hidden" src="${base}images/guide/hero-light.png"`);
+    expect(home).toContain(`class="light:sl-hidden" src="${base}images/guide/hero-dark.png"`);
     // Each card leads into the guide, the walkthrough and the path among them.
     expect(home.match(/class="VPFeature"/g)).toHaveLength(8);
     expect(home).toContain(`href="${base}guide/reading#walkthrough-step-through-the-saga"`);
