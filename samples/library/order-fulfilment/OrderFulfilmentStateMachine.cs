@@ -11,9 +11,7 @@ public class OrderFulfilmentStateMachine : MassTransitStateMachine<OrderFulfilme
 {
     public OrderFulfilmentStateMachine()
     {
-        InstanceState(
-            x => x.CurrentState,
-            ReservingStock, AwaitingPayment, ReleasingStock, Rejected, Shipping, Delayed, Delivered, Cancelling);
+        InstanceState(x => x.CurrentState);
 
         Event(() => OrderSubmitted);
         Event(() => StockReserved);

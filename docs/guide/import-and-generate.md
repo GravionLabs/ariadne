@@ -26,6 +26,13 @@ same name in different namespaces are separate sagas, written to `Namespace.Clas
 What is not drawn is listed as a **warning with file and line**:
 
 - code that runs in `Then(...)`, `Catch` and the like, except a routing slip;
+- `SubState`: the sub-state is drawn as an ordinary state, without its parent;
+- the int form of `InstanceState` (`InstanceState(x => x.CurrentState, Submitted, Processing)`): the state property is
+  read, but the mapping of the states to numbers and its order are not kept (generated C# stores the state as a
+  `string`);
+- `OnMissingInstance` and `InsertOnInitial` in the configuration of an `Event(...)`;
+- any other call of the constructor that is not read, such as one of your own that is not a method of the class (calls
+  that change nothing in the diagram, such as `SetCompletedWhenFinalized`, stay silent);
 - `Fault`, `OnUnhandledEvent`, `Switch`, and `WhenLeave`, `WhenEnterAny`, `WhenLeaveAny`, `BeforeEnter`, `AfterLeave`
   and `Finally`;
 - anything sent, published, requested or scheduled on the way into the final state, because nothing happens in a

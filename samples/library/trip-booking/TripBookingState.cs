@@ -6,5 +6,5 @@ namespace Acme.Travel;
 public class TripBookingState : SagaStateMachineInstance
 {
     public Guid CorrelationId { get; set; }
-    public int CurrentState { get; set; }
+    public string CurrentState { get; set; } = null!;
 }

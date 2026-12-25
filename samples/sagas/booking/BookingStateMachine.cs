@@ -24,7 +24,7 @@ public class BookingStateMachine : MassTransitStateMachine<BookingState>
 
     public BookingStateMachine()
     {
-        InstanceState(x => x.CurrentState, AwaitingPayment, Confirmed, Cancelled);
+        InstanceState(x => x.CurrentState);
 
         Event(() => BookingRequested, x => x.CorrelateById(m => m.Message.BookingId));
         Event(() => PaymentReceived, x => x.CorrelateBy((saga, context) => saga.BookingId == context.Message.BookingId));
