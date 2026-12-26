@@ -336,6 +336,124 @@ function bridgeOver(
   return duplicate ? null : { ...into, target: out.target };
 }
 
+/** States taken out of a diagram, to be pasted: with the transitions between them. */
+export interface Fragment {
+  nodes: DiagramNode[];
+  edges: DiagramEdge[];
+}
+
+/**
+ * The given states with everything they carry, and the transitions whose two ends are both among
+ * them. `null` if none of the ids is a state of the diagram: there is nothing to copy.
+ */
+export function copyElements(d: Diagram, nodeIds: readonly string[]): Fragment | null {
+  const ids = new Set(nodeIds);
+  const nodes = d.nodes.filter((n) => ids.has(n.id));
+  if (!nodes.length) return null;
+  return { nodes, edges: d.edges.filter((e) => ids.has(e.source) && ids.has(e.target)) };
+}
+
+/** What a paste added. */
+export interface Pasted {
+  diagram: Diagram;
+  nodeIds: string[];
+  edgeIds: string[];
+}
+
+/**
+ * Adds the states and transitions of `fragment`, with new ids. A name the diagram already has gets
+ * a number: of a state, and of a routing slip or request, whose outcomes are named after it (the
+ * pasted transitions on those outcomes, and on a renamed join, follow). A diagram has one initial
+ * state and one Any node: where it has one already, the copied one is not added and the pasted
+ * transitions lead out of the existing one. `null` if that leaves no state to add.
+ */
+export function pasteElements(d: Diagram, fragment: Fragment): Pasted | null {
+  const nodes = [...d.nodes];
+  const ids = new Map<string, string>();
+  const events = new Map<string, string>();
+  const added: DiagramNode[] = [];
+  const stateNames = new Set(d.nodes.map((n) => n.name));
+  const slips = new Set(d.nodes.flatMap((n) => (n.routingSlips ?? []).map((s) => s.name)));
+  const requests = new Set(d.nodes.flatMap((n) => (n.requests ?? []).map((r) => r.name)));
+
+  for (const node of fragment.nodes) {
+    const single = node.type === 'start' || node.type === 'any';
+    const existing = single ? nodes.find((n) => n.type === node.type) : undefined;
+    if (existing) {
+      ids.set(node.id, existing.id);
+      continue;
+    }
+    // The name of a join is the event it raises: its number goes on without a space.
+    const name = freeName(node.name, stateNames, node.type === 'join' ? '' : ' ');
+    stateNames.add(name);
+    if (node.type === 'join' && name !== node.name) events.set(node.name, name);
+    const copy: DiagramNode = { ...node, id: nextId(node.type, nodes), name };
+    // Two slips with one name, or a slip and a request, are an error: their events would be the same.
+    if (node.routingSlips) {
+      copy.routingSlips = node.routingSlips.map((slip) => {
+        const taken = new Set([...slips, ...requests]);
+        const free = freeName(slip.name, taken, '');
+        slips.add(free);
+        if (free === slip.name) return slip;
+        for (const o of SLIP_OUTCOMES) events.set(slipEvent(slip.name, o), slipEvent(free, o));
+        return { ...slip, name: free };
+      });
+    }
+    // Requests may share a name with each other (the same message), not with a slip.
+    if (node.requests) {
+      copy.requests = node.requests.map((request) => {
+        const free = slips.has(request.name)
+          ? freeName(request.name, new Set([...slips, ...requests]), '')
+          : request.name;
+        requests.add(free);
+        if (free === request.name) return request;
+        for (const o of REQUEST_OUTCOMES) {
+          events.set(requestEvent(request.name, o), requestEvent(free, o));
+        }
+        return { ...request, name: free };
+      });
+    }
+    ids.set(node.id, copy.id);
+    nodes.push(copy);
+    added.push(copy);
+  }
+  if (!added.length) return null;
+
+  const edges = [...d.edges];
+  const edgeIds: string[] = [];
+  for (const edge of fragment.edges) {
+    const source = ids.get(edge.source);
+    const target = ids.get(edge.target);
+    if (!source || !target) continue;
+    const event = edge.event && (events.get(edge.event) ?? edge.event);
+    const copy = withoutUndefined({
+      ...edge,
+      id: nextId('edge', edges),
+      source,
+      target,
+      event,
+    });
+    // Between two states that were there already (initial, Any) it may exist.
+    if (edges.some((e) => sameTransition(e, copy))) continue;
+    edges.push(copy);
+    edgeIds.push(copy.id);
+  }
+  return { diagram: { ...d, nodes, edges }, nodeIds: added.map((n) => n.id), edgeIds };
+}
+
+/**
+ * `name`, or `name` with the first free number from 2 on. A copy of a numbered copy counts on
+ * (`Paid 2` gives `Paid 3`) as long as the unnumbered name is taken too.
+ */
+function freeName(name: string, taken: ReadonlySet<string>, separator: string): string {
+  if (!taken.has(name)) return name;
+  const numbered = new RegExp(`^(.*[^\\d ])${separator}(\\d+)$`).exec(name);
+  const base = numbered && taken.has(numbered[1]) ? numbered[1] : name;
+  let n = 2;
+  while (taken.has(`${base}${separator}${n}`)) n++;
+  return `${base}${separator}${n}`;
+}
+
 function withoutUndefined<T extends object>(value: T): T {
   return Object.fromEntries(Object.entries(value).filter(([, v]) => v !== undefined)) as T;
 }

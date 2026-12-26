@@ -34,6 +34,7 @@ import { DiagramStore } from '../model/diagram-store';
 import { DiagramDocument } from '../storage/diagram-document';
 import { ToolbarSlot } from '../toolbar-slot';
 import { ADD_POSITIONS, AddStepButton, NewStep } from './add-step-button';
+import { DiagramClipboard } from './diagram-clipboard';
 import { DiagramDetails } from './diagram-details';
 import { DiagramLayout } from './diagram-layout';
 import { DocumentView, Viewport } from './document-view';
@@ -62,6 +63,7 @@ import {
   backEdgeIds,
   DiagramEdge,
   DiagramNode,
+  edits,
   eventKindOf,
   eventLabel,
   Finding,
@@ -132,6 +134,7 @@ export class Editor {
   protected readonly walk = inject(WalkthroughStore);
   protected readonly path = inject(PathStore);
   private readonly view = inject(DocumentView);
+  private readonly clipboard = inject(DiagramClipboard);
   /** Walking through the saga or looking at a path: the diagram is read-only. */
   protected readonly walking = computed(() => this.walk.active() || this.path.active());
   protected readonly shortcutsDialog = viewChild.required(ShortcutsDialog);
@@ -253,9 +256,9 @@ ull for a first show (fit). */
         const { fit, select } = this.ui.takePending();
         if (fit) this.fitToScreen();
         if (select) {
-          this.flow()?.select([select], [], false);
-          // Keep the node being worked on in view as the graph grows.
-          if (!fit) this.canvas()?.centerGroupOrNode(select, !prefersReducedMotion());
+          this.flow()?.select(select.nodeIds, select.edgeIds, false);
+          // Keep the node being worked on (the first of a paste) in view as the graph grows.
+          if (!fit) this.canvas()?.centerGroupOrNode(select.nodeIds[0], !prefersReducedMotion());
         }
       });
       onCleanup(() => clearTimeout(timer));
@@ -611,7 +614,7 @@ ull for a first show (fit). */
       event.preventDefault();
       return;
     }
-    if (this.onShortcut(event)) {
+    if (this.onShortcut(event) || this.onClipboard(event)) {
       event.preventDefault();
       return;
     }
@@ -624,6 +627,41 @@ ull for a first show (fit). */
     else if ((key === 'z' && event.shiftKey) || key === 'y') this.store.redo();
     else return;
     event.preventDefault();
+  }
+
+  /**
+   * `Ctrl+C`, `Ctrl+V` and `Ctrl+D` (`Cmd`) on the states. Returns whether the key was taken: in
+   * a text field, in a dialog, with text selected on the page or with nothing to do, the browser
+   * keeps it.
+   */
+  private onClipboard(event: KeyboardEvent): boolean {
+    if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return false;
+    const key = event.key?.toLowerCase();
+    if (key !== 'c' && key !== 'v' && key !== 'd') return false;
+    if (event.defaultPrevented || isTextEntry(event.target) || this.keyboardAdd()) return false;
+    if (document.querySelector('dialog[open]') || this.sync.invalid()) return false;
+    const selected = () => edits.copyElements(this.store.diagram(), this.ui.selection().nodeIds);
+    if (key === 'c') {
+      // Copying only reads, so it works while walking through too.
+      const fragment = window.getSelection()?.toString() ? null : selected();
+      if (!fragment) return false;
+      this.clipboard.content = fragment;
+      return true;
+    }
+    if (this.walking()) return false;
+    const fragment = key === 'v' ? this.clipboard.content : selected();
+    if (!fragment) return false;
+    // A held key would add a copy with every repeat; the bookmark dialog stays away all the same.
+    if (!event.repeat) this.paste(fragment);
+    return true;
+  }
+
+  /** Adds copied states and selects what was added. */
+  private paste(fragment: edits.Fragment): void {
+    const pasted = this.store.paste(fragment);
+    if (!pasted) return;
+    this.flow()?.clearSelection();
+    this.ui.selectElements(pasted.nodeIds, pasted.edgeIds);
   }
 
   /** `F2` on the selected state or transition: edit its name or event in place. */

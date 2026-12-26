@@ -1,5 +1,11 @@
 import { provideDocument } from '../testing/document';
-import { DebugElement } from '@angular/core';
+import {
+  ApplicationRef,
+  DebugElement,
+  EnvironmentInjector,
+  createComponent,
+  createEnvironmentInjector,
+} from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import {
@@ -9,6 +15,7 @@ import {
   F_FLOW_CONFIG,
   FSelectionChangeEvent,
 } from '@foblex/flow';
+import { documentProviders } from '../document-providers';
 import { DocumentStart } from '../document-start';
 import { GridPreference } from '../grid-preference';
 import { DiagramStore } from '../model/diagram-store';
@@ -1089,6 +1096,159 @@ describe('Editor', () => {
       nameCard(el, 'State').dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
       await settle();
       expect(field()).toBeNull();
+    });
+  });
+
+  describe('copy, paste and duplicate', () => {
+    async function clipboard(options: { embedded?: boolean } = {}) {
+      const editor = await setup(options);
+      const { store, settle, fixture, select } = editor;
+      store.appendNode('start-1', 'state', { name: 'Paid', event: 'Go' });
+      store.appendNode('state-1', 'end', { name: 'Done' });
+      await settle();
+      const ui = fixture.debugElement.injector.get(EditorStore);
+      /** A keydown as the browser sends it; `false` when the page took it for itself. */
+      const press = async (
+        key: string,
+        init: KeyboardEventInit = { ctrlKey: true },
+        target: EventTarget = document.body,
+      ) => {
+        const left = target.dispatchEvent(
+          new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init }),
+        );
+        await settle();
+        return left;
+      };
+      const names = () => store.nodes().map((n) => n.name);
+      await select(['state-1', 'end-1']);
+      return { ...editor, ui, press, names };
+    }
+
+    it.each([{ ctrlKey: true }, { metaKey: true }])(
+      'copies with Ctrl+C and pastes with Ctrl+V, selected, as one undo step (%o)',
+      async (modifier) => {
+        const { store, ui, press, names, select } = await clipboard();
+        const before = store.diagram();
+        expect(await press('c', modifier)).toBe(false);
+        expect(store.diagram()).toBe(before);
+        await select([]);
+
+        expect(await press('v', modifier)).toBe(false);
+        expect(names()).toEqual(['Initial', 'Paid', 'Done', 'Paid 2', 'Done 2']);
+        expect(store.edges()).toHaveLength(3);
+        expect(ui.selection()).toEqual({ nodeIds: ['state-2', 'end-2'], edgeIds: ['edge-3'] });
+
+        store.undo();
+        expect(store.diagram()).toBe(before);
+      },
+    );
+
+    it('duplicates with Ctrl+D as one undo step and leaves the copied states alone', async () => {
+      const { store, press, names, select } = await clipboard();
+      await select(['end-1']);
+      await press('c');
+      await select(['start-1', 'state-1']);
+      const before = store.diagram();
+
+      expect(await press('d')).toBe(false);
+      expect(names()).toEqual(['Initial', 'Paid', 'Done', 'Paid 2']);
+      // The transition from the initial state goes to the duplicate too.
+      expect(store.edges().at(-1)).toMatchObject({ source: 'start-1', target: 'state-2' });
+      store.undo();
+      expect(store.diagram()).toBe(before);
+
+      await press('v');
+      expect(names()).toEqual(['Initial', 'Paid', 'Done', 'Done 2']);
+    });
+
+    it('pastes into the diagram of another tab', async () => {
+      const { fixture, press } = await clipboard();
+      await press('c');
+      // Another tab: the editor goes, one for a document with its own stores comes.
+      fixture.destroy();
+      const other = createEnvironmentInjector(
+        documentProviders('other'),
+        TestBed.inject(EnvironmentInjector),
+      );
+      const second = createComponent(Editor, { environmentInjector: other });
+      TestBed.inject(ApplicationRef).attachView(second.hostView);
+      await TestBed.inject(ApplicationRef).whenStable();
+
+      expect(await press('v')).toBe(false);
+
+      const store = other.get(DiagramStore);
+      expect(store.nodes().map((n) => n.name)).toEqual(['Initial', 'Paid', 'Done']);
+      expect(store.edges()).toEqual([
+        { id: 'edge-1', source: 'state-1', target: 'end-1', kind: 'forward' },
+      ]);
+      second.destroy();
+      other.destroy();
+    });
+
+    it('adds one copy for a held key, and keeps the browser away from it', async () => {
+      const { press, names } = await clipboard();
+      expect(await press('d', { ctrlKey: true, repeat: true })).toBe(false);
+      expect(names()).toHaveLength(3);
+    });
+
+    it('leaves the keys to the browser in a text field, in a dialog and with other modifiers', async () => {
+      const { el, store, press, select } = await clipboard();
+      await press('c');
+      const before = store.diagram();
+      const input = el.appendChild(document.createElement('input'));
+      for (const key of ['c', 'v', 'd']) {
+        expect(await press(key, { ctrlKey: true }, input)).toBe(true);
+        expect(await press(key, { ctrlKey: true, shiftKey: true })).toBe(true);
+        expect(await press(key, { ctrlKey: true, altKey: true })).toBe(true);
+        expect(await press(key, {})).toBe(true);
+      }
+      const dialog = document.body.appendChild(document.createElement('dialog'));
+      dialog.setAttribute('open', '');
+      for (const key of ['c', 'v', 'd']) expect(await press(key)).toBe(true);
+      dialog.remove();
+
+      // Nothing selected: no state to copy or duplicate.
+      await select([]);
+      expect(await press('c')).toBe(true);
+      expect(await press('d')).toBe(true);
+      expect(store.diagram()).toBe(before);
+    });
+
+    it('leaves Ctrl+V to the browser before anything was copied', async () => {
+      const { store, press } = await clipboard();
+      const before = store.diagram();
+      expect(await press('v')).toBe(true);
+      expect(store.diagram()).toBe(before);
+    });
+
+    it('copies text selected on the page rather than the states', async () => {
+      const { press } = await clipboard();
+      const spy = vi
+        .spyOn(window, 'getSelection')
+        .mockReturnValue({ toString: () => 'some words' } as Selection);
+      expect(await press('c')).toBe(true);
+      spy.mockRestore();
+      expect(await press('v')).toBe(true);
+    });
+
+    it('copies while walking through, but changes nothing', async () => {
+      const { store, press, settle, el } = await clipboard();
+      [...el.querySelectorAll<HTMLButtonElement>('button')]
+        .find((b) => b.textContent?.includes('Walkthrough'))!
+        .click();
+      await settle();
+      const before = store.diagram();
+      expect(await press('c')).toBe(false);
+      expect(await press('v')).toBe(true);
+      expect(await press('d')).toBe(true);
+      expect(store.diagram()).toBe(before);
+    });
+
+    it('works inside VS Code too', async () => {
+      const { press, names } = await clipboard({ embedded: true });
+      await press('c');
+      await press('v');
+      expect(names()).toHaveLength(5);
     });
   });
 
