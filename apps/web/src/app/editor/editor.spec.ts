@@ -1239,8 +1239,9 @@ describe('Editor', () => {
 
     it('finds activities, requests, timers and routing slips by name on their state', async () => {
       const { store, settle, open, type, enter, selected } = await searching();
-      store.updateNode('state-3', {
-        requests: [{ name: 'CheckAddress' }],
+      // Neighbouring rows expect different states: Enter without a hit keeps the selection.
+      store.updateNode('state-1', { requests: [{ name: 'CheckAddress' }] });
+      store.updateNode('state-2', {
         routingSlips: [{ name: 'Fulfilment', activities: [{ name: 'Pack' }] }],
       });
       await settle();
@@ -1248,8 +1249,8 @@ describe('Editor', () => {
       for (const [text, state] of [
         ['reservestock', 'state-1'],
         ['orderaccepted', 'state-3'],
-        ['checkaddress', 'state-3'],
-        ['fulfil', 'state-3'],
+        ['checkaddress', 'state-1'],
+        ['fulfil', 'state-2'],
       ]) {
         await type(text);
         await enter();
