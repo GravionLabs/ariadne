@@ -57,8 +57,9 @@ and in the VS Code extension.
    - **Helper methods** of the class and its bases are followed, also ones the constructor calls as a
      statement: a helper that returns a handler, one that wraps one (`Notify(When(E))`) and one given a
      state or event as a parameter; default parameter values are used. **Extension methods** (#625), static
-     methods of static classes whose first parameter has `this`, are followed the same way, the receiver
-     standing for that parameter; overloads are told apart by the number of arguments. **Six levels deep**
+     methods of static classes whose first parameter has `this`, and the methods of their C# 14
+     `extension(Type receiver) { … }` blocks (#748), are followed the same way, the receiver standing for
+     that parameter; overloads are told apart by the number of arguments. **Six levels deep**
      at most; a deeper call is a warning.
 3. **What becomes a warning, with its file and line**: code that runs in `Then`, `Catch` and the like (said
    once per saga), except a routing slip; `Fault`, `OnUnhandledEvent`, `Switch`, `WhenLeave`, `WhenEnterAny`,
@@ -80,7 +81,7 @@ and in the VS Code extension.
    so importing again diffs cleanly. State names are the property names, as written in the code
    (`ReservingStock`); a state machine's name is its class name without `StateMachine`.
 6. **Shipping the grammar.** The WebAssembly is loaded only when a C# file is about to be read:
-   - the grammar is 5.35 MB (317 kB gzipped) and the tree-sitter runtime 210 kB (83 kB gzipped);
+   - the grammar is 5.4 MB (329 kB gzipped) and the tree-sitter runtime 210 kB (83 kB gzipped);
    - `createCSharpParser({ grammar, runtime })` takes a URL, a path or bytes for each; the web app serves
      both as assets and loads them on first use, Node (`@ariadne/masstransit/node`, used by tests, the CLI
      and the extension) reads them from the installed packages;
@@ -99,7 +100,7 @@ helper methods, a generic base class in another file, extension methods with ove
   32 and 64 ms;
 - in the web app, in Chrome (dev server), the first import loads runtime and grammar from the app's own
   `wasm/` folder and reads a small saga in 83 ms; loading is the same as in Node, only the files come over
-  HTTP. The grammar (5.35 MB, 317 kB gzipped) and the runtime are separate files, fetched on the first
+  HTTP. The grammar (5.4 MB, 329 kB gzipped) and the runtime are separate files, fetched on the first
   import only; the initial bundle grows by about 20 kB.
 
 ## Consequences

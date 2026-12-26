@@ -100,14 +100,19 @@ type Lineage =
   | { kind: 'cycle'; chain: ClassInfo[] }
   | { kind: 'none' };
 
-/** An extension method: `static void M(this X x, …)` in a static class. */
+/**
+ * An extension method of a static class: `static void M(this X x, …)`, or `void M(…)` in an
+ * `extension(X x) { … }` block.
+ */
 interface Extension {
   node: SyntaxNode;
   part: ClassPart;
-  /** Parameters after `this` without a default value. */
+  /** The name the receiver has in the method: the `this` parameter, or the block's parameter. */
+  receiver: string | undefined;
+  /** The parameters after the receiver. */
+  params: SyntaxNode[];
+  /** Those without a default value. */
   required: number;
-  /** All parameters after `this`. */
-  total: number;
 }
 
 /**
@@ -214,9 +219,11 @@ function collectClasses(
       const body = child.childForFieldName('body');
       collectClasses(body?.namedChildren ?? [], path, joinNamespace(namespace, ns), into, aliases);
     } else if (child.type === 'file_scoped_namespace_declaration') {
-      // Everything after the declaration belongs to it.
+      // Everything after the declaration belongs to it: the grammar holds it as its children, or
+      // (after a syntax error) leaves it next to it.
       const ns = child.childForFieldName('name')?.text;
-      collectClasses(children.slice(index + 1), path, joinNamespace(namespace, ns), into, aliases);
+      const members = [...child.namedChildren, ...children.slice(index + 1)];
+      collectClasses(members, path, joinNamespace(namespace, ns), into, aliases);
       return;
     }
   }
@@ -308,35 +315,64 @@ function lineage(start: ClassInfo, byName: ReadonlyMap<string, ClassInfo[]>): Li
   }
 }
 
-/** The extension methods (`static M(this X x, …)` in a static class) of the given files, by name. */
+/**
+ * The extension methods (`static M(this X x, …)`, or a method of an `extension(X x)` block, in a
+ * static class) of the given files, by name.
+ */
 function extensionMethods(infos: readonly ClassInfo[]): Map<string, Extension[]> {
   const found = new Map<string, Extension[]>();
+  const add = (
+    node: SyntaxNode,
+    part: ClassPart,
+    receiver: SyntaxNode | null | undefined,
+    params: SyntaxNode[],
+  ) => {
+    const name = nameOf(node.childForFieldName('name'));
+    if (!name) return;
+    const extension: Extension = {
+      node,
+      part,
+      receiver: nameOf(receiver),
+      params,
+      required: params.filter((p) => !p.children.some((c) => c.type === '=')).length,
+    };
+    found.set(name, [...(found.get(name) ?? []), extension]);
+  };
   for (const info of infos) {
     if (!info.modifiers.has('static')) continue;
     for (const part of info.parts) {
       for (const member of part.node.childForFieldName('body')?.namedChildren ?? []) {
-        if (member.type !== 'method_declaration') continue;
-        const params = (member.childForFieldName('parameters')?.namedChildren ?? []).filter(
-          (p) => p.type === 'parameter',
-        );
-        const self = params[0]?.namedChildren.some(
-          (c) => c.type === 'modifier' && c.text === 'this',
-        );
-        const name = nameOf(member.childForFieldName('name'));
-        if (!self || !name) continue;
-        const rest = params.slice(1);
-        const extension: Extension = {
-          node: member,
-          part,
-          required: rest.filter((p) => !p.children.some((c) => c.type === '=')).length,
-          total: rest.length,
-        };
-        found.set(name, [...(found.get(name) ?? []), extension]);
+        if (member.type === 'method_declaration') {
+          const [self, ...rest] = parametersOf(member);
+          if (self?.namedChildren.some((c) => c.type === 'modifier' && c.text === 'this')) {
+            add(member, part, self.childForFieldName('name'), rest);
+          }
+        } else if (member.type === 'extension_declaration') {
+          // A block without a name for its receiver, `extension(X)`, has static members only.
+          const receiver = member.namedChildren
+            .find((c) => c.type === 'receiver_parameter')
+            ?.childForFieldName('name');
+          if (!receiver) continue;
+          const body = member.namedChildren.find((c) => c.type === 'extension_body');
+          for (const method of body?.namedChildren ?? []) {
+            // A static member is called on the type, not on a value of it.
+            if (method.type !== 'method_declaration') continue;
+            if (method.namedChildren.some((c) => c.type === 'modifier' && c.text === 'static')) {
+              continue;
+            }
+            add(method, part, receiver, parametersOf(method));
+          }
+        }
       }
     }
   }
   return found;
 }
+
+const parametersOf = (method: SyntaxNode): SyntaxNode[] =>
+  (method.childForFieldName('parameters')?.namedChildren ?? []).filter(
+    (p) => p.type === 'parameter',
+  );
 
 /** A class with a constructor full of `Initially`/`During` that derives from an unknown base. */
 function warnForUnknownBase(
@@ -1151,14 +1187,21 @@ class SagaReader {
       const extension = this.extensionFor(call);
       if (extension && !this.tooDeep(call, depth)) {
         const self = { node: call.receiver, scope };
-        return this.inline(extension.node, [self, ...this.bind(call, scope)], depth);
+        const receiver = new Map(extension.receiver ? [[extension.receiver, self]] : []);
+        return this.inline(
+          extension.node,
+          extension.params,
+          this.bind(call, scope),
+          depth,
+          receiver,
+        );
       }
       const before = this.flatten(call.receiver, depth, scope);
       return { calls: [...(before?.calls ?? []), call] };
     }
     const method = this.methods.get(call.name);
     if (method && !['When', 'Ignore'].includes(call.name) && !this.tooDeep(call, depth)) {
-      return this.inline(method.node, this.bind(call, scope), depth);
+      return this.inline(method.node, parametersOf(method.node), this.bind(call, scope), depth);
     }
     return { calls: [call] };
   }
@@ -1187,7 +1230,7 @@ class SagaReader {
   /** The one extension method `call` can be; several that fit are said once in a warning. */
   private extensionFor(call: Call): Extension | undefined {
     const fitting = (this.extensions.get(call.name) ?? []).filter(
-      (e) => call.args.length >= e.required && call.args.length <= e.total,
+      (e) => call.args.length >= e.required && call.args.length <= e.params.length,
     );
     if (fitting.length > 1) {
       this.explained.add(this.key(call));
@@ -1199,7 +1242,13 @@ class SagaReader {
     return fitting.length === 1 ? fitting[0] : undefined;
   }
 
-  private inline(method: SyntaxNode, args: readonly Bound[], depth: number): Chain | null {
+  private inline(
+    method: SyntaxNode,
+    params: readonly SyntaxNode[],
+    args: readonly Bound[],
+    depth: number,
+    receiver: Scope = NO_SCOPE,
+  ): Chain | null {
     const arrow = method.namedChildren.find((c) => c.type === 'arrow_expression_clause');
     const block = method.childForFieldName('body');
     const returned =
@@ -1207,10 +1256,7 @@ class SagaReader {
       block?.namedChildren.find((c) => c.type === 'return_statement')?.namedChildren[0] ??
       null;
     if (!returned) return null;
-    const scope = new Map<string, Bound>();
-    const params = (method.childForFieldName('parameters')?.namedChildren ?? []).filter(
-      (p) => p.type === 'parameter',
-    );
+    const scope = new Map<string, Bound>(receiver);
     for (const [index, param] of params.entries()) {
       const name = nameOf(param.childForFieldName('name'));
       const fallback = param.namedChildren.at(-1);
