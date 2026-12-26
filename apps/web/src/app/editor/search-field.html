@@ -1,0 +1,33 @@
+<input
+  #field
+  type="text"
+  class="query"
+  aria-label="Find a state, transition or message"
+  placeholder="Find…"
+  autocomplete="off"
+  spellcheck="false"
+  [value]="query()"
+  (input)="type($event)"
+/>
+<span class="status" role="status">{{ status() }}</span>
+<button
+  type="button"
+  [disabled]="hits().length === 0"
+  (click)="step(-1)"
+  aria-label="Previous hit"
+  title="Previous hit (Shift+Enter)"
+>
+  <app-icon name="expandLess" />
+</button>
+<button
+  type="button"
+  [disabled]="hits().length === 0"
+  (click)="step(1)"
+  aria-label="Next hit"
+  title="Next hit (Enter)"
+>
+  <app-icon name="expandMore" />
+</button>
+<button type="button" (click)="closed.emit()" aria-label="Close search" title="Close (Esc)">
+  <app-icon name="close" />
+</button>

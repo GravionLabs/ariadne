@@ -1,6 +1,7 @@
-# ADR 0009: Themes and accessibility
+# ADR 0035: Themes and accessibility
 
 - Status: accepted
+- Formerly: ADR 0009, a number the image export record also carried (#767)
 - Date: 2026-10-03
 - Issues: #152, #153, #154, #155, #156
 

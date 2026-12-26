@@ -10,7 +10,19 @@ their repository, and importing C# happens in the browser, so source code never 
 docker run -d --name ariadne -p 8080:8080 ghcr.io/gravionlabs/ariadne:latest
 ```
 
-Open <http://localhost:8080>. The image is tagged with the version (`1.0.0`, `1.0`) and `latest`.
+Open <http://localhost:8080>.
+
+Each [release](https://github.com/GravionLabs/ariadne/releases) publishes the image under four kinds of tags. The
+tag is the version without the leading `v` of the release's name. Choose by how much may change when you pull again:
+
+| Tag                       | Points to                      | Pin it                                                              |
+| ------------------------- | ------------------------------ | ------------------------------------------------------------------- |
+| `latest`                  | The newest release             | to try Ariadne or follow every release, including a new major one.  |
+| `<major>`                 | The newest release of a major  | to get new features and fixes, but no breaking change.              |
+| `<major>.<minor>`         | The newest release of a minor  | to get fixes only. It stops moving when the next minor is released. |
+| `<major>.<minor>.<patch>` | One release (the full version) | to stay on exactly this release and update by hand.                 |
+
+The command above and `compose.yaml` use `latest`; to pin, replace it with another tag.
 
 With Docker Compose, use [`compose.yaml`](../compose.yaml) from this repository:
 

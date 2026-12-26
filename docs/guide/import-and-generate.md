@@ -10,14 +10,17 @@ what it found. Pick a saga and choose **Open as new diagram**.
 
 What is read: `Initially`, `During`, `DuringAny` and `WhenEnter`; `When(Event)` with an optional filter (shown as a
 guard); `If` and `IfElse` (a transition for each branch, each with its guard; a `TransitionTo` after an `If` is the
-one way out, since the saga passes through the branch's state); `TransitionTo`, `Finalize` and
+one way out, since the saga passes through the branch's state; what a branch sends, publishes, requests, schedules,
+unschedules or starts as a routing slip is shown on the state the branch leads into, and what a branch without a
+transition of its own does before such a `TransitionTo` is shown as always, with a warning); `TransitionTo`, `Finalize` and
 `Ignore`; `Send` and `Publish` (shown as activities of the target state); `Request` with its answers
 `Name.Completed`, `.Faulted` and `.TimeoutExpired`; `Schedule` and `Unschedule` with `Name.Received`;
 `CompositeEvent` (a join); a routing slip built with `RoutingSlipBuilder` in `Then`/`ThenAsync`, with Courier's
 `RoutingSlipCompleted` and `RoutingSlipFaulted` shown as `Name.Completed` and `Name.Faulted` of the slip the state
 started (the name is a `// Routing slip: Name` comment, else the builder's variable; an activity compensates when its
 line ends in `// compensates`); helper methods of the same class or a base class, also ones the constructor calls as a statement, and extension
-methods (static methods with a `this` parameter), six levels deep; calls written as `this.During(…)`; state machines
+methods (static methods with a `this` parameter, or methods of a C# 14 `extension(Type receiver) { … }` block), six
+levels deep; calls written as `this.During(…)`; state machines
 derived through a base class of their own (`class S : Audited<S>`, with `Audited<T> : MassTransitStateMachine<T>`),
 whose base is read first; partial classes spread over several files (classes with the
 same name in different namespaces are separate sagas, written to `Namespace.Class.saga.yaml`);
@@ -115,6 +118,19 @@ found. After 2,000 files it stops with a warning.
 correlation of events that exist only on one side. Names are compared as C# identifiers; guards, layout, colours and
 descriptions are not compared. Put `ariadne diff` in your CI to notice when the diagram and the code drift apart.
 
+`--format` is `text` (the default), `json` or `md`:
+
+```sh
+ariadne diff docs/order.saga.yaml src/Orders --format json   # for a script
+ariadne diff docs/order.saga.yaml src/Orders --format md     # a list for a pull request comment
+```
+
+`json` is one document, `{ "differences": [ … ] }`; each difference has a `kind` (`state`, `transition`, `event`,
+`activity`, `ignore` or `routingSlip`), a `change` (`missing` in the code, `extra` in the code, or `changed`) and a
+`message`. The list is empty when the two agree. `md` writes the names from the files as code. The warnings of the
+import go to the standard error, so the standard output stays valid JSON. When no diagram or state machine can be
+compared, the reason goes to the standard error and nothing to the standard output.
+
 ## Comparing two versions of a diagram
 
 ```sh
@@ -137,14 +153,21 @@ and ignored events by their names:
 Changes of direction, spacing, colour, description, retry and timeout (also event sources, the diagram's name and its
 saga details) follow under **Other changes**. `--format` is `text` (the default), `json` or `md`. The exit code is 0
 when the two diagrams do not differ, 1 when they do or a file is not a valid diagram, and 2 for wrong usage or a file
-that cannot be read. `--class` is only for the C# form, `--format` only for two diagrams.
+that cannot be read. `--class` is only for the C# form.
 
-To compare with the version on another branch, write that one to a file first:
+To compare with the version on another branch, or at a tag or a commit, name it with `--base`:
 
 ```sh
-git show origin/main:docs/order.saga.yaml > /tmp/old.saga.yaml
-ariadne diff /tmp/old.saga.yaml docs/order.saga.yaml --format md
+ariadne diff --base origin/main docs/order.saga.yaml --format md
 ```
+
+The file at that ref is the old version, the file in the working tree (also with changes that are not committed) the
+new one. Output, formats and exit codes are those of the form with two files; where that form names the old file, this
+one writes `origin/main:docs/order.saga.yaml`. A file that does not exist at the ref, also one that was renamed since,
+is reported as a new diagram in one line, with the exit code 1; `json` is then
+`{ "newDiagram": true, "message": "…", "structure": [], "other": [] }`. Outside a git repository, with an unknown ref
+or without `git` on the path, the command prints one line and exits with 2. The ref has to be in the clone: in CI,
+fetch it first (with `actions/checkout`, `fetch-depth: 0`). `--base` takes one diagram, not a second one or C# files.
 
 ## Why it round-trips
 

@@ -2,21 +2,23 @@
 # Generates C# from every sample diagram and compiles it against MassTransit, so the generator
 # cannot emit code that does not build. The library samples (samples/library) are compiled too, the
 # hand-written C# of each and the C# generated for it, each on its own because they share a
-# namespace. Needs the .NET SDK (CI installs it; it is not needed to develop Ariadne).
+# namespace. Needs the .NET 10 SDK (CI installs it; it is not needed to develop Ariadne).
 # Usage: scripts/compile-generated.sh [work-dir]
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
 work="${1:-$(mktemp -d)}"
 cli="$root/apps/cli/dist/ariadne.mjs"
+# The .NET version both projects below are compiled for: that of the SDK CI installs.
+framework=net10.0
 [ -f "$cli" ] || { echo "Build the CLI first: pnpm --filter @ariadne/cli build" >&2; exit 2; }
 
 rm -rf "$work"
 mkdir -p "$work/generated"
-cat > "$work/Generated.csproj" <<'XML'
+cat > "$work/Generated.csproj" <<XML
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>net8.0</TargetFramework>
+    <TargetFramework>$framework</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>
     <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
@@ -39,17 +41,17 @@ dotnet build "$work/Generated.csproj" --nologo -v q
 
 # The library: every sample's hand-written C# and its generated C#, one project run for each folder.
 mkdir -p "$work/library"
-cat > "$work/library/Library.csproj" <<'XML'
+cat > "$work/library/Library.csproj" <<XML
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>net8.0</TargetFramework>
+    <TargetFramework>$framework</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="$(SampleDir)/*.cs" />
+    <Compile Include="\$(SampleDir)/*.cs" />
     <PackageReference Include="MassTransit" Version="8.*" />
   </ItemGroup>
 </Project>

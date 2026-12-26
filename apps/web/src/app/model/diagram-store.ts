@@ -105,6 +105,16 @@ export const DiagramStore = signalStore(
         return added;
       },
 
+      /**
+       * Adds copied states and their transitions as one undo step (see `pasteElements`). Returns
+       * the new ids, or `null`, recording nothing, if there is nothing to add.
+       */
+      paste(fragment: edits.Fragment): edits.Pasted | null {
+        const pasted = edits.pasteElements(store.diagram(), fragment);
+        if (pasted) store._commit(() => pasted.diagram);
+        return pasted;
+      },
+
       updateNode(id: string, patch: NodePatch): void {
         store._commit((d) => edits.updateNode(d, id, patch));
       },

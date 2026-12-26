@@ -124,6 +124,11 @@ describe('odd but valid C#', () => {
       ['unsupported-and-odd-calls.cs'],
       [['UnsupportedStateMachine', ['Initial', 'Working', 'Waiting']]],
     ],
+    [
+      'C# 14 extension blocks, with and without a receiver name',
+      ['extension-blocks.cs'],
+      [['BlockStateMachine', ['Initial', 'Working', 'Final']]],
+    ],
   ];
 
   it.each(imports)('%s: imports the states', (_what, names, expected) => {
@@ -138,6 +143,12 @@ describe('odd but valid C#', () => {
     for (const call of ['Switch', 'WhenLeave']) {
       expect(said).toContain(`${call}(…)`);
     }
+  });
+
+  it('follows the handlers of C# 14 extension blocks, without a warning', () => {
+    const result = importChecked([fixture('extension-blocks.cs')]);
+    expect(result.sagas[0].diagram.edges.map((e) => e.event)).toEqual(['Started', 'Stopped']);
+    expect(result.warnings).toEqual([]);
   });
 
   it('does not take the code in a raw string literal for the saga', () => {

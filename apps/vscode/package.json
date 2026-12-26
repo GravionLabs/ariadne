@@ -99,6 +99,12 @@
         "category": "Ariadne"
       },
       {
+        "command": "ariadne.showChanges",
+        "title": "Show Changes Since Last Commit",
+        "category": "Ariadne",
+        "icon": "$(git-compare)"
+      },
+      {
         "command": "ariadne.export",
         "title": "Export Diagram…",
         "category": "Ariadne",
@@ -158,6 +164,10 @@
           "when": "false"
         },
         {
+          "command": "ariadne.showChanges",
+          "when": "activeCustomEditorId == ariadne.sagaEditor || resourceFilename =~ /\\.saga\\.yaml$/"
+        },
+        {
           "command": "ariadne.export",
           "when": "activeCustomEditorId == ariadne.sagaEditor || resourceFilename =~ /\\.saga\\.yaml$/"
         },
@@ -199,6 +209,11 @@
         },
         {
           "command": "ariadne.generateCsharp",
+          "when": "activeCustomEditorId == ariadne.sagaEditor",
+          "group": "navigation"
+        },
+        {
+          "command": "ariadne.showChanges",
           "when": "activeCustomEditorId == ariadne.sagaEditor",
           "group": "navigation"
         },
@@ -314,7 +329,7 @@
     "@ariadne/export": "workspace:*",
     "@ariadne/masstransit": "workspace:*",
     "@resvg/resvg-wasm": "^2.6.2",
-    "tree-sitter-c-sharp": "^0.23.5",
+    "tree-sitter-c-sharp": "^0.25.0",
     "web-tree-sitter": "^0.27.2",
     "yaml": "^2.9.1"
   },

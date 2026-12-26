@@ -1,0 +1,70 @@
+:host {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  background: var(--c-surface-1);
+  border: 1px solid var(--c-border);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-lg);
+}
+
+.query {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 8px;
+  color: var(--c-text);
+  background: var(--c-surface-2);
+  border: 1px solid var(--c-border);
+  border-radius: var(--radius-md);
+  font: inherit;
+  font-size: 13px;
+
+  &:focus-visible {
+    border-color: var(--c-primary);
+    outline: 2px solid var(--c-focus);
+    outline-offset: -2px;
+  }
+}
+
+.status {
+  flex: none;
+  padding: 0 4px;
+  color: var(--c-text-subtle);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+button {
+  display: grid;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  place-items: center;
+  color: var(--c-text-subtle);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    color: var(--c-text);
+    background: var(--c-surface-3);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--c-focus);
+    outline-offset: -2px;
+  }
+
+  &:disabled {
+    opacity: 0.3;
+    cursor: default;
+  }
+
+  app-icon {
+    width: 18px;
+    height: 18px;
+  }
+}

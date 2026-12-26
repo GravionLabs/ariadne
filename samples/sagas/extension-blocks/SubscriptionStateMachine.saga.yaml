@@ -1,0 +1,53 @@
+version: 3
+name: Subscription
+saga:
+  class: SubscriptionStateMachine
+  namespace: Shop.Subscriptions
+  instance: SubscriptionState
+  stateProperty: CurrentState
+events:
+  - name: Submitted
+    messageType: OrderSubmitted
+    correlation: CorrelateById(c => c.Message.OrderId)
+  - name: Paid
+    messageType: OrderPaid
+    correlation: CorrelateById(c => c.Message.OrderId)
+  - name: Withdrawn
+    messageType: OrderCancelled
+    correlation: CorrelateById(c => c.Message.OrderId)
+direction: top-bottom
+nodes:
+  - id: start-1
+    type: start
+    name: Initial
+  - id: state-accepted
+    type: state
+    name: Accepted
+    activities:
+      - command: ReserveSeat
+  - id: state-shipping
+    type: state
+    name: Shipping
+    activities:
+      - event: SubscriptionChanged
+  - id: state-cancelled
+    type: state
+    name: Cancelled
+    activities:
+      - event: SubscriptionChanged
+edges:
+  - id: edge-1
+    source: start-1
+    target: state-accepted
+    kind: forward
+    event: Submitted
+  - id: edge-2
+    source: state-accepted
+    target: state-shipping
+    kind: forward
+    event: Paid
+  - id: edge-3
+    source: state-accepted
+    target: state-cancelled
+    kind: forward
+    event: Withdrawn

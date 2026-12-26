@@ -28,7 +28,7 @@
     "@ariadne/masstransit": "workspace:*",
     "@dagrejs/dagre": "^3.1.5",
     "@resvg/resvg-js": "^2.6.2",
-    "tree-sitter-c-sharp": "^0.23.5",
+    "tree-sitter-c-sharp": "^0.25.0",
     "web-tree-sitter": "^0.27.2",
     "yaml": "^2.9.1"
   },

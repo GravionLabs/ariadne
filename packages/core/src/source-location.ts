@@ -294,3 +294,70 @@ function locateInYaml(text: string, message: string): SourceRange | null {
   }
   return null;
 }
+
+/**
+ * Where in the text of a diagram, YAML or JSON (decided by the text), a state or a transition is
+ * written: the name of a state, the event of a transition, else its id. This is the place of a
+ * finding of `validate`, for the command line and the editors alike.
+ *
+ * The text is read once, here; the returned function looks up as many ids as there are findings.
+ * Where a state and a transition share an id, it is the state. It answers `null` for an id it cannot
+ * find, and for every id of a text that is not a readable document. A byte order mark is not
+ * counted as a column, as editors do not count it.
+ */
+export function elementLocator(text: string): (elementId: string) => SourceRange | null {
+  const source = text.startsWith('\uFEFF') ? text.slice(1) : text;
+  const places = isJsonText(source) ? placesInJson(source) : placesInYaml(source);
+  return (elementId) => places.get(elementId) ?? null;
+}
+
+/** The lists of a diagram, with the key of an item that stands for it. States first. */
+const ELEMENT_LISTS = [
+  ['nodes', 'name'],
+  ['edges', 'event'],
+] as const;
+
+function placesInJson(text: string): Map<string, SourceRange> {
+  const places = new Map<string, SourceRange>();
+  const scanned = scanJson(text);
+  if ('error' in scanned) return places;
+  const starts = lineStarts(text);
+  for (const [list, preferred] of ELEMENT_LISTS) {
+    for (const item of jsonAt(scanned.root, [list])?.items ?? []) {
+      const id = jsonAt(item, ['id']);
+      if (id?.text === undefined || places.has(id.text)) continue;
+      const at = jsonAt(item, [preferred]) ?? id;
+      const from = positionAt(starts, at.start);
+      const to = positionAt(starts, at.end);
+      places.set(id.text, {
+        line: from.line,
+        column: from.col,
+        endLine: to.line,
+        endColumn: to.col,
+      });
+    }
+  }
+  return places;
+}
+
+function placesInYaml(text: string): Map<string, SourceRange> {
+  const places = new Map<string, SourceRange>();
+  const lineCounter = new LineCounter();
+  const doc = parseDocument(text, { lineCounter });
+  if (doc.errors.length > 0 || !isMap(doc.contents)) return places;
+  for (const [list, preferred] of ELEMENT_LISTS) {
+    const seq = doc.get(list, true);
+    if (!isSeq(seq)) continue;
+    for (const item of seq.items) {
+      if (!isMap(item)) continue;
+      const id = item.get('id');
+      if (typeof id !== 'string' || places.has(id)) continue;
+      const at = (item.get(preferred, true) ?? item.get('id', true)) as Node;
+      if (!at.range) continue;
+      const from = lineCounter.linePos(at.range[0]);
+      const to = lineCounter.linePos(Math.max(at.range[0], at.range[1]));
+      places.set(id, { line: from.line, column: from.col, endLine: to.line, endColumn: to.col });
+    }
+  }
+  return places;
+}

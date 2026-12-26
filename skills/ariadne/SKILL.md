@@ -33,26 +33,35 @@ or a file that cannot be read or written. Treat `1` as a result to report, not a
 
 ## The commands
 
-| Task                               | Command                                                                        |
-| ---------------------------------- | ------------------------------------------------------------------------------ |
-| Check a diagram                    | `ariadne lint <file.saga.yaml…> [--format text\|json] [--max-warnings <n>]`    |
-| C# → diagram                       | `ariadne import <file.cs\|dir…> [-o <dir>] [--format yaml\|json]`              |
-| Diagram → C#                       | `ariadne generate <file.saga.yaml> [-o <dir>]`                                 |
-| Do code and diagram agree?         | `ariadne diff <file.saga.yaml> <file.cs\|dir…> [--class <name>]`               |
-| What changed between two versions? | `ariadne diff <old> <new> [--format text\|json\|md]`                           |
-| YAML ↔ JSON                        | `ariadne convert <file…> --to json\|yaml [-o <file\|dir>] [--force] [--merge]` |
-| Draw it                            | `ariadne export <file.saga.yaml> --format mermaid\|svg\|png\|md [-o <file>]`   |
+| Task                               | Command                                                                                    |
+| ---------------------------------- | ------------------------------------------------------------------------------------------ |
+| Check a diagram                    | `ariadne lint <file\|dir…> [--format text\|json] [--max-warnings <n>]`                     |
+| C# → diagram                       | `ariadne import <file.cs\|dir…> [-o <dir>] [--format yaml\|json]`                          |
+| Diagram → C#                       | `ariadne generate <file.saga.yaml> [-o <dir>]`                                             |
+| Do code and diagram agree?         | `ariadne diff <file.saga.yaml> <file.cs\|dir…> [--class <name>] [--format text\|json\|md]` |
+| What changed between two versions? | `ariadne diff <old> <new> [--format text\|json\|md]`                                       |
+| What changed against a branch?     | `ariadne diff --base <git ref> <file.saga.yaml> [--format text\|json\|md]`                 |
+| YAML ↔ JSON                        | `ariadne convert <file\|dir…> --to json\|yaml [-o <file\|dir>] [--force] [--merge]`        |
+| Draw it                            | `ariadne export <file\|dir…> --format mermaid\|svg\|png\|md [-o <file\|dir>]`              |
 
 Every command that reads a diagram accepts `*.saga.yaml` and `*.saga.json`, and `-` for the standard input.
 `ariadne --help` shows the same, with details.
 
+`lint`, `export` and `convert` also take directories, mixed with files if you like: every `*.saga.yaml`,
+`*.saga.yml` and `*.saga.json` below one, without `bin/`, `obj/`, `node_modules/` and folders starting with a dot. A
+file given twice is handled once; a directory without a diagram is one line on standard error and exit 1. To check a
+whole repository, run `ariadne lint .`.
+
 ### lint
 
-Reports modelling mistakes, one per line: `file: severity: message [element] (rule)`. Severities are `error`
+Reports modelling mistakes, one per line: `file:line:column: severity: message [element] (rule)`; `line` and
+`column` (from 1) are where the state or transition is written, and a finding about the whole diagram starts with
+`file:` alone. Severities are `error`
 (the file cannot be used: fix it), `warning` (probably a mistake, e.g. `dead-end`: a state with no way to a final
 state; `ambiguous-event`: one event leaves a state twice without a guard) and `info` (hints, e.g.
 `naming-event`: events are past tense). Use `--format json` to read the findings in code: a list of
-`{ file, invalid, findings: [{ severity, code, message, elementId, element }] }`, where `invalid` is the parse
+`{ file, invalid, findings: [{ severity, code, message, elementId, element, line, column }] }` (the last four
+only for a finding about an element), where `invalid` is the parse
 error of a file that is not a diagram at all. Exit 1 when there are errors, or more warnings than
 `--max-warnings`. After you write or change a diagram, lint it and fix what it reports before you finish.
 
@@ -78,7 +87,10 @@ Writes a diagram in the other container: `order.saga.yaml` becomes `order.saga.j
 file for one input, a directory for several), and the source stays. A file that is not a diagram is reported and
 nothing is written for it (exit 1); an existing target is not overwritten without `--force`. `-` reads the
 standard input and writes to `-o` or the standard output, so `curl …/sagas/order | ariadne convert - --to yaml
--o docs/order.saga.yaml` works. `--merge` writes over an existing target but keeps what a person wrote there
+-o docs/order.saga.yaml` works. For a directory, `-o` names a directory and the subfolders are kept (`-o` itself
+is not searched); only a diagram that would be written onto itself is left alone: with `-o` it is written there too,
+and `--to yaml` writes `*.saga.yaml` next to a `*.saga.yml` (the next run then reports it as existing). Two diagrams
+that would get the same file are reported and the second is not written (exit 1). `--merge` writes over an existing target but keeps what a person wrote there
 (descriptions, colors, `eventSource`, `retry`, `timeout`, `compensation`, `direction`, `spacing`): the structure
 comes from the input, and elements that are gone are listed on standard error; tell the user about them.
 
@@ -87,6 +99,13 @@ comes from the input, and elements that are gone are listed on standard error; t
 Compares a diagram with the C# that implements it and lists missing and extra states, transitions, sent and
 published messages, one per line, then the number of differences. Exit 1 when they differ. Use `--class` when
 the files contain several state machines. It takes files and folders like `import`. It is a good CI step to keep a committed diagram honest.
+`--format json` prints `{ "differences": [{ "kind", "change", "message" }] }` (empty when they agree; `change` is
+`missing` from the code, `extra` in it, or `changed`), `--format md` a list for a pull request comment, `text` is
+the default. The import warnings go to standard error.
+
+```sh
+ariadne diff order.saga.yaml src/Orders --format json
+```
 
 With two diagrams it compares two versions instead (the second argument is a `*.yaml`, `*.yml` or `*.json`
 file): added, removed, renamed and changed states, transitions, events, activities, requests, timers, routing
@@ -98,10 +117,22 @@ for tools, `text` is the default.
 ariadne diff old.saga.yaml new.saga.yaml --format md
 ```
 
+With `--base <git ref>` and one diagram, the old version is read from git and compared with the file in the working
+tree; output, formats and exit codes are those of two versions. A file the ref does not have is reported as a new
+diagram in one line (exit 1; `json` is `{ "newDiagram": true, "message", "structure": [], "other": [] }`). Outside a
+repository, with an unknown ref or without `git` it prints one line and exits with 2.
+
+```sh
+ariadne diff --base origin/main docs/order.saga.yaml --format md
+```
+
 ### export
 
-`mermaid` and `md` (a documentation page with the diagram, the states and the messages) go to standard output
-unless `-o` is given; `svg` and `png` need `-o`. To **look at a diagram yourself** (if you can read images),
+`mermaid`, `svg` and `md` (a documentation page with the diagram, the states and the messages) of one file go to
+standard output unless `-o` is given; `png` needs `-o`.
+With a directory or several files, `-o <dir>` is required: one file per diagram, named after the diagram file
+(`order.saga.yaml` → `order.svg`, `.png`, `.md`, `.mmd`), in the same subfolder as below the given directory. Two
+diagrams that would get the same file are reported and the second is not written (exit 1). To **look at a diagram yourself** (if you can read images),
 export a PNG and open it:
 
 ```sh

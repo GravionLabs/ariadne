@@ -1,7 +1,7 @@
 import { provideDocument } from '../testing/document';
 import { TestBed } from '@angular/core/testing';
 import { DiagramStore } from './diagram-store';
-import { Diagram } from '@ariadne/core';
+import { Diagram, edits } from '@ariadne/core';
 import { EditorHost } from '../host/editor-host';
 
 const blank = (): Diagram => ({ direction: 'top-bottom', nodes: [], edges: [] });
@@ -38,6 +38,28 @@ describe('DiagramStore', () => {
       expect(store.connect('state-1', 'nope')).toBeNull();
       expect(store.connect('state-1', 'state-2', 'compensation')).toBe('edge-2');
       expect(store.edges()).toHaveLength(2);
+    });
+
+    it('pastes states and their transitions as a single undo step', () => {
+      store.addNode('state');
+      store.appendNode('state-1', 'end');
+      const fragment = edits.copyElements(store.diagram(), ['state-1', 'end-1'])!;
+      const before = store.diagram();
+      expect(store.paste(fragment)).toMatchObject({
+        nodeIds: ['state-2', 'end-2'],
+        edgeIds: ['edge-2'],
+      });
+      expect(store.nodes()).toHaveLength(4);
+      store.undo();
+      expect(store.diagram()).toBe(before);
+    });
+
+    it('records no undo step for a paste that adds nothing', () => {
+      store.addNode('start');
+      store.load(store.diagram());
+      const fragment = edits.copyElements(store.diagram(), ['start-1'])!;
+      expect(store.paste(fragment)).toBeNull();
+      expect(store.canUndo()).toBe(false);
     });
 
     it('lets a state lead to itself, once', () => {

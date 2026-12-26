@@ -4,7 +4,7 @@
  * - `diagram`: the model and what is derived from it (event kinds, join events, labels);
  * - `diagram-compare`: what differs between two versions of a diagram;
  * - `diagram-yaml`: the file format (read, write, migrate);
- * - `diagram-edits`: pure edits of a diagram (add, connect, retarget, remove, rename details);
+ * - `diagram-edits`: pure edits of a diagram (add, connect, retarget, remove, copy and paste, rename details);
  * - `messages`: naming hints for commands and events;
  * - `validation`, `catalog`, `walkthrough`, `path`: what to tell about a diagram, and the path
  *   a saga instance took;

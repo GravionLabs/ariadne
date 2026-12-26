@@ -49,6 +49,9 @@ function setup(files: Record<string, string> = {}, overrides: Partial<Io> = {}, 
     },
     stdout: (text) => out.push(text),
     stderr: (text) => err.push(text),
+    git: async () => {
+      throw new Error('no git in this test');
+    },
     csharpParser: createNodeParser,
     pngFonts: testFonts,
     ...overrides,
@@ -125,13 +128,61 @@ edges:
     expect(await t.run('lint', 'bad.saga.yaml')).toBe(1);
     const lines = t.stdout().trim().split('\n');
     expect(lines[0]).toBe(
-      'bad.saga.yaml: error: “Orphan” cannot be reached from the initial state. [Orphan] (unreachable-state)',
+      'bad.saga.yaml:5:36: error: “Orphan” cannot be reached from the initial state. [Orphan] (unreachable-state)',
     );
     // Errors first, then warnings, and a transition is named by its two ends.
     expect(lines).toContain(
-      'bad.saga.yaml: warning: The transition from “Working” to “Done” has no event. [Working → Done] (missing-event)',
+      'bad.saga.yaml:9:11: warning: The transition from “Working” to “Done” has no event. [Working → Done] (missing-event)',
     );
     expect(lines.at(-1)).toBe('1 error, 2 warnings, 0 hints in 1 file.');
+  });
+
+  it.each([
+    ['a YAML file', 'bad.saga.yaml', bad, [5, 36], [9, 11]],
+    ['a JSON file', 'bad.saga.json', serializeDiagramJson(parseDiagram(bad)), [18, 15], [34, 13]],
+    ['the standard input', '-', bad, [5, 36], [9, 11]],
+  ])(
+    'says where the element of a finding is written, in %s',
+    async (_what, file, text, orphan, transition) => {
+      const [state, edge] = [orphan.join(':'), transition.join(':')];
+      const plain = setup({ [file]: text }, {}, text);
+      expect(await plain.run('lint', file)).toBe(1);
+      const lines = plain.stdout().split('\n');
+      expect(lines.find((l) => l.includes('unreachable-state'))).toMatch(
+        new RegExp(`^${file}:${state}: error: `),
+      );
+      expect(lines.find((l) => l.includes('missing-event'))).toMatch(
+        new RegExp(`^${file}:${edge}: warning: `),
+      );
+
+      const json = setup({ [file]: text }, {}, text);
+      expect(await json.run('lint', '--format', 'json', file)).toBe(1);
+      const [report] = JSON.parse(json.stdout());
+      expect(report.findings[0]).toEqual({
+        severity: 'error',
+        code: 'unreachable-state',
+        message: '“Orphan” cannot be reached from the initial state.',
+        elementId: 'lost',
+        element: 'Orphan',
+        line: orphan[0],
+        column: orphan[1],
+      });
+    },
+  );
+
+  it('gives a finding about the whole diagram no line and column', async () => {
+    const noStart = `version: 3
+nodes:
+  - { id: e, type: end, name: Done }
+`;
+    const plain = setup({ 'a.saga.yaml': noStart });
+    expect(await plain.run('lint', 'a.saga.yaml')).toBe(1);
+    expect(plain.stdout()).toContain('a.saga.yaml: error: The saga has no initial state.');
+    const json = setup({ 'a.saga.yaml': noStart });
+    await json.run('lint', '--format', 'json', 'a.saga.yaml');
+    const [report] = JSON.parse(json.stdout());
+    expect(report.findings[0]).not.toHaveProperty('line');
+    expect(report.findings[0]).not.toHaveProperty('column');
   });
 
   it('counts a file that is not a diagram as an error', async () => {
@@ -280,7 +331,7 @@ describe('ariadne export', () => {
     expect(size(withFonts)).toBeGreaterThan(size(without) * 1.1);
   });
 
-  it('is used wrongly without a format, with an unknown one, with PNG to the console, or with two files', async () => {
+  it('is used wrongly without a format, with an unknown one, with PNG to the console, or with two files and no -o', async () => {
     const t = setup(files);
     expect(await t.run('export', 'sagas/order.saga.yaml')).toBe(2);
     expect(await t.run('export', 'sagas/order.saga.yaml', '--format', 'pdf')).toBe(2);
@@ -404,6 +455,62 @@ describe('ariadne diff', () => {
     expect(await t.run('diff', 'd.saga.yaml', 'All.cs')).toBe(2);
     expect(t.stderr()).toContain('Pass --class');
     expect(await t.run('diff', 'd.saga.yaml', 'All.cs', '--class', 'Nope')).toBe(1);
+  });
+
+  const drifted = orderCode.replace('When(StockReserved)', 'When(StockUnavailable)');
+  const diff = async (code: string, ...args: string[]) => {
+    const t = setup({ ...files, 'Order.cs': code });
+    const exit = await t.run('diff', 'order.saga.yaml', 'Order.cs', ...args);
+    return { exit, out: t.stdout(), err: t.stderr() };
+  };
+
+  it('writes the same text with and without --format text', async () => {
+    const plain = await diff(drifted);
+    expect(await diff(drifted, '--format', 'text')).toEqual(plain);
+    const lines = plain.out.trimEnd().split('\n');
+    expect(lines.at(-1)).toBe(`${lines.length - 1} differences.`);
+    expect(lines[0]).toMatch(
+      /^order\.saga\.yaml: Transition \w+ → \w+ on StockReserved is in the diagram, not in the code\.$/,
+    );
+    expect((await diff(orderCode)).out).toBe('order.saga.yaml and OrderStateMachine agree.\n');
+  });
+
+  it('writes the differences with --format json', async () => {
+    const text = await diff(drifted);
+    const result = await diff(drifted, '--format', 'json');
+    expect(result.exit).toBe(1);
+    const { differences } = JSON.parse(result.out);
+    expect(differences).toContainEqual({
+      kind: 'transition',
+      change: 'missing',
+      message: expect.stringMatching(/^Transition \w+ → \w+ on StockReserved is in the diagram/),
+    });
+    expect(differences.map((d: { message: string }) => `order.saga.yaml: ${d.message}`)).toEqual(
+      text.out.trimEnd().split('\n').slice(0, -1),
+    );
+    const same = await diff(orderCode, '--format', 'json');
+    expect(JSON.parse(same.out)).toEqual({ differences: [] });
+    expect(same.exit).toBe(0);
+  });
+
+  it('writes a Markdown list with --format md, the names as code', async () => {
+    const result = await diff(drifted, '--format', 'md');
+    expect(result.exit).toBe(1);
+    const lines = result.out.trimEnd().split('\n');
+    expect(lines.every((line) => line.startsWith('- '))).toBe(true);
+    expect(result.out).toMatch(
+      /^- Transition `\w+` → `\w+` on `StockReserved` is in the diagram, not in the code\.$/m,
+    );
+    const same = await diff(orderCode, '--format', 'md');
+    expect(same.out).toBe('No differences between `order.saga.yaml` and `OrderStateMachine`.\n');
+    expect(same.exit).toBe(0);
+  });
+
+  it('keeps the warnings of the import out of the JSON', async () => {
+    const t = setup({ ...files, 'src/Order.cs': orderCode, 'src/Broken.cs': 'class {{{' });
+    await t.run('diff', 'order.saga.yaml', 'src', '--format', 'json');
+    expect(t.stderr()).toContain('src/Broken.cs:1: warning:');
+    expect(JSON.parse(t.stdout())).toEqual({ differences: [] });
   });
 
   it('takes a directory of C# like import', async () => {
@@ -634,8 +741,7 @@ describe('ariadne diff, two diagrams', () => {
   it('is a usage error to mix the options of the two forms, or to name an unknown format', async () => {
     const files = { 'a.saga.yaml': orderGolden, 'O.cs': orderCode };
     for (const [args, message] of [
-      [['a.saga.yaml', 'O.cs', '--format', 'md'], '--format is for two diagrams'],
-      [['a.saga.yaml', 'O.cs', '--format', 'text'], '--format is for two diagrams'],
+      [['a.saga.yaml', 'O.cs', '--format', 'xml'], 'Unknown diff format'],
       [['a.saga.yaml', 'a.saga.yaml', '--class', 'X'], '--class is for a diagram and C#'],
       [['a.saga.yaml', 'a.saga.yaml', '--format', 'xml'], 'Unknown diff format'],
     ] as const) {
@@ -658,6 +764,155 @@ describe('ariadne diff, two diagrams', () => {
   });
 });
 
+describe('ariadne diff --base', () => {
+  const file = 'docs/order.saga.yaml';
+  const oldVersion = `version: 3
+nodes:
+  - { id: s, type: start, name: Initial }
+  - { id: a, type: state, name: Waiting }
+  - { id: z, type: end, name: Done }
+edges:
+  - { id: e1, source: s, target: a, event: Submitted }
+  - { id: e2, source: a, target: z, event: Paid }
+`;
+  const newVersion = oldVersion.replace('name: Waiting', 'name: Charging');
+
+  /** A repository with one commit, reachable as `ref`, that has `tree` (paths from the root). */
+  function git(tree: Record<string, string>, ref = 'origin/main') {
+    const calls: string[][] = [];
+    const run: Io['git'] = async (args) => {
+      calls.push([...args]);
+      const [, folder, command, ...rest] = args;
+      const ok = (stdout: string) => ({ status: 0, stdout, stderr: '' });
+      if (command === 'rev-parse') {
+        return rest.at(-1) === `${ref}^{commit}` ? ok('c0ffee\n') : { ...ok(''), status: 1 };
+      }
+      if (command === 'ls-tree') {
+        const path = `${folder === '.' ? '' : `${folder}/`}${rest.at(-1)!.replace(/^\.\//, '')}`;
+        return ok(path in tree ? `100644 blob ${path}\t${path}\n` : '');
+      }
+      return ok(tree[rest.at(-1)!]!);
+    };
+    return { calls, run };
+  }
+
+  it.each(['text', 'json', 'md'])(
+    'prints as %s what the form with two files prints',
+    async (format) => {
+      const two = setup({ 'old.saga.yaml': oldVersion, [file]: newVersion });
+      expect(await two.run('diff', 'old.saga.yaml', file, '--format', format)).toBe(1);
+      const repo = git({ [file]: oldVersion });
+      const t = setup({ [file]: newVersion }, { git: repo.run });
+      expect(await t.run('diff', '--base', 'origin/main', file, '--format', format)).toBe(1);
+      expect(t.stdout()).toBe(two.stdout());
+      expect(t.stdout()).toContain('Charging');
+      expect(t.stderr()).toBe('');
+      // Git is asked in the folder of the file.
+      expect(repo.calls.every(([c, folder]) => c === '-C' && folder === 'docs')).toBe(true);
+    },
+  );
+
+  it('exits with 0 when the file did not change, naming the version it compared with', async () => {
+    const t = setup(
+      { 'order.saga.yaml': oldVersion },
+      { git: git({ 'order.saga.yaml': oldVersion }).run },
+    );
+    expect(await t.run('diff', '--base=origin/main', 'order.saga.yaml')).toBe(0);
+    expect(t.stdout()).toBe('origin/main:order.saga.yaml and order.saga.yaml agree.\n');
+  });
+
+  it.each([
+    ['text', `${file} is a new diagram: it does not exist at origin/main.\n`],
+    ['md', `\`${file}\` is a new diagram: it does not exist at \`origin/main\`.\n`],
+    [
+      'json',
+      `{"newDiagram":true,"message":"${file} is a new diagram: it does not exist at origin/main.","structure":[],"other":[]}\n`,
+    ],
+  ])('reports a file the ref does not have in one line (%s), exit 1', async (format, line) => {
+    const t = setup({ [file]: newVersion }, { git: git({}).run });
+    expect(await t.run('diff', '--base', 'origin/main', file, '--format', format)).toBe(1);
+    expect(t.stdout()).toBe(line);
+  });
+
+  it('does not call a new file a diagram when it is not one', async () => {
+    const t = setup({ [file]: 'nodes: 1' }, { git: git({}).run });
+    expect(await t.run('diff', '--base', 'origin/main', file)).toBe(1);
+    expect(t.stdout()).toBe('');
+    expect(t.stderr()).toContain(`${file}: not a valid saga diagram`);
+  });
+
+  it('names the version at the ref when that one is not a diagram', async () => {
+    const t = setup({ [file]: newVersion }, { git: git({ [file]: 'nodes: 1' }).run });
+    expect(await t.run('diff', '--base', 'origin/main', file)).toBe(1);
+    expect(t.stderr()).toContain(`origin/main:${file}: not a valid saga diagram`);
+  });
+
+  it('exits with 2 for a file that is not in the working tree, without asking git', async () => {
+    const repo = git({ [file]: oldVersion });
+    const t = setup({}, { git: repo.run });
+    expect(await t.run('diff', '--base', 'origin/main', file)).toBe(2);
+    expect(t.stderr()).toBe(`ariadne: cannot read ${file}: no such file\n`);
+    expect(repo.calls).toEqual([]);
+  });
+
+  it.each<[string, Io['git'], string]>([
+    [
+      'outside a repository',
+      async () => ({
+        status: 128,
+        stdout: '',
+        stderr: 'fatal: not a git repository (or any of the parent directories): .git\n',
+      }),
+      `ariadne: cannot read ${file} at nope: not a git repository (or any of the parent directories): .git\n`,
+    ],
+    ['with an unknown ref', git({}).run, 'ariadne: unknown git ref “nope”.\n'],
+    [
+      'without git on the path',
+      async () => {
+        throw new Error('it is not on the path');
+      },
+      'ariadne: cannot run git: it is not on the path\n',
+    ],
+    [
+      'when git cannot list the commit',
+      async ([, , command]) =>
+        command === 'rev-parse'
+          ? { status: 0, stdout: 'c0ffee\n', stderr: '' }
+          : { status: 128, stdout: '', stderr: 'error: bad object\nfatal: more\n' },
+      `ariadne: cannot read ${file} at nope: bad object\n`,
+    ],
+    [
+      'when git cannot read the old version',
+      async ([, , command]) =>
+        command === 'cat-file'
+          ? { status: 128, stdout: '', stderr: '' }
+          : { status: 0, stdout: `100644 blob abc\t${file}\n`, stderr: '' },
+      `ariadne: cannot read ${file} at nope: git failed\n`,
+    ],
+  ])('prints one line and exits with 2 %s', async (_, run, line) => {
+    const t = setup({ [file]: newVersion }, { git: run });
+    expect(await t.run('diff', '--base', 'nope', file)).toBe(2);
+    expect(t.stderr()).toBe(line);
+    expect(t.stdout()).toBe('');
+  });
+
+  it.each([
+    ['a second diagram', ['--base', 'main', file, 'other.saga.yaml'], 'takes one diagram'],
+    ['C# files', ['--base', 'main', file, 'Order.cs'], 'takes one diagram'],
+    ['only a C# file', ['--base', 'main', 'Order.cs'], 'takes one diagram'],
+    ['no file', ['--base', 'main'], 'takes one diagram'],
+    ['the standard input', ['--base', 'main', '-'], 'not the standard input'],
+    ['--class', ['--base', 'main', file, '--class', 'X'], '--class is for'],
+    ['an empty ref', ['--base=', file], 'needs a git ref'],
+    ['an unknown format', ['--base', 'main', file, '--format', 'xml'], 'Unknown diff format'],
+  ])('takes --base with %s as a usage error', async (_, args, message) => {
+    const t = setup({ [file]: newVersion });
+    expect(await t.run('diff', ...args)).toBe(2);
+    expect(t.stderr()).toContain(message);
+    expect(t.stderr()).toContain('Usage:');
+  });
+});
+
 describe('ariadne, files it cannot use', () => {
   const oneLine = (text: string) => {
     expect(text.trimEnd().split('\n')).toHaveLength(1);
@@ -666,7 +921,7 @@ describe('ariadne, files it cannot use', () => {
 
   it('a directory given as the file: one line, no stack, exit 2', async () => {
     const t = setup();
-    expect(await t.run('lint', 'some/dir/')).toBe(2);
+    expect(await t.run('generate', 'some/dir/')).toBe(2);
     expect(t.stderr()).toBe(
       'ariadne: cannot read some/dir/: EISDIR: illegal operation on a directory, read\n',
     );
@@ -847,5 +1102,165 @@ describe('ariadne, files it cannot use', () => {
       expect(await setup().run('convert', 'a.saga.yaml', '--to', 'xml')).toBe(2);
       expect(await setup().run('convert', '--to', 'json')).toBe(2);
     });
+  });
+});
+
+describe('ariadne, directories', () => {
+  const json = serializeDiagramJson(parseDiagram(orderSaga));
+  const tree = {
+    'docs/order.saga.yaml': orderSaga,
+    'docs/sub/deep/travel.saga.yml': travelBooking,
+    'docs/sub/refund.saga.json': json,
+    // None of these is a diagram to work on.
+    'docs/notes.yaml': 'a: 1\n',
+    'docs/bin/a.saga.yaml': bad,
+    'docs/sub/obj/b.saga.yaml': bad,
+    'docs/node_modules/c.saga.yaml': bad,
+    'docs/.hidden/d.saga.yaml': bad,
+  };
+  const found = [
+    'docs/order.saga.yaml',
+    'docs/sub/refund.saga.json',
+    'docs/sub/deep/travel.saga.yml',
+  ];
+  const written = (t: ReturnType<typeof setup>, prefix: string) =>
+    [...t.disk.keys()].filter((k) => k.startsWith(prefix)).sort();
+
+  it('lint checks every diagram below the directory, without build and hidden folders', async () => {
+    const t = setup(tree);
+    expect(await t.run('lint', '--format', 'json', 'docs/')).toBe(0);
+    expect(JSON.parse(t.stdout()).map((r: { file: string }) => r.file)).toEqual(found);
+  });
+
+  it('lint takes files and directories, and each file once', async () => {
+    const t = setup({ ...tree, 'other.saga.yaml': orderSaga });
+    const args = ['docs/order.saga.yaml', 'docs', './docs/order.saga.yaml', 'other.saga.yaml'];
+    expect(await t.run('lint', '--format', 'json', ...args, 'docs')).toBe(0);
+    expect(JSON.parse(t.stdout()).map((r: { file: string }) => r.file)).toEqual([
+      ...found,
+      'other.saga.yaml',
+    ]);
+  });
+
+  it.each([
+    ['lint', []],
+    ['export', ['-f', 'svg', '-o', 'out']],
+    ['convert', ['--to', 'json']],
+  ])('%s reports a directory without a diagram in one line, exit 1', async (command, args) => {
+    const t = setup({ 'empty/notes.txt': 'x' });
+    expect(await t.run(command, 'empty', ...args)).toBe(1);
+    expect(t.stderr()).toBe(
+      'empty: no diagram (*.saga.yaml, *.saga.yml, *.saga.json) in this directory.\n',
+    );
+    expect(t.stdout()).toBe('');
+    expect(t.disk.size).toBe(1);
+  });
+
+  it('a directory without a diagram does not stop the other arguments', async () => {
+    const t = setup({ 'empty/notes.txt': 'x', 'a.saga.yaml': orderSaga });
+    expect(await t.run('lint', 'empty', 'a.saga.yaml')).toBe(1);
+    expect(t.stdout()).toContain('in 1 file.');
+  });
+
+  it.each([
+    ['svg', 'svg'],
+    ['png', 'png'],
+    ['md', 'md'],
+    ['mermaid', 'mmd'],
+  ])('export --format %s writes one file per diagram, named after it', async (format, ext) => {
+    const t = setup(tree);
+    expect(await t.run('export', 'docs', '--format', format, '-o', 'out/')).toBe(0);
+    const targets = [`out/order.${ext}`, `out/sub/refund.${ext}`, `out/sub/deep/travel.${ext}`];
+    expect(written(t, 'out/')).toEqual([...targets].sort());
+    expect(t.stdout()).toBe(targets.map((f) => `${f}\n`).join(''));
+  });
+
+  it('export of several files, or of a directory with one diagram, takes -o as a directory', async () => {
+    const t = setup({ 'a/x.saga.yaml': orderSaga, 'y.saga.yaml': orderSaga });
+    expect(await t.run('export', 'a/x.saga.yaml', 'y.saga.yaml', '-f', 'svg', '-o', 'out')).toBe(0);
+    expect(written(t, 'out/')).toEqual(['out/x.svg', 'out/y.svg']);
+    expect(await t.run('export', 'a', '-f', 'svg', '-o', 'one')).toBe(0);
+    expect(written(t, 'one')).toEqual(['one/x.svg']);
+    // The same file twice is one file: -o stays a file.
+    expect(await t.run('export', 'y.saga.yaml', './y.saga.yaml', '-f', 'svg', '-o', 'y.svg')).toBe(
+      0,
+    );
+    expect(t.disk.has('y.svg')).toBe(true);
+    expect(await t.run('export', 'a', '-f', 'md')).toBe(2);
+    expect(t.stderr()).toContain('needs -o <dir>');
+  });
+
+  it('export does not overwrite the file of one diagram with another, and goes on', async () => {
+    const t = setup({
+      'd/a.saga.json': json,
+      'd/a.saga.yaml': orderSaga,
+      'd/broken.saga.yaml': 'version: 9\n',
+      'd/z.saga.yaml': orderSaga,
+    });
+    expect(await t.run('export', 'd', '-f', 'mermaid', '-o', 'out')).toBe(1);
+    expect(t.stderr()).toContain(
+      'd/a.saga.yaml: not written: out/a.mmd is already the file for d/a.saga.json.',
+    );
+    expect(t.stderr()).toContain('d/broken.saga.yaml: not a valid saga diagram');
+    expect(written(t, 'out/')).toEqual(['out/a.mmd', 'out/z.mmd']);
+  });
+
+  it('convert converts every diagram below the directory, and leaves those already there', async () => {
+    const t = setup(tree);
+    expect(await t.run('convert', 'docs', '--to', 'json')).toBe(0);
+    expect(t.stdout()).toBe('docs/order.saga.json\ndocs/sub/deep/travel.saga.json\n');
+    expect(t.disk.get('docs/sub/refund.saga.json')).toBe(json);
+    expect(t.disk.has('docs/bin/a.saga.json')).toBe(false);
+    expect(t.stderr()).toBe('');
+  });
+
+  it('convert of a directory with -o keeps the subfolders and does not search -o', async () => {
+    const t = setup(tree);
+    expect(await t.run('convert', 'docs', '--to', 'yaml', '-o', 'docs/out')).toBe(0);
+    const targets = [
+      'docs/out/order.saga.yaml',
+      'docs/out/sub/deep/travel.saga.yaml',
+      'docs/out/sub/refund.saga.yaml',
+    ];
+    expect(written(t, 'docs/out/')).toEqual(targets);
+    expect(await t.run('convert', 'docs', '--to', 'yaml', '-o', 'docs/out', '--force')).toBe(0);
+    expect(written(t, 'docs/out/')).toEqual(targets);
+  });
+
+  it('convert of a directory: --force and --merge work as for files', async () => {
+    const edited = serializeDiagram({ ...parseDiagram(orderSaga), description: 'By hand' });
+    const files = { 'd/a.saga.json': json, 'd/a.saga.yaml': edited };
+    const plain = setup(files);
+    expect(await plain.run('convert', 'd', '--to', 'yaml')).toBe(1);
+    expect(plain.disk.get('d/a.saga.yaml')).toBe(edited);
+    expect(plain.stderr()).toContain('d/a.saga.yaml: already exists');
+    const force = setup(files);
+    expect(await force.run('convert', 'd', '--to', 'yaml', '--force')).toBe(0);
+    expect(force.disk.get('d/a.saga.yaml')).toBe(serializeDiagram(parseDiagram(json)));
+    const merge = setup(files);
+    expect(await merge.run('convert', 'd', '--to', 'yaml', '--merge')).toBe(0);
+    expect(parseDiagram(merge.disk.get('d/a.saga.yaml') as string).description).toBe('By hand');
+  });
+
+  it('convert writes two diagrams with the same target once', async () => {
+    const other = serializeDiagram(parseDiagram(travelBooking));
+    const t = setup({ 'd/a.saga.yaml': orderSaga, 'd/a.saga.yml': other });
+    expect(await t.run('convert', 'd', '--to', 'json', '--force')).toBe(1);
+    expect(t.disk.get('d/a.saga.json')).toBe(json);
+    expect(t.stderr()).toContain('d/a.saga.yml: not written');
+  });
+
+  it('a subfolder that cannot be listed: one line, exit 2', async () => {
+    const t = setup(
+      {},
+      {
+        list: async (path) => {
+          if (path === 'd/locked') throw new Error('permission denied');
+          return [{ path: 'd/locked', name: 'locked', directory: true }];
+        },
+      },
+    );
+    expect(await t.run('lint', 'd')).toBe(2);
+    expect(t.stderr()).toBe('ariadne: cannot read d/locked: permission denied\n');
   });
 });

@@ -41,7 +41,7 @@ States do things; transitions react to events. A command is sent to exactly one 
 - **Undo and redo** every edit (`Ctrl+Z`, `Ctrl+Shift+Z`).
 - **Open and save** diagrams as `*.saga.yaml` files (`Ctrl+O`, `Ctrl+S`, `Ctrl+Shift+S`); older `.yaml` files still open. Where the browser allows it (Chrome, Edge) saving overwrites the opened file; otherwise it downloads a copy.
 - **Switch the theme** with the toggle in the top bar: light, dark, or (until you choose) your system's setting. When Ariadne is embedded, the host can set it with `postMessage({ type: 'ariadne:theme', kind })`, `kind` being `light`, `dark`, `high-contrast` or `high-contrast-light`.
-- **Use the keyboard.** `Tab` reaches the diagram once; then the arrows move between states and transitions (selecting them), `Ctrl`+arrow follows a transition, `Home`/`End` jump to the first or last state, `Ctrl+A` selects all, `Esc` clears, `Delete` removes the selection, `+`/`-`/`0` zoom. `Tab` on reaches the "+" buttons (`Enter` opens the picker), the inspector and the toolbar. Screen readers hear each state and transition and a live announcement of the selection; `prefers-reduced-motion` turns the animated fit and centring off.
+- **Use the keyboard.** `Tab` reaches the diagram once; then the arrows move between states and transitions (selecting them), `Ctrl`+arrow follows a transition, `Home`/`End` jump to the first or last state, `Ctrl+A` selects all, `Ctrl+C`/`Ctrl+V` copy and paste states (also into another tab), `Ctrl+D` duplicates them, `Ctrl+F` finds a state, transition or message, `Esc` clears, `Delete` removes the selection, `+`/`-`/`0` zoom. `Tab` on reaches the "+" buttons (`Enter` opens the picker), the inspector and the toolbar. Screen readers hear each state and transition and a live announcement of the selection; `prefers-reduced-motion` turns the animated fit and centring off.
 - **Old files keep working.** Earlier file versions are migrated on open, and the app tells you what changed.
 
 ## Getting started
@@ -111,7 +111,8 @@ ariadne export order.saga.yaml --format svg -o order.svg   # mermaid | svg | png
 ariadne generate order.saga.yaml -o src/Orders    # diagram -> C#
 ariadne import src/Orders -o docs                 # C# -> diagram (files or folders)
 ariadne diff docs/order.saga.yaml src/Orders       # diagram against C#, exit 1 when they differ
-ariadne diff old.saga.yaml new.saga.yaml           # two versions of a diagram (--format text|json|md)
+ariadne diff old.saga.yaml new.saga.yaml           # two versions of a diagram
+ariadne diff --base origin/main order.saga.yaml    # against the version in git; all forms take --format text|json|md
 ```
 
 From a clone: `pnpm --filter @ariadne/cli build`, then `node apps/cli/dist/ariadne.mjs …`. See [apps/cli/README.md](apps/cli/README.md).
@@ -181,10 +182,11 @@ Decisions are recorded as ADRs: [the foundations](docs/adr/0001-flow-editor-foun
 
 ## Roadmap
 
-Work is tracked on the [project board](https://github.com/users/GravionLabs/projects/11) as Epic → Feature → PBI → Task, with GitHub sub-issues.
+Work is tracked in this repository's [issues](https://github.com/GravionLabs/ariadne/issues) as Epic → Feature → PBI → Task, with GitHub sub-issues. The [open Epics](https://github.com/GravionLabs/ariadne/issues?q=is%3Aissue+is%3Aopen+%22%5BEpic%5D%22+in%3Atitle) are the current list of goals. Planned now:
 
-- **[v1.0 Web](https://github.com/GravionLabs/ariadne/milestone/2)**: a self-hosted web app. Import a saga from C# and generate C# from a diagram (all in TypeScript), exports (Mermaid, SVG, PNG, Markdown), validation, a dark theme, a TypeScript monorepo with a CLI, and a container for self-hosting.
-- **[v1.1 VS Code](https://github.com/GravionLabs/ariadne/milestone/1)**: the VS Code extension: diagrams next to the code, import and generate C#, drift in the Problems panel, exports and a Markdown preview. Published to the VS Code Marketplace and Open VSX.
+- [Installing by name and releases without manual repair](https://github.com/GravionLabs/ariadne/issues/733)
+- [Reading and writing what current MassTransit sagas use](https://github.com/GravionLabs/ariadne/issues/734)
+- [Reviewing and checking sagas in pull requests](https://github.com/GravionLabs/ariadne/issues/735)
 
 ## Contributing
 
