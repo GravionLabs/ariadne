@@ -46,7 +46,8 @@ export interface ImportedSaga {
   className: string;
   /**
    * The class name, with its namespace when another saga of the same import has the same class
-   * name (`Shop.Orders.OrderStateMachine`): distinct within one import, e.g. for a file name.
+   * name (`Shop.Orders.OrderStateMachine`), and with the classes around it when the namespace does
+   * not tell them apart (`Shop.Sagas.OrderStateMachine`): for one file name per saga of an import.
    */
   name: string;
   /** The files the class is written in (several for a partial class). */
@@ -80,6 +81,10 @@ interface ClassPart {
   path: string;
   node: SyntaxNode;
   namespace: string | undefined;
+  /** The classes this one is nested in, the outermost first. */
+  outers: readonly string[];
+  /** The type parameters of those classes, which are open in this one too. */
+  outerTypeParameters: readonly string[];
   /** The `using X = …;` aliases of the file. */
   aliases: ReadonlyMap<string, SyntaxNode>;
 }
@@ -88,6 +93,7 @@ interface ClassPart {
 interface ClassInfo {
   name: string;
   namespace: string | undefined;
+  outers: readonly string[];
   parts: ClassPart[];
   typeParameters: string[];
   modifiers: Set<string>;
@@ -163,17 +169,27 @@ export function importSagas(files: readonly SourceFile[], parser: CSharpParser):
   const extensions = extensionMethods(infos);
 
   const sagas: ImportedSaga[] = [];
+  const outers = new Map<ImportedSaga, readonly string[]>();
   for (const info of infos) {
     const found = lineage(info, byName);
     if (found.kind === 'saga') {
       // An abstract base, or a generic class whose instance type is still open, is no saga of its own.
-      if (info.modifiers.has('abstract') || info.typeParameters.includes(found.instanceType)) {
+      const open = [...info.typeParameters, ...info.parts[0].outerTypeParameters];
+      if (info.modifiers.has('abstract') || open.includes(found.instanceType)) {
         continue;
       }
       const levels = found.chain.map((c) => c.parts);
-      sagas.push(
-        new SagaReader(info.name, found.instanceType, levels, warnings, extensions, paths).read(),
+      const reader = new SagaReader(
+        info.name,
+        found.instanceType,
+        levels,
+        warnings,
+        extensions,
+        paths,
       );
+      const saga = reader.read();
+      outers.set(saga, info.outers);
+      sagas.push(saga);
     } else if (found.kind === 'unknown') {
       warnForUnknownBase(info.name, found, warnings);
     } else if (found.kind === 'cycle') {
@@ -185,12 +201,24 @@ export function importSagas(files: readonly SourceFile[], parser: CSharpParser):
       });
     }
   }
-  for (const saga of sagas) {
-    const namespace = saga.diagram.saga?.namespace;
-    const shared = sagas.filter((s) => s.className === saga.className).length > 1;
-    if (shared && namespace) saga.name = `${namespace}.${saga.className}`;
-  }
+  nameApart(sagas, outers);
   return { sagas, warnings };
+}
+
+/** Gives sagas with the same class name their namespace, and if need be their outer classes. */
+function nameApart(
+  sagas: readonly ImportedSaga[],
+  outers: ReadonlyMap<ImportedSaga, readonly string[]>,
+): void {
+  const qualified = (saga: ImportedSaga, within: readonly string[] = []) =>
+    [saga.diagram.saga?.namespace, ...within, saga.className].filter(Boolean).join('.');
+  for (const saga of sagas) {
+    const shared = sagas.filter((s) => s.className === saga.className);
+    if (shared.length < 2) continue;
+    const short = qualified(saga);
+    const clash = shared.filter((s) => qualified(s) === short).length > 1;
+    saga.name = clash ? qualified(saga, outers.get(saga)) : short;
+  }
 }
 
 // ---- finding the classes
@@ -201,15 +229,27 @@ function collectClasses(
   namespace: string | undefined,
   into: Map<string, ClassPart[]>,
   aliases: Map<string, SyntaxNode>,
+  outers: readonly string[] = [],
+  outerTypeParameters: readonly string[] = [],
 ): void {
   for (const [index, child] of children.entries()) {
     if (child.type === 'class_declaration') {
       const name = nameOf(child.childForFieldName('name'));
-      // The parts of a partial class are in one namespace; the same name elsewhere is another class.
-      const key = `${namespace ?? ''}|${name}`;
-      if (name)
-        into.set(key, [...(into.get(key) ?? []), { path, node: child, namespace, aliases }]);
-      // Nested classes are not state machines of their own here.
+      if (!name) continue;
+      // The parts of a partial class are in one namespace and, when nested, in one outer class; the
+      // same name elsewhere is another class.
+      const key = `${namespace ?? ''}|${outers.join('.')}|${name}`;
+      const part = { path, node: child, namespace, outers, outerTypeParameters, aliases };
+      into.set(key, [...(into.get(key) ?? []), part]);
+      collectClasses(
+        child.childForFieldName('body')?.namedChildren ?? [],
+        path,
+        namespace,
+        into,
+        aliases,
+        [...outers, name],
+        [...outerTypeParameters, ...typeParametersOf(child)],
+      );
     } else if (child.type === 'using_directive') {
       // `using SM = MassTransit.MassTransitStateMachine<OrderState>;`
       const [alias, type] = child.namedChildren;
@@ -241,16 +281,21 @@ function baseTypes(part: ClassPart): SyntaxNode[] {
   return list ? list.namedChildren : [];
 }
 
+function typeParametersOf(node: SyntaxNode): string[] {
+  const list = node.namedChildren.find((c) => c.type === 'type_parameter_list');
+  return (list?.namedChildren ?? [])
+    .filter((p) => p.type === 'type_parameter')
+    .map((p) => nameOf(p.namedChildren.find((c) => c.type === 'identifier')) ?? p.text);
+}
+
 function classInfo(parts: ClassPart[]): ClassInfo {
   const node = parts[0].node;
-  const list = node.namedChildren.find((c) => c.type === 'type_parameter_list');
   return {
     name: nameOf(node.childForFieldName('name'))!,
     namespace: parts[0].namespace,
+    outers: parts[0].outers,
     parts,
-    typeParameters: (list?.namedChildren ?? [])
-      .filter((p) => p.type === 'type_parameter')
-      .map((p) => nameOf(p.namedChildren.find((c) => c.type === 'identifier')) ?? p.text),
+    typeParameters: typeParametersOf(node),
     modifiers: new Set(
       parts
         .flatMap((p) => p.node.namedChildren.filter((c) => c.type === 'modifier'))
@@ -259,17 +304,57 @@ function classInfo(parts: ClassPart[]): ClassInfo {
   };
 }
 
-/** The class `name` with `arity` type parameters, in the nearest namespace when there are several. */
+/** `Shop.Sagas` for `global::Shop.Sagas.Base<T>`, as names; empty for an unqualified name. */
+function qualifierOf(node: SyntaxNode): string[] {
+  if (node.type !== 'qualified_name') return [];
+  let text = node.text.replace(/\s|global::/g, '');
+  for (let before = ''; before !== text;) {
+    before = text;
+    text = text.replace(/<[^<>]*>/g, '');
+  }
+  return text.split('.').slice(0, -1).map(identifierName);
+}
+
+/** Whether `inner` is written in `namespace` inside the classes `outers`, or some of them. */
+const enclosedBy = (
+  inner: { namespace: string | undefined; outers: readonly string[] },
+  { namespace, outers }: { namespace: string | undefined; outers: readonly string[] },
+) => namespace === inner.namespace && outers.every((o, i) => inner.outers[i] === o);
+
+/**
+ * The class `name` with `arity` type parameters, as `from` can mean it. A nested class is meant only
+ * by its qualified name or from inside its outer class. When there are several, the one in the
+ * nearest outer class or namespace.
+ */
 function findClass(
   name: string,
   arity: number,
-  namespace: string | undefined,
+  qualifier: readonly string[],
+  from: ClassInfo,
   byName: ReadonlyMap<string, ClassInfo[]>,
 ): ClassInfo | undefined {
-  const candidates = (byName.get(name) ?? []).filter((c) => c.typeParameters.length === arity);
+  const all = (byName.get(name) ?? []).filter(
+    // A nested class cannot derive from itself: such a base is one that was not given.
+    (c) => c.typeParameters.length === arity && !(c === from && from.outers.length),
+  );
+  const named = qualifier.length
+    ? all.filter((c) => {
+        const container = [...(c.namespace?.split('.') ?? []), ...c.outers];
+        return `.${container.join('.')}`.endsWith(`.${qualifier.join('.')}`);
+      })
+    : all.filter((c) => !c.outers.length || enclosedBy(from, c));
+  const candidates = named.length ? named : all.filter((c) => !c.outers.length);
   if (candidates.length <= 1) return candidates[0];
-  for (let ns = namespace; ; ns = ns.includes('.') ? ns.slice(0, ns.lastIndexOf('.')) : undefined) {
-    const here = candidates.find((c) => c.namespace === ns);
+  const nearest = candidates
+    .filter((c) => c.outers.length && enclosedBy(from, c))
+    .sort((a, b) => b.outers.length - a.outers.length)[0];
+  if (nearest) return nearest;
+  for (
+    let ns = from.namespace;
+    ;
+    ns = ns.includes('.') ? ns.slice(0, ns.lastIndexOf('.')) : undefined
+  ) {
+    const here = candidates.find((c) => !c.outers.length && c.namespace === ns);
     if (here) return here;
     if (ns === undefined) return candidates[0];
   }
@@ -296,7 +381,9 @@ function lineage(start: ClassInfo, byName: ReadonlyMap<string, ClassInfo[]>): Li
         if (name === 'MassTransitStateMachine' && generic?.type === 'generic_name') {
           return { kind: 'saga', chain: chain.reverse(), instanceType: args[0] ?? '' };
         }
-        const info = name ? findClass(name, args.length, current.namespace, byName) : undefined;
+        const info = name
+          ? findClass(name, args.length, qualifierOf(base), current, byName)
+          : undefined;
         if (info) {
           next = { info, args };
           break search;
@@ -369,10 +456,33 @@ function extensionMethods(infos: readonly ClassInfo[]): Map<string, Extension[]>
   return found;
 }
 
+/**
+ * Of extension methods that all fit: those of static classes nested closest around the saga, else
+ * those of top-level classes, else all.
+ */
+function nearestExtensions(fitting: Extension[], saga: ClassPart): Extension[] {
+  const around = fitting.filter((e) => e.part.outers.length && enclosedBy(saga, e.part));
+  if (around.length) {
+    const depth = Math.max(...around.map((e) => e.part.outers.length));
+    return around.filter((e) => e.part.outers.length === depth);
+  }
+  const topLevel = fitting.filter((e) => !e.part.outers.length);
+  return topLevel.length ? topLevel : fitting;
+}
+
 const parametersOf = (method: SyntaxNode): SyntaxNode[] =>
   (method.childForFieldName('parameters')?.namedChildren ?? []).filter(
     (p) => p.type === 'parameter',
   );
+
+/** The nodes of a class without its nested classes, which are looked at on their own. */
+function* ownDescendants(node: SyntaxNode): Generator<SyntaxNode> {
+  for (const child of node.namedChildren) {
+    if (child.type === 'class_declaration') continue;
+    yield child;
+    yield* ownDescendants(child);
+  }
+}
 
 /** A class with a constructor full of `Initially`/`During` that derives from an unknown base. */
 function warnForUnknownBase(
@@ -383,7 +493,7 @@ function warnForUnknownBase(
   const usesDsl = chain
     .flatMap((c) => c.parts)
     .some((p) =>
-      [...descendants(p.node)].some((n) => {
+      [...ownDescendants(p.node)].some((n) => {
         const call = callOf(n);
         return (
           (!call?.receiver || call.receiver.type === 'this') &&
@@ -1263,8 +1373,11 @@ class SagaReader {
 
   /** The one extension method `call` can be; several that fit are said once in a warning. */
   private extensionFor(call: Call): Extension | undefined {
-    const fitting = (this.extensions.get(call.name) ?? []).filter(
-      (e) => call.args.length >= e.required && call.args.length <= e.params.length,
+    const fitting = nearestExtensions(
+      (this.extensions.get(call.name) ?? []).filter(
+        (e) => call.args.length >= e.required && call.args.length <= e.params.length,
+      ),
+      this.parts[0],
     );
     if (fitting.length > 1) {
       this.explained.add(this.key(call));

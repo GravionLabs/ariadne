@@ -296,6 +296,136 @@ describe('importSagas on small sagas', () => {
     expect(edgesOf(result.sagas[1].diagram)).toEqual(['A -E-> Final']);
   });
 
+  const nested = (name: string, body: string, base = 'MassTransitStateMachine<S>') => `
+    public class ${name} : ${base} {
+      public ${name}() { ${body} }
+      public State Accepted { get; private set; }
+      public Event<E> Submitted { get; private set; }
+    }`;
+  const file = (content: string, path = 'Sagas.cs') => ({ path, content });
+  const accept = 'Initially(When(Submitted).TransitionTo(Accepted));';
+  const accepted = ['Initial -Submitted-> Accepted'];
+
+  it('reads a state machine nested in classes, at any depth', () => {
+    const result = importSagas(
+      [
+        file(`namespace Shop;
+          public static class Sagas { ${nested('OrderStateMachine', accept)}
+            class A { class B { ${nested('DeepStateMachine', accept)} } } }`),
+      ],
+      parser,
+    );
+    expect(result.warnings).toEqual([]);
+    expect(result.sagas.map((s) => [s.name, s.diagram.saga?.namespace])).toEqual([
+      ['OrderStateMachine', 'Shop'],
+      ['DeepStateMachine', 'Shop'],
+    ]);
+    expect(result.sagas.map((s) => edgesOf(s.diagram))).toEqual([accepted, accepted]);
+  });
+
+  it.each([
+    ['unqualified, from the same outer class', 'Audited<S>', ''],
+    ['unqualified, from deeper inside', 'Audited<S>', 'class Inner'],
+    ['qualified, from outside', 'Sagas.Audited<S>', 'class Other'],
+    ['qualified with the namespace', 'global::Shop.Sagas.Audited<S>', 'class Other'],
+  ])('finds a nested base class: %s', (_what, base, wrapper) => {
+    const machine = nested('OrderStateMachine', 'ConfigureSubmit();', base);
+    const inside = wrapper === 'class Inner';
+    const result = importSagas(
+      [
+        file(`namespace Shop {
+          public class Sagas {
+            public abstract class Audited<T> : MassTransitStateMachine<T> {
+              protected void ConfigureSubmit() { ${accept} }
+            }
+            ${inside ? `${wrapper} { ${machine} }` : ''}
+            ${wrapper ? '' : machine}
+          }
+          ${wrapper && !inside ? `${wrapper} { ${machine} }` : ''}
+        }`),
+      ],
+      parser,
+    );
+    expect(result.warnings).toEqual([]);
+    expect(edgesOf(only(result))).toEqual(accepted);
+  });
+
+  it('keeps nested classes with the same name in different outer classes apart', () => {
+    const scenario = (outer: string, state: string) => `
+      public partial class ${outer} {
+        public abstract class Base : MassTransitStateMachine<S> { public State ${state} { get; set; } }
+        public static class Ext {
+          public static EventActivityBinder<S, E> Go(this EventActivityBinder<S, E> b) =>
+            b.TransitionTo(${state});
+        }
+        ${nested('OrderStateMachine', 'Initially(When(Submitted).Go());', 'Base')}
+      }`;
+    const result = importSagas(
+      [
+        file(scenario('Happy', 'Done')),
+        file(scenario('Sad', 'Broken'), 'Sad.cs'),
+        file('partial class Sad { partial class OrderStateMachine { State Late; } }', 'More.cs'),
+      ],
+      parser,
+    );
+    expect(result.warnings).toEqual([]);
+    expect(result.sagas.map((s) => [s.name, edgesOf(s.diagram), s.files])).toEqual([
+      ['Happy.OrderStateMachine', ['Initial -Submitted-> Done'], ['Sagas.cs']],
+      ['Sad.OrderStateMachine', ['Initial -Submitted-> Broken'], ['Sad.cs', 'More.cs']],
+    ]);
+    expect(result.sagas[1].diagram.nodes.map((n) => n.name)).toContain('Late');
+  });
+
+  it('names a nested saga after its namespace alone when that tells it apart', () => {
+    const machine = nested('OrderStateMachine', accept);
+    const result = importSagas(
+      [file(`namespace A { class T { ${machine} } } namespace B { ${machine} }`)],
+      parser,
+    );
+    expect(result.sagas.map((s) => s.name)).toEqual(['A.OrderStateMachine', 'B.OrderStateMachine']);
+  });
+
+  it('prefers a top-level extension method to one nested in an unrelated class', () => {
+    const extension = (state: string) => `static class Ext {
+      public static void Go(this EventActivityBinder<S, E> b) => b.TransitionTo(${state}); }`;
+    const result = importSagas(
+      [
+        file(`${extension('Accepted')} class Tests { ${extension('Other')} }
+          ${nested('OrderStateMachine', 'Initially(When(Submitted).Go());')}`),
+      ],
+      parser,
+    );
+    expect(result.warnings).toEqual([]);
+    expect(edgesOf(only(result))).toEqual(accepted);
+  });
+
+  it('skips a nested state machine whose instance type an outer class leaves open', () => {
+    const result = importSagas(
+      [file(`class Tests<S> { ${nested('OrderStateMachine', accept)} }`)],
+      parser,
+    );
+    expect(result).toEqual({ sagas: [], warnings: [] });
+  });
+
+  it.each([
+    'class Outer { class Plain { public State X { get; set; } } }',
+    'class Outer { class Request : Messages.Request {} }',
+    'class Outer { class Request : Request {} }',
+    'class Outer : Fixture { class Inner { void M() { } } }',
+  ])('reads nested classes that are no saga as nothing, without warnings: %s', (content) => {
+    expect(importSagas([file(content)], parser)).toEqual({ sagas: [], warnings: [] });
+  });
+
+  it('warns once, for the nested class, about its unknown base', () => {
+    const result = importSagas(
+      [file(`class Tests : Fixture { ${nested('OrderStateMachine', accept, 'Audited<S>')} }`)],
+      parser,
+    );
+    expect(messages(result)).toEqual([
+      expect.stringContaining('OrderStateMachine derives from Audited<S>'),
+    ]);
+  });
+
   it('reads classes that are no saga as nothing, without warnings', () => {
     const files = [
       { path: 'P.cs', content: 'public class Plain { public State X { get; set; } }' },

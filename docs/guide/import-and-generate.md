@@ -22,8 +22,12 @@ line ends in `// compensates`); helper methods of the same class or a base class
 methods (static methods with a `this` parameter, or methods of a C# 14 `extension(Type receiver) { … }` block), six
 levels deep; calls written as `this.During(…)`; state machines
 derived through a base class of their own (`class S : Audited<S>`, with `Audited<T> : MassTransitStateMachine<T>`),
-whose base is read first; partial classes spread over several files (classes with the
-same name in different namespaces are separate sagas, written to `Namespace.Class.saga.yaml`);
+whose base is read first; state machines, base classes and extension methods
+in classes nested in other classes, at any depth (a nested base class is found from inside its outer class or by its
+qualified name, and an extension method next to the saga goes before one elsewhere; state machines in records or structs
+are not read); partial classes spread over several files (classes with the same name in different namespaces or outer
+classes are separate sagas, written to `Namespace.Class.saga.yaml`, or `Namespace.Outer.Class.saga.yaml` when the
+namespace does not tell them apart);
 `Event(() => E, x => x.CorrelateById(...))`.
 
 What is not drawn is listed as a **warning with file and line**:
