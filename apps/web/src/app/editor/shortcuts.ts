@@ -53,6 +53,11 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
       { keys: 'Home, End', does: 'First or last state' },
       { keys: 'Ctrl+A', does: 'Select everything' },
       { keys: 'Esc', does: 'Clear the selection' },
+      { keys: 'Ctrl+F', does: 'Find a state, transition or message by its text' },
+      {
+        keys: 'Enter in the search field',
+        does: 'Select the next hit and bring it into view; with Shift the previous one. Esc closes the search',
+      },
       { keys: '+, -, 0', does: 'Zoom in, out, reset' },
     ],
   },

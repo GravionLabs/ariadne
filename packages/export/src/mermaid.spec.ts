@@ -81,7 +81,7 @@ describe('diagramToMermaid', () => {
 
   it('distinguishes compensation transitions and compensated states', () => {
     const out = diagramToMermaid(orderSaga);
-    expect(out).toContain('Charging_payment --> Reserving_stock : compensate: Undo');
+    expect(out).toContain('Charging_payment --> Reserving_stock : compensate#58; Undo');
     expect(out).toContain('class Reserving_stock compensation');
     expect(out).toContain('classDef compensation');
   });
@@ -311,7 +311,7 @@ describe('diagramToMermaid and routing slips', () => {
       ),
     };
     expect(diagramToMermaid(d)).toContain(
-      'Routing slip Fulfil: Reserve → Notify → Charge (undo: Charge, Reserve)',
+      'Routing slip Fulfil#58; Reserve → Notify → Charge (undo#58; Charge, Reserve)',
     );
   });
 });

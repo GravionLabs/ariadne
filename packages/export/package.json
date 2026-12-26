@@ -20,6 +20,8 @@
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
+    "jsdom": "^31.3.0",
+    "mermaid": "^11.17.2",
     "vitest": "^5.1.2"
   }
 }

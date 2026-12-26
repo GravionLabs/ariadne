@@ -249,6 +249,16 @@ app-export-menu ::ng-deep .menu-button {
   max-width: max-content;
 }
 
+// The search: over the middle of the canvas, above the inspector where a narrow editor makes them meet.
+.search {
+  position: absolute;
+  z-index: 13;
+  top: 16px;
+  left: 50%;
+  width: min(420px, calc(100% - 32px));
+  transform: translateX(-50%);
+}
+
 .inspector {
   position: absolute;
   z-index: 12;

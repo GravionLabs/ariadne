@@ -26,7 +26,7 @@ import { EditorStore } from './editor-store';
 import { WalkthroughStore } from './walkthrough-store';
 import { EditorHost } from '../host/editor-host';
 import './native-dialog.testing';
-import { parseDiagram, serializeDiagram } from '@ariadne/core';
+import { labelId, parseDiagram, serializeDiagram } from '@ariadne/core';
 import { axeFindings } from '../testing/axe';
 import orderYaml from '../../../../../docs/examples/order.saga.yaml';
 
@@ -1140,6 +1140,231 @@ describe('Editor', () => {
       );
       await settle();
       expect(dialog(el).open).toBe(true);
+    });
+  });
+
+  describe('search (Ctrl+F)', () => {
+    async function searching(options: { embedded?: boolean } = {}) {
+      const editor = await setup(options);
+      const { el, store, settle, fixture } = editor;
+      store.load(parseDiagram(orderYaml));
+      await settle();
+      const center = vi.spyOn(FCanvasComponent.prototype, 'centerGroupOrNode');
+      const ui = fixture.debugElement.injector.get(EditorStore);
+      const field = () => el.querySelector<HTMLInputElement>('app-search-field input');
+      const status = () => el.querySelector('app-search-field .status')!.textContent!.trim();
+      /** A keydown as the browser sends it; `false` when the page took it for itself. */
+      const press = async (
+        key: string,
+        init: KeyboardEventInit = {},
+        target: EventTarget = document.body,
+      ) => {
+        const left = target.dispatchEvent(
+          new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init }),
+        );
+        await settle();
+        return left;
+      };
+      const type = async (text: string) => {
+        field()!.value = text;
+        field()!.dispatchEvent(new Event('input'));
+        await settle();
+      };
+      const enter = (shiftKey = false) => press('Enter', { shiftKey }, field()!);
+      const selected = () => [...ui.selection().nodeIds, ...ui.selection().edgeIds];
+      const button = (label: string) =>
+        el.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!;
+      const open = async () => {
+        button('Find').click();
+        await settle();
+      };
+      return { ...editor, center, field, status, press, type, enter, selected, button, open };
+    }
+
+    it.each([{ ctrlKey: true }, { metaKey: true }])(
+      'opens with Ctrl+F or Cmd+F and takes the keyboard, instead of the browser search (%o)',
+      async (modifier) => {
+        const { field, press } = await searching();
+        expect(field()).toBeNull();
+        expect(await press('f', modifier)).toBe(false);
+        expect(document.activeElement).toBe(field());
+      },
+    );
+
+    it('opens from the button in the toolbox, and Ctrl+F again selects the text to type over', async () => {
+      const { field, type, press, open, button } = await searching();
+      await open();
+      expect(document.activeElement).toBe(field());
+      await type('stock');
+      button('Fit to screen').focus();
+      await press('f', { ctrlKey: true }, button('Fit to screen'));
+      expect(document.activeElement).toBe(field());
+      expect([field()!.selectionStart, field()!.selectionEnd]).toEqual([0, 5]);
+      expect(await press('f', { ctrlKey: true }, field()!)).toBe(false);
+    });
+
+    it('leaves Ctrl+F alone in a text field, in a dialog and with another modifier', async () => {
+      const { el, field, press, button, settle } = await searching();
+      const input = document.createElement('input');
+      document.body.append(input);
+      expect(await press('f', { ctrlKey: true }, input)).toBe(true);
+      input.remove();
+      expect(await press('f', { ctrlKey: true, shiftKey: true })).toBe(true);
+      expect(await press('f', { ctrlKey: true, altKey: true })).toBe(true);
+      button('Keyboard shortcuts').click();
+      await settle();
+      const close = el.querySelector<HTMLButtonElement>(
+        'app-shortcuts-dialog button[aria-label="Close"]',
+      )!;
+      expect(await press('f', { ctrlKey: true }, close)).toBe(true);
+      expect(field()).toBeNull();
+    });
+
+    it('counts states by name and transitions by event and guard, regardless of case', async () => {
+      const { open, type, status } = await searching();
+      await open();
+      expect(status()).toBe('');
+      await type('SHIPPING');
+      expect(status()).toBe('1 hit');
+      // "Charging payment" (its name, command and timer are one hit) and four transitions.
+      await type('payment');
+      expect(status()).toBe('5 hits');
+      await type('Attempts');
+      expect(status()).toBe('2 hits');
+      await type('nothing like it');
+      expect(status()).toBe('No hits');
+      await type('   ');
+      expect(status()).toBe('');
+    });
+
+    it('finds activities, requests, timers and routing slips by name on their state', async () => {
+      const { store, settle, open, type, enter, selected } = await searching();
+      // Neighbouring rows expect different states: Enter without a hit keeps the selection.
+      store.updateNode('state-1', { requests: [{ name: 'CheckAddress' }] });
+      store.updateNode('state-2', {
+        routingSlips: [{ name: 'Fulfilment', activities: [{ name: 'Pack' }] }],
+      });
+      await settle();
+      await open();
+      for (const [text, state] of [
+        ['reservestock', 'state-1'],
+        ['orderaccepted', 'state-3'],
+        ['checkaddress', 'state-1'],
+        ['fulfil', 'state-2'],
+      ]) {
+        await type(text);
+        await enter();
+        expect(selected(), text).toEqual([state]);
+      }
+      // The timer's name is on the state that schedules it, and is the event of a transition.
+      await type('paymenttimeout');
+      await enter();
+      expect(selected()).toEqual(['state-2']);
+      await enter();
+      expect(selected()).toEqual(['edge-8']);
+    });
+
+    it('goes through the hits with Enter and Shift+Enter, selecting and centring each, around the ends', async () => {
+      const { open, type, enter, selected, status, center, field, button, settle } =
+        await searching();
+      await open();
+      await type('attempts');
+      center.mockClear();
+      await enter();
+      expect(selected()).toEqual(['edge-5']);
+      expect(status()).toBe('1 of 2 hits');
+      expect(center).toHaveBeenLastCalledWith(labelId('edge-5'), true);
+      // A loop has no label node of its own: its state is brought into view.
+      await enter();
+      expect(selected()).toEqual(['edge-7']);
+      expect(center).toHaveBeenLastCalledWith('state-2', true);
+      await enter();
+      expect(selected()).toEqual(['edge-5']);
+      await enter(true);
+      expect(selected()).toEqual(['edge-7']);
+      expect(document.activeElement).toBe(field());
+      button('Next hit').click();
+      await settle();
+      expect(selected()).toEqual(['edge-5']);
+      button('Previous hit').click();
+      await settle();
+      expect(selected()).toEqual(['edge-7']);
+      await type('shipping');
+      expect(status()).toBe('1 hit');
+      await enter(true);
+      expect(selected()).toEqual(['state-3']);
+      expect(center).toHaveBeenLastCalledWith('state-3', true);
+    });
+
+    it('does nothing on Enter without a hit, and keeps its place when the diagram changes', async () => {
+      const { store, settle, open, type, enter, selected, status } = await searching();
+      await open();
+      await type('nothing like it');
+      await enter();
+      expect(selected()).toEqual([]);
+      await type('attempts');
+      await enter();
+      await enter();
+      store.remove({ nodeIds: [], edgeIds: ['edge-5'] });
+      await settle();
+      expect(status()).toBe('1 of 1 hit');
+    });
+
+    it('closes on Esc, also from its buttons, and gives the focus back to the diagram', async () => {
+      const { el, field, open, type, press, button } = await searching();
+      const flow = () => el.querySelector<HTMLElement>('f-flow');
+      await open();
+      await type('stock');
+      await press('Escape', {}, field()!);
+      expect(field()).toBeNull();
+      expect(document.activeElement).toBe(flow());
+
+      await open();
+      expect(field()!.value).toBe('');
+      await type('stock');
+      button('Next hit').focus();
+      await press('Escape', {}, button('Next hit'));
+      expect(field()).toBeNull();
+      expect(document.activeElement).toBe(flow());
+
+      await open();
+      button('Close search').click();
+      await press('Shift');
+      expect(field()).toBeNull();
+      expect(document.activeElement).toBe(flow());
+    });
+
+    it('works in view mode', async () => {
+      const { button, open, type, enter, selected, settle } = await searching();
+      button('View mode: hide the + buttons').click();
+      await settle();
+      await open();
+      await type('shipping');
+      await enter();
+      expect(selected()).toEqual(['state-3']);
+    });
+
+    it('works in the editor embedded in VS Code', async () => {
+      const { press, type, enter, selected, center } = await searching({ embedded: true });
+      await press('f', { ctrlKey: true });
+      await type('shipping');
+      await enter();
+      expect(selected()).toEqual(['state-3']);
+      expect(center).toHaveBeenLastCalledWith('state-3', true);
+    });
+
+    it('centres a state the keyboard selects under the search field', async () => {
+      const { el, open, center, select, settle } = await searching();
+      await open();
+      const box = (element: Element, left: number, width: number) =>
+        vi.spyOn(element, 'getBoundingClientRect').mockReturnValue(new DOMRect(left, 0, width, 50));
+      box(el.querySelector('f-flow')!, 0, 1000);
+      box(el.querySelector('[data-f-node-id="state-1"]')!, 400, 100);
+      box(el.querySelector('app-search-field')!, 300, 400);
+      center.mockClear();
+      await select(['state-1']);
+      await settle();
+      expect(center).toHaveBeenCalledWith('state-1', true);
     });
   });
 

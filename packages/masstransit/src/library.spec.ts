@@ -1,7 +1,7 @@
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { Diagram, parseDiagram, serializeDiagram, validate } from '@ariadne/core';
-import { diagramToMarkdown } from '@ariadne/export';
+import { diagramToMarkdown, renderDiagramSvg } from '@ariadne/export';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { diffDiagrams } from './diff';
 import { generateSaga } from './generate';
@@ -11,7 +11,7 @@ import { CSharpParser } from './parser';
 
 /**
  * The sample library (samples/library): real-world sagas, each checked from end to end. The C# is
- * written by hand; the diagram, the generated C# and the documentation page are derived from it by
+ * written by hand; the diagram, the generated C#, the documentation page and the SVG image are derived from it by
  * `node scripts/update-library.mjs`, and these tests fail when a file is not what that writes.
  */
 const library = resolve(import.meta.dirname, '../../../samples/library');
@@ -67,7 +67,13 @@ describe('the sample library', () => {
     it('has a README, the hand-written C#, and the files derived from it', () => {
       const files = readdirSync(dir);
       expect(files).toEqual(
-        expect.arrayContaining(['README.md', `${name}.saga.yaml`, `${name}.docs.md`, 'generated']),
+        expect.arrayContaining([
+          'README.md',
+          `${name}.saga.yaml`,
+          `${name}.docs.md`,
+          `${name}.svg`,
+          'generated',
+        ]),
       );
       expect(files.filter((f) => f.endsWith('.cs')).length).toBeGreaterThanOrEqual(2);
       expect(readFileSync(join(dir, 'README.md'), 'utf8')).toMatch(/^# .+\n\n.+/);
@@ -127,6 +133,15 @@ describe('the sample library', () => {
       const page = readFileSync(join(dir, `${name}.docs.md`), 'utf8');
       expect(page, `${name}.docs.md ${regenerate(name)}`).toBe(
         diagramToMarkdown(diagram, { title: diagram.name ?? name }),
+      );
+    });
+
+    it('has the SVG image that the export writes', () => {
+      const diagram = parseDiagram(readFileSync(goldenPath, 'utf8'));
+      const svgPath = join(dir, `${name}.svg`);
+      expect(existsSync(svgPath), `${name}.svg is missing and ${regenerate(name)}`).toBe(true);
+      expect(readFileSync(svgPath, 'utf8'), `${name}.svg ${regenerate(name)}`).toBe(
+        renderDiagramSvg(diagram).svg,
       );
     });
   });
