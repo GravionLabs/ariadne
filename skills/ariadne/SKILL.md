@@ -88,8 +88,9 @@ file for one input, a directory for several), and the source stays. A file that 
 nothing is written for it (exit 1); an existing target is not overwritten without `--force`. `-` reads the
 standard input and writes to `-o` or the standard output, so `curl …/sagas/order | ariadne convert - --to yaml
 -o docs/order.saga.yaml` works. For a directory, `-o` names a directory and the subfolders are kept (`-o` itself
-is not searched); a diagram in the wanted container already is left alone; two diagrams that would get the same file
-are reported and the second is not written (exit 1). `--merge` writes over an existing target but keeps what a person wrote there
+is not searched); only a diagram that would be written onto itself is left alone: with `-o` it is written there too,
+and `--to yaml` writes `*.saga.yaml` next to a `*.saga.yml` (the next run then reports it as existing). Two diagrams
+that would get the same file are reported and the second is not written (exit 1). `--merge` writes over an existing target but keeps what a person wrote there
 (descriptions, colors, `eventSource`, `retry`, `timeout`, `compensation`, `direction`, `spacing`): the structure
 comes from the input, and elements that are gone are listed on standard error; tell the user about them.
 
