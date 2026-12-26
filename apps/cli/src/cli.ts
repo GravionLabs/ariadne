@@ -9,6 +9,8 @@ import {
   Severity,
   SourceRange,
   compareDiagrams,
+  comparisonText,
+  oneLine,
   elementLocator,
   locateSourceError,
   mergeDiagram,
@@ -482,9 +484,6 @@ async function compareCommand(
   return comparison.structure.length + comparison.other.length === 0 ? 0 : 1;
 }
 
-/** A value as part of a line: line breaks written as `\n`. */
-const oneLine = (value: string): string => value.replace(/\r\n|\r|\n/g, '\\n');
-
 /** A Markdown code span, so that nothing in a value is formatting or mentions somebody. */
 function codeSpan(value: string): string {
   const text = oneLine(value);
@@ -511,13 +510,13 @@ function formatComparison(
       2,
     )}\n`;
   }
-  const quote = format === 'md' ? codeSpan : oneLine;
   const count = comparison.structure.length + comparison.other.length;
   if (count === 0) {
     return format === 'md'
       ? `No differences between ${codeSpan(oldFile)} and ${codeSpan(newFile)}.\n`
       : `${oldFile} and ${newFile} agree.\n`;
   }
+  if (format === 'text') return comparisonText(comparison);
   const lines: string[] = [];
   for (const [heading, changes] of [
     ['Structural changes', comparison.structure],
@@ -525,12 +524,11 @@ function formatComparison(
   ] as const) {
     if (changes.length === 0) continue;
     if (lines.length > 0) lines.push('');
-    lines.push(format === 'md' ? `### ${heading}\n` : `${heading}:`);
+    lines.push(`### ${heading}\n`);
     for (const change of changes) {
-      lines.push(`${format === 'md' ? '- ' : '  '}${change.describe(quote)}`);
+      lines.push(`- ${change.describe(codeSpan)}`);
     }
   }
-  if (format === 'text') lines.push(`${count} ${count === 1 ? 'difference' : 'differences'}.`);
   return `${lines.join('\n')}\n`;
 }
 
