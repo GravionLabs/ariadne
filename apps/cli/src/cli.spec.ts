@@ -454,6 +454,62 @@ describe('ariadne diff', () => {
     expect(await t.run('diff', 'd.saga.yaml', 'All.cs', '--class', 'Nope')).toBe(1);
   });
 
+  const drifted = orderCode.replace('When(StockReserved)', 'When(StockUnavailable)');
+  const diff = async (code: string, ...args: string[]) => {
+    const t = setup({ ...files, 'Order.cs': code });
+    const exit = await t.run('diff', 'order.saga.yaml', 'Order.cs', ...args);
+    return { exit, out: t.stdout(), err: t.stderr() };
+  };
+
+  it('writes the same text with and without --format text', async () => {
+    const plain = await diff(drifted);
+    expect(await diff(drifted, '--format', 'text')).toEqual(plain);
+    const lines = plain.out.trimEnd().split('\n');
+    expect(lines.at(-1)).toBe(`${lines.length - 1} differences.`);
+    expect(lines[0]).toMatch(
+      /^order\.saga\.yaml: Transition \w+ → \w+ on StockReserved is in the diagram, not in the code\.$/,
+    );
+    expect((await diff(orderCode)).out).toBe('order.saga.yaml and OrderStateMachine agree.\n');
+  });
+
+  it('writes the differences with --format json', async () => {
+    const text = await diff(drifted);
+    const result = await diff(drifted, '--format', 'json');
+    expect(result.exit).toBe(1);
+    const { differences } = JSON.parse(result.out);
+    expect(differences).toContainEqual({
+      kind: 'transition',
+      change: 'missing',
+      message: expect.stringMatching(/^Transition \w+ → \w+ on StockReserved is in the diagram/),
+    });
+    expect(differences.map((d: { message: string }) => `order.saga.yaml: ${d.message}`)).toEqual(
+      text.out.trimEnd().split('\n').slice(0, -1),
+    );
+    const same = await diff(orderCode, '--format', 'json');
+    expect(JSON.parse(same.out)).toEqual({ differences: [] });
+    expect(same.exit).toBe(0);
+  });
+
+  it('writes a Markdown list with --format md, the names as code', async () => {
+    const result = await diff(drifted, '--format', 'md');
+    expect(result.exit).toBe(1);
+    const lines = result.out.trimEnd().split('\n');
+    expect(lines.every((line) => line.startsWith('- '))).toBe(true);
+    expect(result.out).toMatch(
+      /^- Transition `\w+` → `\w+` on `StockReserved` is in the diagram, not in the code\.$/m,
+    );
+    const same = await diff(orderCode, '--format', 'md');
+    expect(same.out).toBe('No differences between `order.saga.yaml` and `OrderStateMachine`.\n');
+    expect(same.exit).toBe(0);
+  });
+
+  it('keeps the warnings of the import out of the JSON', async () => {
+    const t = setup({ ...files, 'src/Order.cs': orderCode, 'src/Broken.cs': 'class {{{' });
+    await t.run('diff', 'order.saga.yaml', 'src', '--format', 'json');
+    expect(t.stderr()).toContain('src/Broken.cs:1: warning:');
+    expect(JSON.parse(t.stdout())).toEqual({ differences: [] });
+  });
+
   it('takes a directory of C# like import', async () => {
     const t = setup({
       'fancy.saga.yaml': fancyGolden,
@@ -682,8 +738,7 @@ describe('ariadne diff, two diagrams', () => {
   it('is a usage error to mix the options of the two forms, or to name an unknown format', async () => {
     const files = { 'a.saga.yaml': orderGolden, 'O.cs': orderCode };
     for (const [args, message] of [
-      [['a.saga.yaml', 'O.cs', '--format', 'md'], '--format is for two diagrams'],
-      [['a.saga.yaml', 'O.cs', '--format', 'text'], '--format is for two diagrams'],
+      [['a.saga.yaml', 'O.cs', '--format', 'xml'], 'Unknown diff format'],
       [['a.saga.yaml', 'a.saga.yaml', '--class', 'X'], '--class is for a diagram and C#'],
       [['a.saga.yaml', 'a.saga.yaml', '--format', 'xml'], 'Unknown diff format'],
     ] as const) {

@@ -116,6 +116,19 @@ found. After 2,000 files it stops with a warning.
 correlation of events that exist only on one side. Names are compared as C# identifiers; guards, layout, colours and
 descriptions are not compared. Put `ariadne diff` in your CI to notice when the diagram and the code drift apart.
 
+`--format` is `text` (the default), `json` or `md`:
+
+```sh
+ariadne diff docs/order.saga.yaml src/Orders --format json   # for a script
+ariadne diff docs/order.saga.yaml src/Orders --format md     # a list for a pull request comment
+```
+
+`json` is one document, `{ "differences": [ … ] }`; each difference has a `kind` (`state`, `transition`, `event`,
+`activity`, `ignore` or `routingSlip`), a `change` (`missing` in the code, `extra` in the code, or `changed`) and a
+`message`. The list is empty when the two agree. `md` writes the names from the files as code. The warnings of the
+import go to the standard error, so the standard output stays valid JSON. When no diagram or state machine can be
+compared, the reason goes to the standard error and nothing to the standard output.
+
 ## Comparing two versions of a diagram
 
 ```sh
@@ -138,7 +151,7 @@ and ignored events by their names:
 Changes of direction, spacing, colour, description, retry and timeout (also event sources, the diagram's name and its
 saga details) follow under **Other changes**. `--format` is `text` (the default), `json` or `md`. The exit code is 0
 when the two diagrams do not differ, 1 when they do or a file is not a valid diagram, and 2 for wrong usage or a file
-that cannot be read. `--class` is only for the C# form, `--format` only for two diagrams.
+that cannot be read. `--class` is only for the C# form.
 
 To compare with the version on another branch, write that one to a file first:
 
