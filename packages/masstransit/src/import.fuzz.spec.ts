@@ -112,6 +112,11 @@ describe('odd but valid C#', () => {
       [['MixedStateMachine', ['Initial', 'Working']]],
     ],
     [
+      'a state machine nested in classes, with a nested base class and extension method',
+      ['nested-state-machine.cs'],
+      [['NestedSagaStateMachine', ['Initial', 'Failed', 'Working']]],
+    ],
+    [
       'an empty constructor, and no constructor',
       ['empty-constructor.cs'],
       [
