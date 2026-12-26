@@ -27,7 +27,7 @@ export type HeadVersion =
 async function gitApi(): Promise<GitApi | undefined> {
   const extension = vscode.extensions.getExtension<GitExtension>('vscode.git');
   const git = extension && (await extension.activate());
-  // Off with the setting `git.enabled`, and in a workspace that is not trusted.
+  // Off with the setting `git.enabled`, without a git installation and in an untrusted workspace.
   if (!git?.enabled) return undefined;
   const api = git.getAPI(1);
   if (api.state !== 'initialized') {

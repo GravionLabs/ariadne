@@ -50,8 +50,8 @@ machine behind a base class or with extension methods in another file is read.
 changed in the open diagram compared with its version in `HEAD`, saved or not. It opens a read-only document with
 the structural changes and the other changes, in the words of [`ariadne diff`](../../apps/cli/README.md). There is a message instead
 for a diagram that is new, is in no git repository or has no changes; a change of formatting or comments only is none.
-The old version is read through the Git extension of VS Code, so it needs that extension to be on (`git.enabled`, and a
-trusted workspace).
+The old version is read through the Git extension of VS Code, so it needs git to be
+installed, that extension to be on (`git.enabled`) and a trusted workspace.
 
 **Ariadne: Export Diagram…** asks for the format, then saves the file next to the diagram or copies the text.
 

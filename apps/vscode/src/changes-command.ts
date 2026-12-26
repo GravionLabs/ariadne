@@ -9,7 +9,8 @@ const NOTHING_TO_COMPARE = {
   new: (name: string) => `${name} is new: it is not in HEAD yet, so there is nothing to compare.`,
   'no-repository': (name: string) =>
     `${name} is not in a git repository that VS Code can open, so there is nothing to compare.`,
-  'no-git': () => 'The Git extension of VS Code is switched off, so there is nothing to compare.',
+  'no-git': () =>
+    'Git is not available in VS Code (switched off, not installed or the workspace is not trusted), so there is nothing to compare.',
 };
 
 /**
