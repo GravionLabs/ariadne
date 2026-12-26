@@ -3,6 +3,10 @@
 Check, export and convert [MassTransit](https://masstransit.io) saga diagrams (`*.saga.yaml`) to and from C#,
 locally and in CI. Documentation: <https://gravionlabs.github.io/ariadne/>.
 
+`generate` targets MassTransit 8.x, and CI compiles the C# generated from the sample diagrams against the newest 8.x.
+`import` reads the syntax of a state machine and is tested with sagas written for 8.x. MassTransit 9 is not checked
+yet ([Feature #741](https://github.com/GravionLabs/ariadne/issues/741)), and neither are versions before 8.
+
 ## Install
 
 Node 22 or later. The newest release:
