@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { basename, dirname } from 'node:path';
 import { parseArgs } from 'node:util';
 import {
   DiagramFormatError,
@@ -43,6 +44,11 @@ export interface Io {
   list(path: string): Promise<FolderEntry[] | undefined>;
   stdout(text: string): void;
   stderr(text: string): void;
+  /**
+   * Runs `git` with these arguments (only `diff --base` does). Resolves with the exit status,
+   * also a non-zero one; rejects when git cannot be started, e.g. it is not on the path.
+   */
+  git(args: readonly string[]): Promise<{ status: number; stdout: string; stderr: string }>;
   /** The C# parser; loaded on demand, because only `import` and `diff` need it. */
   csharpParser(): Promise<CSharpParser>;
   /** The font files a PNG is drawn with (see {@link PNG_FONTS}), as paths. */
@@ -72,6 +78,7 @@ Usage:
   ariadne import <file.cs|dir…> [-o <dir>] [--format yaml|json]
   ariadne diff <file> <file.cs|dir…> [--class <name>] [--format text|json|md]
   ariadne diff <old> <new> [--format text|json|md]
+  ariadne diff --base <git ref> <file> [--format text|json|md]
   ariadne convert <file…> --to json|yaml [-o <file|dir>] [--force] [--merge]
 
 A <file> is a diagram as *.saga.yaml or *.saga.json; - reads it from the standard input.
@@ -99,6 +106,10 @@ Commands:
             changed, then what changed in direction, spacing, colors, descriptions, retry,
             timeout and other notes and settings. --format md writes a list for a pull request
             comment. Exits with 1 when they differ or one is not a diagram.
+            With --base <git ref> and one diagram, the old version is read from git: the file at
+            that branch, tag or commit is compared with the file in the working tree, in the same
+            formats. A file that is not there at the ref is reported as a new diagram in one line
+            (exit 1). Needs git and a repository; an unknown ref exits with 2.
   convert   Write each diagram in the other container, next to the file (order.saga.yaml becomes
             order.saga.json) or to -o: a file for one input, a directory for several; the standard
             input (-) goes to -o or the standard output. The source is kept. A file that is not
@@ -416,17 +427,33 @@ async function importCommand(args: readonly string[], io: Io): Promise<number> {
 const DIFF_FORMATS = ['text', 'json', 'md'] as const;
 type DiffFormat = (typeof DIFF_FORMATS)[number];
 
-/** `diff` has two forms: two diagrams, or a diagram and the C# that implements it. */
+/**
+ * `diff` has three forms: two diagrams, a diagram and its version in git (`--base`), or a diagram
+ * and the C# that implements it.
+ */
 async function diffCommand(args: readonly string[], io: Io): Promise<number> {
   const { values, positionals } = options(args, {
+    base: { type: 'string' },
     class: { type: 'string' },
     format: { type: 'string' },
   });
   const [file, ...code] = positionals;
+  const format = (values.format ?? 'text') as DiffFormat;
+  if (values.base !== undefined) {
+    if (!values.base) throw new UsageError('--base needs a git ref.');
+    if (!file || code.length > 0 || /\.cs$/i.test(file)) {
+      throw new UsageError('diff --base takes one diagram: no second diagram and no C# files.');
+    }
+    if (file === STDIN) throw new UsageError('diff --base needs a file, not the standard input.');
+    if (values.class !== undefined) {
+      throw new UsageError('--class is for a diagram and C#, not for --base.');
+    }
+    checkDiffFormat(format);
+    return await compareWithBase(values.base, file, format, io);
+  }
   if (!file || code.length === 0) {
     throw new UsageError('diff needs a diagram and a second diagram, or C# files or directories.');
   }
-  const format = (values.format ?? 'text') as DiffFormat;
   // A directory called like a diagram is still a directory of C#.
   if (code.length === 1 && DIAGRAM_EXTENSION.test(code[0]) && !(await io.list(code[0]))) {
     if (values.class !== undefined) {
@@ -495,9 +522,94 @@ async function compareCommand(
   const before = await loadDiagram(io, oldFile);
   const after = await loadDiagram(io, newFile);
   if (!before || !after) return 1;
+  return printComparison(before, after, oldFile, newFile, format, io);
+}
+
+function printComparison(
+  before: Diagram,
+  after: Diagram,
+  oldFile: string,
+  newFile: string,
+  format: DiffFormat,
+  io: Io,
+): number {
   const comparison = compareDiagrams(before, after);
   io.stdout(formatComparison(comparison, oldFile, newFile, format));
   return comparison.structure.length + comparison.other.length === 0 ? 0 : 1;
+}
+
+// ---- diff of a diagram and its version in git
+
+/** Like {@link compareCommand}, with the file as it is at `base` as the old one. */
+async function compareWithBase(
+  base: string,
+  file: string,
+  format: DiffFormat,
+  io: Io,
+): Promise<number> {
+  // First, so that a mistyped path is an error and not a new diagram.
+  const text = await read(io, file);
+  const oldText = await readAtRef(io, base, file);
+  const oldName = `${base}:${file}`;
+  if (oldText === undefined) {
+    if (!parseOrReport(io, file, text)) return 1;
+    io.stdout(formatNewDiagram(base, file, format));
+    return 1;
+  }
+  const before = parseOrReport(io, oldName, oldText);
+  const after = parseOrReport(io, file, text);
+  if (!before || !after) return 1;
+  return printComparison(before.diagram, after.diagram, oldName, file, format, io);
+}
+
+/** The content of `file` in the commit `ref` names; `undefined` when the commit has no such file. */
+async function readAtRef(io: Io, ref: string, file: string): Promise<string | undefined> {
+  // In the folder of the file: it says which repository, and `./name` is relative to it.
+  const git = async (...args: string[]) => {
+    try {
+      return await io.git(['-C', dirname(file), ...args]);
+    } catch (e) {
+      throw new Error(`cannot run git: ${firstLine((e as Error).message)}`);
+    }
+  };
+  const failed = (stderr: string) =>
+    new Error(`cannot read ${file} at ${ref}: ${firstLine(stderr) || 'git failed'}`);
+
+  const commit = await git(
+    'rev-parse',
+    '--verify',
+    '--quiet',
+    '--end-of-options',
+    `${ref}^{commit}`,
+  );
+  // With --quiet, 1 is “no such commit”; anything else says why on the standard error.
+  if (commit.status === 1) throw new Error(`unknown git ref “${oneLine(ref)}”.`);
+  if (commit.status !== 0) throw failed(commit.stderr);
+
+  const entry = await git('ls-tree', commit.stdout.trim(), '--', `./${basename(file)}`);
+  if (entry.status !== 0) throw failed(entry.stderr);
+  // `<mode> <type> <object>\t<path>`, or nothing.
+  const object = entry.stdout.split(/\s+/)[2];
+  if (!object) return undefined;
+
+  const blob = await git('cat-file', 'blob', object);
+  if (blob.status !== 0) throw failed(blob.stderr);
+  return blob.stdout;
+}
+
+const firstLine = (text: string): string =>
+  text
+    .trim()
+    .split(/\r?\n/)[0]
+    .replace(/^(fatal|error): /, '');
+
+/** The one line for a diagram the ref does not have; `json` keeps the lists of a comparison. */
+function formatNewDiagram(ref: string, file: string, format: DiffFormat): string {
+  const quote = format === 'md' ? codeSpan : oneLine;
+  const message = `${quote(file)} is a new diagram: it does not exist at ${quote(ref)}.`;
+  return format === 'json'
+    ? `${JSON.stringify({ newDiagram: true, message, structure: [], other: [] })}\n`
+    : `${message}\n`;
 }
 
 /** A value as part of a line: line breaks written as `\n`. */
@@ -658,8 +770,12 @@ async function loadDiagram(io: Io, file: string): Promise<Diagram | undefined> {
 }
 
 async function loadParsed(io: Io, file: string): Promise<ParsedDiagram | undefined> {
+  return parseOrReport(io, file, await read(io, file));
+}
+
+function parseOrReport(io: Io, file: string, text: string): ParsedDiagram | undefined {
   try {
-    return parseDiagramWithNotes(await read(io, file));
+    return parseDiagramWithNotes(text);
   } catch (e) {
     if (e instanceof DiagramFormatError) {
       io.stderr(`${file === STDIN ? '<stdin>' : file}: not a valid saga diagram: ${e.message}\n`);

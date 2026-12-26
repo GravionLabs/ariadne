@@ -49,6 +49,9 @@ function setup(files: Record<string, string> = {}, overrides: Partial<Io> = {}, 
     },
     stdout: (text) => out.push(text),
     stderr: (text) => err.push(text),
+    git: async () => {
+      throw new Error('no git in this test');
+    },
     csharpParser: createNodeParser,
     pngFonts: testFonts,
     ...overrides,
@@ -758,6 +761,155 @@ describe('ariadne diff, two diagrams', () => {
     expect(await t.run('diff', 'old.saga.yaml', 'gone.saga.yaml')).toBe(2);
     expect(await t.run('diff', 'gone.saga.yaml', 'old.saga.yaml')).toBe(2);
     expect(t.stderr()).toContain('cannot read gone.saga.yaml');
+  });
+});
+
+describe('ariadne diff --base', () => {
+  const file = 'docs/order.saga.yaml';
+  const oldVersion = `version: 3
+nodes:
+  - { id: s, type: start, name: Initial }
+  - { id: a, type: state, name: Waiting }
+  - { id: z, type: end, name: Done }
+edges:
+  - { id: e1, source: s, target: a, event: Submitted }
+  - { id: e2, source: a, target: z, event: Paid }
+`;
+  const newVersion = oldVersion.replace('name: Waiting', 'name: Charging');
+
+  /** A repository with one commit, reachable as `ref`, that has `tree` (paths from the root). */
+  function git(tree: Record<string, string>, ref = 'origin/main') {
+    const calls: string[][] = [];
+    const run: Io['git'] = async (args) => {
+      calls.push([...args]);
+      const [, folder, command, ...rest] = args;
+      const ok = (stdout: string) => ({ status: 0, stdout, stderr: '' });
+      if (command === 'rev-parse') {
+        return rest.at(-1) === `${ref}^{commit}` ? ok('c0ffee\n') : { ...ok(''), status: 1 };
+      }
+      if (command === 'ls-tree') {
+        const path = `${folder === '.' ? '' : `${folder}/`}${rest.at(-1)!.replace(/^\.\//, '')}`;
+        return ok(path in tree ? `100644 blob ${path}\t${path}\n` : '');
+      }
+      return ok(tree[rest.at(-1)!]!);
+    };
+    return { calls, run };
+  }
+
+  it.each(['text', 'json', 'md'])(
+    'prints as %s what the form with two files prints',
+    async (format) => {
+      const two = setup({ 'old.saga.yaml': oldVersion, [file]: newVersion });
+      expect(await two.run('diff', 'old.saga.yaml', file, '--format', format)).toBe(1);
+      const repo = git({ [file]: oldVersion });
+      const t = setup({ [file]: newVersion }, { git: repo.run });
+      expect(await t.run('diff', '--base', 'origin/main', file, '--format', format)).toBe(1);
+      expect(t.stdout()).toBe(two.stdout());
+      expect(t.stdout()).toContain('Charging');
+      expect(t.stderr()).toBe('');
+      // Git is asked in the folder of the file.
+      expect(repo.calls.every(([c, folder]) => c === '-C' && folder === 'docs')).toBe(true);
+    },
+  );
+
+  it('exits with 0 when the file did not change, naming the version it compared with', async () => {
+    const t = setup(
+      { 'order.saga.yaml': oldVersion },
+      { git: git({ 'order.saga.yaml': oldVersion }).run },
+    );
+    expect(await t.run('diff', '--base=origin/main', 'order.saga.yaml')).toBe(0);
+    expect(t.stdout()).toBe('origin/main:order.saga.yaml and order.saga.yaml agree.\n');
+  });
+
+  it.each([
+    ['text', `${file} is a new diagram: it does not exist at origin/main.\n`],
+    ['md', `\`${file}\` is a new diagram: it does not exist at \`origin/main\`.\n`],
+    [
+      'json',
+      `{"newDiagram":true,"message":"${file} is a new diagram: it does not exist at origin/main.","structure":[],"other":[]}\n`,
+    ],
+  ])('reports a file the ref does not have in one line (%s), exit 1', async (format, line) => {
+    const t = setup({ [file]: newVersion }, { git: git({}).run });
+    expect(await t.run('diff', '--base', 'origin/main', file, '--format', format)).toBe(1);
+    expect(t.stdout()).toBe(line);
+  });
+
+  it('does not call a new file a diagram when it is not one', async () => {
+    const t = setup({ [file]: 'nodes: 1' }, { git: git({}).run });
+    expect(await t.run('diff', '--base', 'origin/main', file)).toBe(1);
+    expect(t.stdout()).toBe('');
+    expect(t.stderr()).toContain(`${file}: not a valid saga diagram`);
+  });
+
+  it('names the version at the ref when that one is not a diagram', async () => {
+    const t = setup({ [file]: newVersion }, { git: git({ [file]: 'nodes: 1' }).run });
+    expect(await t.run('diff', '--base', 'origin/main', file)).toBe(1);
+    expect(t.stderr()).toContain(`origin/main:${file}: not a valid saga diagram`);
+  });
+
+  it('exits with 2 for a file that is not in the working tree, without asking git', async () => {
+    const repo = git({ [file]: oldVersion });
+    const t = setup({}, { git: repo.run });
+    expect(await t.run('diff', '--base', 'origin/main', file)).toBe(2);
+    expect(t.stderr()).toBe(`ariadne: cannot read ${file}: no such file\n`);
+    expect(repo.calls).toEqual([]);
+  });
+
+  it.each<[string, Io['git'], string]>([
+    [
+      'outside a repository',
+      async () => ({
+        status: 128,
+        stdout: '',
+        stderr: 'fatal: not a git repository (or any of the parent directories): .git\n',
+      }),
+      `ariadne: cannot read ${file} at nope: not a git repository (or any of the parent directories): .git\n`,
+    ],
+    ['with an unknown ref', git({}).run, 'ariadne: unknown git ref “nope”.\n'],
+    [
+      'without git on the path',
+      async () => {
+        throw new Error('it is not on the path');
+      },
+      'ariadne: cannot run git: it is not on the path\n',
+    ],
+    [
+      'when git cannot list the commit',
+      async ([, , command]) =>
+        command === 'rev-parse'
+          ? { status: 0, stdout: 'c0ffee\n', stderr: '' }
+          : { status: 128, stdout: '', stderr: 'error: bad object\nfatal: more\n' },
+      `ariadne: cannot read ${file} at nope: bad object\n`,
+    ],
+    [
+      'when git cannot read the old version',
+      async ([, , command]) =>
+        command === 'cat-file'
+          ? { status: 128, stdout: '', stderr: '' }
+          : { status: 0, stdout: `100644 blob abc\t${file}\n`, stderr: '' },
+      `ariadne: cannot read ${file} at nope: git failed\n`,
+    ],
+  ])('prints one line and exits with 2 %s', async (_, run, line) => {
+    const t = setup({ [file]: newVersion }, { git: run });
+    expect(await t.run('diff', '--base', 'nope', file)).toBe(2);
+    expect(t.stderr()).toBe(line);
+    expect(t.stdout()).toBe('');
+  });
+
+  it.each([
+    ['a second diagram', ['--base', 'main', file, 'other.saga.yaml'], 'takes one diagram'],
+    ['C# files', ['--base', 'main', file, 'Order.cs'], 'takes one diagram'],
+    ['only a C# file', ['--base', 'main', 'Order.cs'], 'takes one diagram'],
+    ['no file', ['--base', 'main'], 'takes one diagram'],
+    ['the standard input', ['--base', 'main', '-'], 'not the standard input'],
+    ['--class', ['--base', 'main', file, '--class', 'X'], '--class is for'],
+    ['an empty ref', ['--base=', file], 'needs a git ref'],
+    ['an unknown format', ['--base', 'main', file, '--format', 'xml'], 'Unknown diff format'],
+  ])('takes --base with %s as a usage error', async (_, args, message) => {
+    const t = setup({ [file]: newVersion });
+    expect(await t.run('diff', ...args)).toBe(2);
+    expect(t.stderr()).toContain(message);
+    expect(t.stderr()).toContain('Usage:');
   });
 });
 

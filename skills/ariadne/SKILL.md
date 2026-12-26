@@ -40,6 +40,7 @@ or a file that cannot be read or written. Treat `1` as a result to report, not a
 | Diagram → C#                       | `ariadne generate <file.saga.yaml> [-o <dir>]`                                             |
 | Do code and diagram agree?         | `ariadne diff <file.saga.yaml> <file.cs\|dir…> [--class <name>] [--format text\|json\|md]` |
 | What changed between two versions? | `ariadne diff <old> <new> [--format text\|json\|md]`                                       |
+| What changed against a branch?     | `ariadne diff --base <git ref> <file.saga.yaml> [--format text\|json\|md]`                 |
 | YAML ↔ JSON                        | `ariadne convert <file…> --to json\|yaml [-o <file\|dir>] [--force] [--merge]`             |
 | Draw it                            | `ariadne export <file.saga.yaml> --format mermaid\|svg\|png\|md [-o <file>]`               |
 
@@ -106,6 +107,15 @@ for tools, `text` is the default.
 
 ```sh
 ariadne diff old.saga.yaml new.saga.yaml --format md
+```
+
+With `--base <git ref>` and one diagram, the old version is read from git and compared with the file in the working
+tree; output, formats and exit codes are those of two versions. A file the ref does not have is reported as a new
+diagram in one line (exit 1; `json` is `{ "newDiagram": true, "message", "structure": [], "other": [] }`). Outside a
+repository, with an unknown ref or without `git` it prints one line and exits with 2.
+
+```sh
+ariadne diff --base origin/main docs/order.saga.yaml --format md
 ```
 
 ### export
