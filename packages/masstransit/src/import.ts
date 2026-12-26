@@ -402,23 +402,8 @@ function warnForUnknownBase(
 
 // ---- reading one saga
 
-/** One way out of an `If`/`IfElse`: its condition, where it leads, what it sends. */
-interface Branch {
-  guard?: string;
-  target: string | undefined;
-  activities: Activity[];
-}
-
-interface Chain {
-  /** The calls of `When(E).A().B()`, outermost last. */
-  calls: Call[];
-}
-
-interface Transition {
-  source: string;
-  target: string | undefined;
-  event: string;
-  guard?: string;
+/** What a chain does on the way into the state it leads to. */
+interface Effects {
   activities: Activity[];
   /** The requests made on entering the target, by name. */
   requests: string[];
@@ -426,6 +411,34 @@ interface Transition {
   timers: Pick<Timer, 'action' | 'name'>[];
   /** The routing slips started on entering the target (ADR 0023). */
   slips: RoutingSlip[];
+}
+
+const noEffects = (): Effects => ({ activities: [], requests: [], timers: [], slips: [] });
+
+/** The effects as a warning names them. */
+const effectNames = ({ activities, requests, timers, slips }: Effects): string[] => [
+  ...activities.map((a) => a.name),
+  ...requests,
+  ...timers.map((t) => `${t.action} ${t.name}`),
+  ...slips.map((s) => `routing slip ${s.name}`),
+];
+
+/** One way out of an `If`/`IfElse`: its condition, where it leads, what it does. */
+interface Branch extends Effects {
+  guard?: string;
+  target: string | undefined;
+}
+
+interface Chain {
+  /** The calls of `When(E).A().B()`, outermost last. */
+  calls: Call[];
+}
+
+interface Transition extends Effects {
+  source: string;
+  target: string | undefined;
+  event: string;
+  guard?: string;
   at: SourceLocation;
 }
 
@@ -937,29 +950,34 @@ class SagaReader {
       guard = guardText(filter);
     }
     let target: string | undefined;
-    const activities: Activity[] = [];
-    const requests: string[] = [];
-    const timers: Pick<Timer, 'action' | 'name'>[] = [];
-    const slips: RoutingSlip[] = [];
+    const effects = noEffects();
     const branches: Branch[] = [];
-    // The branches of `If` calls no transition has followed yet, and where their activities go.
-    let pending: { branch: Branch; place: SourceLocation; index: number }[] = [];
+    // The branches of `If` calls no transition has followed yet, and where their effects go.
+    let pending: {
+      branch: Branch;
+      place: SourceLocation;
+      index: Record<keyof Effects, number>;
+    }[] = [];
     // `If(c, b => b.TransitionTo(A)).TransitionTo(B)`: MassTransit runs the activities in order, so
     // the saga ends in B either way (passing through A when c holds).
     const passOver = (to: string | undefined) => {
       for (const { branch, place, index } of pending.reverse()) {
         branches.splice(branches.indexOf(branch), 1);
-        activities.splice(index, 0, ...branch.activities);
+        effects.activities.splice(index.activities, 0, ...branch.activities);
+        effects.requests.splice(index.requests, 0, ...branch.requests);
+        effects.timers.splice(index.timers, 0, ...branch.timers);
+        effects.slips.splice(index.slips, 0, ...branch.slips);
         if (branch.target) {
           this.warn(
             place,
             `When ${branch.guard} holds, the saga passes through ${branch.target} on its way to ${to ?? 'the next state'}: drawn as one transition.`,
           );
         }
-        if (branch.activities.length) {
+        const things = effectNames(branch);
+        if (things.length) {
           this.warn(
             place,
-            `${branch.activities.map((a) => a.name).join(', ')} only when ${branch.guard} holds: shown as always.`,
+            `${things.join(', ')} only when ${branch.guard} holds: shown as always.`,
           );
         }
       }
@@ -967,14 +985,18 @@ class SagaReader {
     };
     for (const call of calls) {
       const place = this.place(call, at.path);
-      const slip = this.slipIn(call);
-      if (slip) {
-        slips.push(slip);
-      } else if (call.name === 'If' || call.name === 'IfElse') {
+      if (this.readEffect(call, place, effects)) continue;
+      if (call.name === 'If' || call.name === 'IfElse') {
         const read = this.readIf(call, place);
         branches.push(...read);
         if (call.name === 'If') {
-          pending.push(...read.map((branch) => ({ branch, place, index: activities.length })));
+          const index = {
+            activities: effects.activities.length,
+            requests: effects.requests.length,
+            timers: effects.timers.length,
+            slips: effects.slips.length,
+          };
+          pending.push(...read.map((branch) => ({ branch, place, index })));
         }
       } else if (call.name === 'TransitionTo') {
         target = lastName(call.args[0] ?? null) ?? undefined;
@@ -983,15 +1005,6 @@ class SagaReader {
       } else if (call.name === 'Finalize') {
         target = FINAL;
         passOver(target);
-      } else if (['Send', 'SendAsync', 'Publish', 'PublishAsync'].includes(call.name)) {
-        const activity = this.activityOf(call, place);
-        if (activity) activities.push(activity);
-      } else if (call.name === 'Request') {
-        const request = this.requestIn(call, place);
-        if (request) requests.push(request);
-      } else if (call.name === 'Schedule' || call.name === 'Unschedule') {
-        const timer = this.timerIn(call, place);
-        if (timer) timers.push(timer);
       } else if (UNSUPPORTED.has(call.name)) {
         this.warn(place, `${call.name}(…) is not shown in the diagram yet.`);
       } else {
@@ -1003,9 +1016,9 @@ class SagaReader {
     const ways: Branch[] = [...branches];
     if (branches.length > 0) {
       const guard = branches.length === 1 ? `!(${branches[0].guard})` : 'otherwise';
-      if (target) ways.push({ guard, target, activities: [] });
+      if (target) ways.push({ guard, target, ...noEffects() });
     } else {
-      ways.push({ guard, target, activities: [] });
+      ways.push({ guard, target, ...noEffects() });
     }
     for (const way of ways) {
       if (way.target === FINAL) this.usesFinal = true;
@@ -1015,14 +1028,37 @@ class SagaReader {
           target: way.target,
           event,
           ...(way.guard ? { guard: way.guard } : {}),
-          activities: [...activities, ...way.activities],
-          requests,
-          timers,
-          slips,
+          activities: [...effects.activities, ...way.activities],
+          requests: [...effects.requests, ...way.requests],
+          timers: [...effects.timers, ...way.timers],
+          slips: [...effects.slips, ...way.slips],
           at: this.place(when, at.path),
         });
       }
     }
+  }
+
+  /**
+   * A call of a chain that does something on the way into a state (in a branch of an `If` too):
+   * adds it to `into`. False for any other call.
+   */
+  private readEffect(call: Call, place: SourceLocation, into: Effects): boolean {
+    const slip = this.slipIn(call);
+    if (slip) {
+      into.slips.push(slip);
+    } else if (['Send', 'SendAsync', 'Publish', 'PublishAsync'].includes(call.name)) {
+      const activity = this.activityOf(call, place);
+      if (activity) into.activities.push(activity);
+    } else if (call.name === 'Request') {
+      const request = this.requestIn(call, place);
+      if (request) into.requests.push(request);
+    } else if (call.name === 'Schedule' || call.name === 'Unschedule') {
+      const timer = this.timerIn(call, place);
+      if (timer) into.timers.push(timer);
+    } else {
+      return false;
+    }
+    return true;
   }
 
   /** `If(c, then => …)` / `IfElse(c, then => …, otherwise => …)`: one branch per lambda. */
@@ -1039,7 +1075,7 @@ class SagaReader {
       const branch: Branch = {
         guard: index === 0 ? text : `!(${text})`,
         target: undefined,
-        activities: [],
+        ...noEffects(),
       };
       const inner = this.flatten(
         lambda.type === 'lambda_expression' ? lambdaBody(lambda) : null,
@@ -1047,14 +1083,12 @@ class SagaReader {
       );
       for (const step of inner?.calls ?? []) {
         const at = this.place(step, place.path);
+        if (this.readEffect(step, at, branch)) continue;
         if (step.name === 'TransitionTo') {
           branch.target = lastName(step.args[0] ?? null) ?? undefined;
           if (!branch.target) this.warn(at, 'TransitionTo(…) names no state that could be read.');
         } else if (step.name === 'Finalize') {
           branch.target = FINAL;
-        } else if (['Send', 'SendAsync', 'Publish', 'PublishAsync'].includes(step.name)) {
-          const activity = this.activityOf(step, at);
-          if (activity) branch.activities.push(activity);
         } else if (UNSUPPORTED.has(step.name) || step.name === 'If' || step.name === 'IfElse') {
           this.warn(at, `${step.name}(…) is not shown in the diagram yet.`);
         } else {
@@ -1417,12 +1451,7 @@ class SagaReader {
         ...(t.guard ? { guard: t.guard } : {}),
       });
       locations.transitions[id] = t.at;
-      const things = [
-        ...t.activities.map((a) => a.name),
-        ...t.requests,
-        ...t.timers.map((x) => `${x.action} ${x.name}`),
-        ...t.slips.map((s) => `routing slip ${s.name}`),
-      ];
+      const things = effectNames(t);
       if (target.startsWith(JOIN)) {
         if (things.length) {
           this.warn(
