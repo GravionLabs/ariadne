@@ -41,6 +41,18 @@ compares two versions of a diagram and lists what was added, removed, renamed or
 after the first are C# files or directories. `--format text|json|md` is for two diagrams, `--class` for C#
 (see [Comparing two versions](../../docs/guide/import-and-generate.md#comparing-two-versions-of-a-diagram)).
 
+`lint` prints one finding per line. A finding about a state or a transition starts with the line and column
+(both from 1) where the file writes its name or event (else its id); one about the whole diagram, or about a
+file that is not a diagram, starts with the file alone:
+
+```text
+order.saga.yaml:12:11: error: “Orphan” cannot be reached from the initial state. [Orphan] (unreachable-state)
+order.saga.yaml: error: The saga has no initial state. (no-initial-state)
+```
+
+With `--format json` such a finding has `line` and `column` next to `severity`, `code`, `message`, `elementId`
+and `element`.
+
 `ariadne --help` lists every option. Exit codes: 0 all good, 1 findings, 2 wrong usage or a file that cannot be
 read or written.
 

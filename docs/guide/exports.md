@@ -39,6 +39,15 @@ ariadne export order.saga.yaml --format svg -o order.svg     # mermaid | svg | p
 ariadne lint docs/*.saga.yaml --max-warnings 0               # exit code 1 on errors
 ```
 
+A finding of `lint` about a state or a transition starts with its place in the file, `<file>:<line>:<column>:`, so
+a terminal or a CI log can lead to it; one about the whole diagram starts with `<file>:`:
+
+```text
+docs/order.saga.yaml:12:11: error: “Orphan” cannot be reached from the initial state. [Orphan] (unreachable-state)
+```
+
+`--format json` gives the same place as `line` and `column`.
+
 An image export shows the diagram as it is drawn; the title and description come from the saga's details.
 
 ## Text alternatives

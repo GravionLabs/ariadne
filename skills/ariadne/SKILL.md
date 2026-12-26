@@ -48,11 +48,14 @@ Every command that reads a diagram accepts `*.saga.yaml` and `*.saga.json`, and 
 
 ### lint
 
-Reports modelling mistakes, one per line: `file: severity: message [element] (rule)`. Severities are `error`
+Reports modelling mistakes, one per line: `file:line:column: severity: message [element] (rule)`; `line` and
+`column` (from 1) are where the state or transition is written, and a finding about the whole diagram starts with
+`file:` alone. Severities are `error`
 (the file cannot be used: fix it), `warning` (probably a mistake, e.g. `dead-end`: a state with no way to a final
 state; `ambiguous-event`: one event leaves a state twice without a guard) and `info` (hints, e.g.
 `naming-event`: events are past tense). Use `--format json` to read the findings in code: a list of
-`{ file, invalid, findings: [{ severity, code, message, elementId, element }] }`, where `invalid` is the parse
+`{ file, invalid, findings: [{ severity, code, message, elementId, element, line, column }] }` (the last four
+only for a finding about an element), where `invalid` is the parse
 error of a file that is not a diagram at all. Exit 1 when there are errors, or more warnings than
 `--max-warnings`. After you write or change a diagram, lint it and fix what it reports before you finish.
 

@@ -9,6 +9,7 @@ import {
   Severity,
   SourceRange,
   compareDiagrams,
+  elementLocator,
   locateSourceError,
   mergeDiagram,
   ParsedDiagram,
@@ -160,7 +161,8 @@ function options<T extends Record<string, { type: 'string' | 'boolean'; short?: 
 
 interface LintReport {
   file: string;
-  findings: (Finding & { element?: string })[];
+  /** `line` and `column` (from 1) say where the element of a finding is written. */
+  findings: (Finding & { element?: string; line?: number; column?: number })[];
   /** Set when the file could not be read as a diagram at all. */
   invalid?: string;
   /** Where in the text `invalid` points, when it can be told (YAML and JSON alike). */
@@ -202,12 +204,18 @@ async function lint(args: readonly string[], io: Io): Promise<number> {
     const names = new Map(
       [...diagram.nodes, ...diagram.edges].map((el) => [el.id, nameOf(diagram, el.id)]),
     );
+    const locate = elementLocator(text);
     reports.push({
       file,
-      findings: validate(diagram).map((f) => ({
-        ...f,
-        ...(f.elementId ? { element: names.get(f.elementId) } : {}),
-      })),
+      findings: validate(diagram).map((f) => {
+        if (!f.elementId) return f;
+        const at = locate(f.elementId);
+        return {
+          ...f,
+          element: names.get(f.elementId),
+          ...(at ? { line: at.line, column: at.column } : {}),
+        };
+      }),
     });
   }
 
@@ -258,7 +266,8 @@ function formatText(
     );
     for (const f of sorted) {
       const where = f.element ? ` [${f.element}]` : '';
-      lines.push(`${report.file}: ${f.severity}: ${f.message}${where} (${f.code})`);
+      const file = f.line ? `${report.file}:${f.line}:${f.column}` : report.file;
+      lines.push(`${file}: ${f.severity}: ${f.message}${where} (${f.code})`);
     }
   }
   const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;

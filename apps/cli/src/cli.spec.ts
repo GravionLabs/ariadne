@@ -125,13 +125,61 @@ edges:
     expect(await t.run('lint', 'bad.saga.yaml')).toBe(1);
     const lines = t.stdout().trim().split('\n');
     expect(lines[0]).toBe(
-      'bad.saga.yaml: error: “Orphan” cannot be reached from the initial state. [Orphan] (unreachable-state)',
+      'bad.saga.yaml:5:36: error: “Orphan” cannot be reached from the initial state. [Orphan] (unreachable-state)',
     );
     // Errors first, then warnings, and a transition is named by its two ends.
     expect(lines).toContain(
-      'bad.saga.yaml: warning: The transition from “Working” to “Done” has no event. [Working → Done] (missing-event)',
+      'bad.saga.yaml:9:11: warning: The transition from “Working” to “Done” has no event. [Working → Done] (missing-event)',
     );
     expect(lines.at(-1)).toBe('1 error, 2 warnings, 0 hints in 1 file.');
+  });
+
+  it.each([
+    ['a YAML file', 'bad.saga.yaml', bad, [5, 36], [9, 11]],
+    ['a JSON file', 'bad.saga.json', serializeDiagramJson(parseDiagram(bad)), [18, 15], [34, 13]],
+    ['the standard input', '-', bad, [5, 36], [9, 11]],
+  ])(
+    'says where the element of a finding is written, in %s',
+    async (_what, file, text, orphan, transition) => {
+      const [state, edge] = [orphan.join(':'), transition.join(':')];
+      const plain = setup({ [file]: text }, {}, text);
+      expect(await plain.run('lint', file)).toBe(1);
+      const lines = plain.stdout().split('\n');
+      expect(lines.find((l) => l.includes('unreachable-state'))).toMatch(
+        new RegExp(`^${file}:${state}: error: `),
+      );
+      expect(lines.find((l) => l.includes('missing-event'))).toMatch(
+        new RegExp(`^${file}:${edge}: warning: `),
+      );
+
+      const json = setup({ [file]: text }, {}, text);
+      expect(await json.run('lint', '--format', 'json', file)).toBe(1);
+      const [report] = JSON.parse(json.stdout());
+      expect(report.findings[0]).toEqual({
+        severity: 'error',
+        code: 'unreachable-state',
+        message: '“Orphan” cannot be reached from the initial state.',
+        elementId: 'lost',
+        element: 'Orphan',
+        line: orphan[0],
+        column: orphan[1],
+      });
+    },
+  );
+
+  it('gives a finding about the whole diagram no line and column', async () => {
+    const noStart = `version: 3
+nodes:
+  - { id: e, type: end, name: Done }
+`;
+    const plain = setup({ 'a.saga.yaml': noStart });
+    expect(await plain.run('lint', 'a.saga.yaml')).toBe(1);
+    expect(plain.stdout()).toContain('a.saga.yaml: error: The saga has no initial state.');
+    const json = setup({ 'a.saga.yaml': noStart });
+    await json.run('lint', '--format', 'json', 'a.saga.yaml');
+    const [report] = JSON.parse(json.stdout());
+    expect(report.findings[0]).not.toHaveProperty('line');
+    expect(report.findings[0]).not.toHaveProperty('column');
   });
 
   it('counts a file that is not a diagram as an error', async () => {

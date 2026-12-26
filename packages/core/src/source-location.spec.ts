@@ -1,5 +1,10 @@
 import { DiagramFormatError, parseDiagram } from './diagram-yaml';
-import { isJsonText, jsonSyntaxProblem, locateSourceError } from './source-location';
+import {
+  elementLocator,
+  isJsonText,
+  jsonSyntaxProblem,
+  locateSourceError,
+} from './source-location';
 
 /** The same two-node saga in both containers, with a bad value at `nodes[1].type`. */
 const yamlBadType = [
@@ -209,5 +214,82 @@ describe('isJsonText and jsonSyntaxProblem', () => {
   it('refuses a bad escape and a leading zero', () => {
     expect(jsonSyntaxProblem('{"a": "\\x"}')?.message).toMatch(/Bad escape/);
     expect(jsonSyntaxProblem('{"a": 01}')?.message).toMatch(/after the end|Expected/);
+  });
+});
+
+const yamlElements = [
+  'version: 3',
+  'nodes:',
+  '  - id: a',
+  '    type: state',
+  '    name: Alpha',
+  '  - { id: shared, type: state, name: Beta }',
+  'edges:',
+  '  - { id: e1, source: a, target: shared, event: Go }',
+  '  - { id: e2, source: a, target: shared }',
+  '  - { id: shared, source: a, target: a, event: Again }',
+].join('\n');
+const jsonElements = [
+  '{',
+  '  "version": 3,',
+  '  "nodes": [',
+  '    { "id": "a", "type": "state", "name": "Alpha" },',
+  '    { "id": "shared", "type": "state", "name": "Beta" }',
+  '  ],',
+  '  "edges": [',
+  '    { "id": "e1", "source": "a", "target": "shared", "event": "Go" },',
+  '    { "id": "e2", "source": "a", "target": "shared" },',
+  '    { "id": "shared", "source": "a", "target": "a", "event": "Again" }',
+  '  ]',
+  '}',
+].join('\n');
+
+describe.each([
+  ['YAML', yamlElements],
+  ['JSON', jsonElements],
+])('elementLocator in %s', (_name, text) => {
+  const locate = elementLocator(text);
+  /** The text that a range marks. */
+  const marked = (id: string) => {
+    const at = locate(id)!;
+    expect(at.endLine).toBe(at.line);
+    return text
+      .split('\n')
+      [at.line - 1]!.slice(at.column - 1, at.endColumn - 1)
+      .replace(/"/g, '');
+  };
+
+  it('marks the name of a state', () => {
+    expect(marked('a')).toBe('Alpha');
+  });
+
+  it('marks the event of a transition, else its id', () => {
+    expect(marked('e1')).toBe('Go');
+    expect(marked('e2')).toBe('e2');
+  });
+
+  it('prefers the state where a transition has the same id', () => {
+    expect(marked('shared')).toBe('Beta');
+  });
+
+  it('answers null for an id that is not there', () => {
+    expect(locate('nowhere')).toBeNull();
+  });
+
+  it('does not count a byte order mark', () => {
+    const flat = text.replace(/\n/g, _name === 'YAML' ? '\n' : '');
+    expect(elementLocator(`\uFEFF${flat}`)('a')).toEqual(elementLocator(flat)('a'));
+  });
+});
+
+describe('elementLocator on a text it cannot read', () => {
+  it.each([
+    ['nothing', ''],
+    ['a list', '- a\n- b\n'],
+    ['broken YAML', 'nodes: [unclosed'],
+    ['broken JSON', '{ "nodes": [,] }'],
+    ['items that are not mappings', 'nodes: [a, b]\nedges: none\n'],
+  ])('answers null for %s', (_what, text) => {
+    expect(elementLocator(text)('a')).toBeNull();
   });
 });
