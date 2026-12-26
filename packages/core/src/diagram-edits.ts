@@ -363,7 +363,7 @@ export interface Pasted {
 /**
  * Adds the states and transitions of `fragment`, with new ids. A name the diagram already has gets
  * a number: of a state, and of a routing slip or request, whose outcomes are named after it (the
- * pasted transitions on those outcomes, and on a renamed join, follow). A diagram has one initial
+ * pasted transitions and ignored events on those outcomes, and on a renamed join, follow). A diagram has one initial
  * state and one Any node: where it has one already, the copied one is not added and the pasted
  * transitions lead out of the existing one. `null` if that leaves no state to add.
  */
@@ -375,6 +375,9 @@ export function pasteElements(d: Diagram, fragment: Fragment): Pasted | null {
   const stateNames = new Set(d.nodes.map((n) => n.name));
   const slips = new Set(d.nodes.flatMap((n) => (n.routingSlips ?? []).map((s) => s.name)));
   const requests = new Set(d.nodes.flatMap((n) => (n.requests ?? []).map((r) => r.name)));
+  // A request is renamed once per paste, to a name none of the pasted requests has.
+  const renamed = new Map<string, string>();
+  const pasted = fragment.nodes.flatMap((n) => (n.requests ?? []).map((r) => r.name));
 
   for (const node of fragment.nodes) {
     const single = node.type === 'start' || node.type === 'any';
@@ -402,9 +405,12 @@ export function pasteElements(d: Diagram, fragment: Fragment): Pasted | null {
     // Requests may share a name with each other (the same message), not with a slip.
     if (node.requests) {
       copy.requests = node.requests.map((request) => {
-        const free = slips.has(request.name)
-          ? freeName(request.name, new Set([...slips, ...requests]), '')
-          : request.name;
+        const free =
+          renamed.get(request.name) ??
+          (slips.has(request.name)
+            ? freeName(request.name, new Set([...slips, ...requests, ...pasted]), '')
+            : request.name);
+        renamed.set(request.name, free);
         requests.add(free);
         if (free === request.name) return request;
         for (const o of REQUEST_OUTCOMES) {
@@ -418,6 +424,10 @@ export function pasteElements(d: Diagram, fragment: Fragment): Pasted | null {
     added.push(copy);
   }
   if (!added.length) return null;
+  // Only now are all the renames known: a state may ignore an outcome of one pasted after it.
+  for (const node of added) {
+    if (node.ignores) node.ignores = node.ignores.map((e) => events.get(e) ?? e);
+  }
 
   const edges = [...d.edges];
   const edgeIds: string[] = [];

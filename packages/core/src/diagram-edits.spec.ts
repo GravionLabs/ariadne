@@ -429,6 +429,8 @@ describe('copy and paste', () => {
     const fragment = copyElements(source, ['state-1', 'end-1', 'nope'])!;
     expect(fragment.nodes).toEqual([full, source.nodes[3]]);
     expect(fragment.edges).toEqual([source.edges[2]]);
+    // A transition with only one end among them stays behind.
+    expect(copyElements(source, ['state-1'])!.edges).toEqual([]);
     expect(copyElements(source, [])).toBeNull();
     expect(copyElements(source, ['edge-1'])).toBeNull();
   });
@@ -481,6 +483,64 @@ describe('copy and paste', () => {
       nodes: [{ id: 'state-1', type: 'state', name: 'Error 404' }],
     };
     expect(paste(numbered, ['state-1'], numbered).diagram.nodes[1].name).toBe('Error 404 2');
+  });
+
+  it('renames a request that several pasted states make once, for all of them', () => {
+    const from: Diagram = {
+      direction: 'top-bottom',
+      nodes: [
+        { id: 'state-1', type: 'state', name: 'A', requests: [{ name: 'Check' }] },
+        { id: 'state-2', type: 'state', name: 'B', requests: [{ name: 'Check' }] },
+        { id: 'state-3', type: 'state', name: 'C', requests: [{ name: 'Check2' }] },
+      ],
+      edges: [
+        {
+          id: 'edge-1',
+          source: 'state-1',
+          target: 'state-2',
+          kind: 'forward',
+          event: 'Check.Completed',
+        },
+      ],
+    };
+    const into: Diagram = {
+      ...emptyDiagram(),
+      nodes: [
+        {
+          id: 'state-1',
+          type: 'state',
+          name: 'Slip',
+          routingSlips: [{ name: 'Check', activities: [{ name: 'A' }] }],
+        },
+      ],
+    };
+    const { diagram } = paste(into, ['state-1', 'state-2', 'state-3'], from);
+    // Not `Check2`: another pasted request has that name, and it stays a message of its own.
+    expect(diagram.nodes.slice(1).map((n) => n.requests![0].name)).toEqual([
+      'Check3',
+      'Check3',
+      'Check2',
+    ]);
+    expect(diagram.edges[0].event).toBe('Check3.Completed');
+  });
+
+  it('follows a renamed slip in the ignored events, also of a state pasted before it', () => {
+    const from: Diagram = {
+      direction: 'top-bottom',
+      nodes: [
+        { id: 'state-1', type: 'state', name: 'Waiting', ignores: ['F.Faulted', 'Other'] },
+        {
+          id: 'state-2',
+          type: 'state',
+          name: 'Shipping',
+          routingSlips: [{ name: 'F', activities: [{ name: 'A' }] }],
+        },
+      ],
+      edges: [],
+    };
+    const { diagram } = paste(from, ['state-1', 'state-2'], from);
+    expect(diagram.nodes[2].ignores).toEqual(['F2.Faulted', 'Other']);
+    expect(diagram.nodes[0].ignores).toEqual(['F.Faulted', 'Other']);
   });
 
   it('keeps a slip and a request apart, and renames the events of a request with it', () => {
