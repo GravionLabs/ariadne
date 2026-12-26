@@ -78,7 +78,11 @@ found.
 
 ### generate
 
-Writes the state machine, the saga instance and the message contracts as C# (MassTransit 8). The code compiles,
+Writes the state machine, the saga instance and the message contracts as C#. The code targets MassTransit 8.x (CI
+compiles the C# generated from the sample diagrams against the newest 8.x), and `import` is tested with sagas written
+for 8.x; it reads the syntax of a state machine. MassTransit 9 is not checked yet
+([Feature #741](https://github.com/GravionLabs/ariadne/issues/741)), and neither are versions before 8: tell a user
+on one of them. The code compiles,
 but it is a starting point: message properties and guards are `TODO`s, and what the diagram cannot say (a
 transition without an event, a compensation's undo action) is reported on standard error. Never overwrite the
 user's existing saga code with generated files; generate into a new folder and compare, or ask.

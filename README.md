@@ -74,6 +74,9 @@ normal text document, so save, undo, git diff and "Open with Text Editor" work a
 - **Import** a state machine from C# (a CodeLens above the class), **generate** C# from a diagram, and see where a
   diagram and its code **drift** apart in the Problems panel, with quick fixes. **Go to code** jumps from a state or
   transition to its line in the C#.
+  The generated C# targets MassTransit 8.x and CI compiles it against the newest 8.x; the importer is tested with
+  sagas written for 8.x, and MassTransit 9 is not checked yet
+  ([versions](docs/guide/import-and-generate.md#masstransit-versions)).
 - **Export** as SVG, PNG, Mermaid or Markdown, and draw a saga in the Markdown preview with a fenced ` ```saga ` block.
 - **Edit the YAML** with a JSON Schema (completion and validation with the Red Hat YAML extension) and problems with
   line positions.

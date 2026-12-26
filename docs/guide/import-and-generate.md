@@ -3,6 +3,15 @@
 Ariadne converts in both directions and can check that the two still agree. Everything runs in your browser (or on
 your machine, for the command line): source code is never sent anywhere.
 
+## MassTransit versions
+
+- **Generate:** the code targets MassTransit 8.x. CI generates C# from the sample diagrams and compiles it against the
+  newest 8.x.
+- **Import:** the importer reads the syntax of a state machine; it does not load MassTransit or compile your code. It
+  is tested with sagas written for 8.x.
+- **Other versions:** MassTransit 9 is not checked yet, neither the generated code nor the import; that is part of
+  [Feature #741](https://github.com/GravionLabs/ariadne/issues/741). Versions before 8 are not checked either.
+
 ## Import from C#
 
 **Import C#…** takes one or more `.cs` files, finds the classes derived from `MassTransitStateMachine<T>` and shows
