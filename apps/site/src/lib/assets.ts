@@ -5,11 +5,13 @@ import type { AstroIntegration } from 'astro';
 
 /**
  * Files of the repository that the site serves by their address and that Astro does not bundle (the
- * logo and the images of the pages): `[address on the site, path in the repository]`.
+ * logo, the images of the pages and the picture of a shared link, which is the social preview of the
+ * repository): `[address on the site, path in the repository]`.
  */
 export const SITE_ASSETS: readonly (readonly [string, string])[] = [
   ['logo.svg', 'apps/web/public/favicon.svg'],
   ['images', 'docs/images'],
+  ['social-preview.png', '.github/social-preview.png'],
 ];
 
 const TYPES: Readonly<Record<string, string>> = {
