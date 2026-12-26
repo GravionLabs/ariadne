@@ -331,7 +331,7 @@ describe('ariadne export', () => {
     expect(size(withFonts)).toBeGreaterThan(size(without) * 1.1);
   });
 
-  it('is used wrongly without a format, with an unknown one, with PNG to the console, or with two files', async () => {
+  it('is used wrongly without a format, with an unknown one, with PNG to the console, or with two files and no -o', async () => {
     const t = setup(files);
     expect(await t.run('export', 'sagas/order.saga.yaml')).toBe(2);
     expect(await t.run('export', 'sagas/order.saga.yaml', '--format', 'pdf')).toBe(2);
@@ -921,7 +921,7 @@ describe('ariadne, files it cannot use', () => {
 
   it('a directory given as the file: one line, no stack, exit 2', async () => {
     const t = setup();
-    expect(await t.run('lint', 'some/dir/')).toBe(2);
+    expect(await t.run('generate', 'some/dir/')).toBe(2);
     expect(t.stderr()).toBe(
       'ariadne: cannot read some/dir/: EISDIR: illegal operation on a directory, read\n',
     );
@@ -1102,5 +1102,165 @@ describe('ariadne, files it cannot use', () => {
       expect(await setup().run('convert', 'a.saga.yaml', '--to', 'xml')).toBe(2);
       expect(await setup().run('convert', '--to', 'json')).toBe(2);
     });
+  });
+});
+
+describe('ariadne, directories', () => {
+  const json = serializeDiagramJson(parseDiagram(orderSaga));
+  const tree = {
+    'docs/order.saga.yaml': orderSaga,
+    'docs/sub/deep/travel.saga.yml': travelBooking,
+    'docs/sub/refund.saga.json': json,
+    // None of these is a diagram to work on.
+    'docs/notes.yaml': 'a: 1\n',
+    'docs/bin/a.saga.yaml': bad,
+    'docs/sub/obj/b.saga.yaml': bad,
+    'docs/node_modules/c.saga.yaml': bad,
+    'docs/.hidden/d.saga.yaml': bad,
+  };
+  const found = [
+    'docs/order.saga.yaml',
+    'docs/sub/refund.saga.json',
+    'docs/sub/deep/travel.saga.yml',
+  ];
+  const written = (t: ReturnType<typeof setup>, prefix: string) =>
+    [...t.disk.keys()].filter((k) => k.startsWith(prefix)).sort();
+
+  it('lint checks every diagram below the directory, without build and hidden folders', async () => {
+    const t = setup(tree);
+    expect(await t.run('lint', '--format', 'json', 'docs/')).toBe(0);
+    expect(JSON.parse(t.stdout()).map((r: { file: string }) => r.file)).toEqual(found);
+  });
+
+  it('lint takes files and directories, and each file once', async () => {
+    const t = setup({ ...tree, 'other.saga.yaml': orderSaga });
+    const args = ['docs/order.saga.yaml', 'docs', './docs/order.saga.yaml', 'other.saga.yaml'];
+    expect(await t.run('lint', '--format', 'json', ...args, 'docs')).toBe(0);
+    expect(JSON.parse(t.stdout()).map((r: { file: string }) => r.file)).toEqual([
+      ...found,
+      'other.saga.yaml',
+    ]);
+  });
+
+  it.each([
+    ['lint', []],
+    ['export', ['-f', 'svg', '-o', 'out']],
+    ['convert', ['--to', 'json']],
+  ])('%s reports a directory without a diagram in one line, exit 1', async (command, args) => {
+    const t = setup({ 'empty/notes.txt': 'x' });
+    expect(await t.run(command, 'empty', ...args)).toBe(1);
+    expect(t.stderr()).toBe(
+      'empty: no diagram (*.saga.yaml, *.saga.yml, *.saga.json) in this directory.\n',
+    );
+    expect(t.stdout()).toBe('');
+    expect(t.disk.size).toBe(1);
+  });
+
+  it('a directory without a diagram does not stop the other arguments', async () => {
+    const t = setup({ 'empty/notes.txt': 'x', 'a.saga.yaml': orderSaga });
+    expect(await t.run('lint', 'empty', 'a.saga.yaml')).toBe(1);
+    expect(t.stdout()).toContain('in 1 file.');
+  });
+
+  it.each([
+    ['svg', 'svg'],
+    ['png', 'png'],
+    ['md', 'md'],
+    ['mermaid', 'mmd'],
+  ])('export --format %s writes one file per diagram, named after it', async (format, ext) => {
+    const t = setup(tree);
+    expect(await t.run('export', 'docs', '--format', format, '-o', 'out/')).toBe(0);
+    const targets = [`out/order.${ext}`, `out/sub/refund.${ext}`, `out/sub/deep/travel.${ext}`];
+    expect(written(t, 'out/')).toEqual([...targets].sort());
+    expect(t.stdout()).toBe(targets.map((f) => `${f}\n`).join(''));
+  });
+
+  it('export of several files, or of a directory with one diagram, takes -o as a directory', async () => {
+    const t = setup({ 'a/x.saga.yaml': orderSaga, 'y.saga.yaml': orderSaga });
+    expect(await t.run('export', 'a/x.saga.yaml', 'y.saga.yaml', '-f', 'svg', '-o', 'out')).toBe(0);
+    expect(written(t, 'out/')).toEqual(['out/x.svg', 'out/y.svg']);
+    expect(await t.run('export', 'a', '-f', 'svg', '-o', 'one')).toBe(0);
+    expect(written(t, 'one')).toEqual(['one/x.svg']);
+    // The same file twice is one file: -o stays a file.
+    expect(await t.run('export', 'y.saga.yaml', './y.saga.yaml', '-f', 'svg', '-o', 'y.svg')).toBe(
+      0,
+    );
+    expect(t.disk.has('y.svg')).toBe(true);
+    expect(await t.run('export', 'a', '-f', 'md')).toBe(2);
+    expect(t.stderr()).toContain('needs -o <dir>');
+  });
+
+  it('export does not overwrite the file of one diagram with another, and goes on', async () => {
+    const t = setup({
+      'd/a.saga.json': json,
+      'd/a.saga.yaml': orderSaga,
+      'd/broken.saga.yaml': 'version: 9\n',
+      'd/z.saga.yaml': orderSaga,
+    });
+    expect(await t.run('export', 'd', '-f', 'mermaid', '-o', 'out')).toBe(1);
+    expect(t.stderr()).toContain(
+      'd/a.saga.yaml: not written: out/a.mmd is already the file for d/a.saga.json.',
+    );
+    expect(t.stderr()).toContain('d/broken.saga.yaml: not a valid saga diagram');
+    expect(written(t, 'out/')).toEqual(['out/a.mmd', 'out/z.mmd']);
+  });
+
+  it('convert converts every diagram below the directory, and leaves those already there', async () => {
+    const t = setup(tree);
+    expect(await t.run('convert', 'docs', '--to', 'json')).toBe(0);
+    expect(t.stdout()).toBe('docs/order.saga.json\ndocs/sub/deep/travel.saga.json\n');
+    expect(t.disk.get('docs/sub/refund.saga.json')).toBe(json);
+    expect(t.disk.has('docs/bin/a.saga.json')).toBe(false);
+    expect(t.stderr()).toBe('');
+  });
+
+  it('convert of a directory with -o keeps the subfolders and does not search -o', async () => {
+    const t = setup(tree);
+    expect(await t.run('convert', 'docs', '--to', 'yaml', '-o', 'docs/out')).toBe(0);
+    const targets = [
+      'docs/out/order.saga.yaml',
+      'docs/out/sub/deep/travel.saga.yaml',
+      'docs/out/sub/refund.saga.yaml',
+    ];
+    expect(written(t, 'docs/out/')).toEqual(targets);
+    expect(await t.run('convert', 'docs', '--to', 'yaml', '-o', 'docs/out', '--force')).toBe(0);
+    expect(written(t, 'docs/out/')).toEqual(targets);
+  });
+
+  it('convert of a directory: --force and --merge work as for files', async () => {
+    const edited = serializeDiagram({ ...parseDiagram(orderSaga), description: 'By hand' });
+    const files = { 'd/a.saga.json': json, 'd/a.saga.yaml': edited };
+    const plain = setup(files);
+    expect(await plain.run('convert', 'd', '--to', 'yaml')).toBe(1);
+    expect(plain.disk.get('d/a.saga.yaml')).toBe(edited);
+    expect(plain.stderr()).toContain('d/a.saga.yaml: already exists');
+    const force = setup(files);
+    expect(await force.run('convert', 'd', '--to', 'yaml', '--force')).toBe(0);
+    expect(force.disk.get('d/a.saga.yaml')).toBe(serializeDiagram(parseDiagram(json)));
+    const merge = setup(files);
+    expect(await merge.run('convert', 'd', '--to', 'yaml', '--merge')).toBe(0);
+    expect(parseDiagram(merge.disk.get('d/a.saga.yaml') as string).description).toBe('By hand');
+  });
+
+  it('convert writes two diagrams with the same target once', async () => {
+    const other = serializeDiagram(parseDiagram(travelBooking));
+    const t = setup({ 'd/a.saga.yaml': orderSaga, 'd/a.saga.yml': other });
+    expect(await t.run('convert', 'd', '--to', 'json', '--force')).toBe(1);
+    expect(t.disk.get('d/a.saga.json')).toBe(json);
+    expect(t.stderr()).toContain('d/a.saga.yml: not written');
+  });
+
+  it('a subfolder that cannot be listed: one line, exit 2', async () => {
+    const t = setup(
+      {},
+      {
+        list: async (path) => {
+          if (path === 'd/locked') throw new Error('permission denied');
+          return [{ path: 'd/locked', name: 'locked', directory: true }];
+        },
+      },
+    );
+    expect(await t.run('lint', 'd')).toBe(2);
+    expect(t.stderr()).toBe('ariadne: cannot read d/locked: permission denied\n');
   });
 });
