@@ -359,7 +359,7 @@ describe('routing slips (ADR 0023)', () => {
 describe('the list of lint rules in the user guide', () => {
   const section = reading.split('\n### Lint rules\n')[1]?.split(/\n##+ /)[0] ?? '';
   const rows = [...section.matchAll(/^\| `([^`]+)`\s*\|\s*(\w+)\s*\|/gm)].map((m) => ({
-    code: m[1],
+    code: String(m[1]),
     severity: m[2],
   }));
 

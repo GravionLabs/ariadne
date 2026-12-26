@@ -16,3 +16,9 @@ declare module '*.json?raw' {
   const text: string;
   export default text;
 }
+
+// The lint rules of the user guide are compared with the code in validation.spec.ts.
+declare module '*.md?raw' {
+  const text: string;
+  export default text;
+}
