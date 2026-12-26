@@ -23,6 +23,7 @@ ariadne export order.saga.yaml --format svg -o order.svg   # mermaid | svg | png
 ariadne generate order.saga.yaml -o src/Orders       # diagram -> C#
 ariadne import src/Orders -o docs                    # C# -> diagram (files or folders)
 ariadne diff docs/order.saga.yaml src/Orders          # diagram against C#, exit 1 when they differ
+ariadne diff docs/order.saga.yaml src/Orders --format json  # the same for a script (or md)
 ariadne diff old.saga.yaml new.saga.yaml --format md  # two versions of a diagram, exit 1 when they differ
 ariadne convert docs/order.saga.yaml --to json       # writes docs/order.saga.json, keeps the source
 curl https://host/sagas/order | ariadne convert - --to yaml -o docs/order.saga.yaml
@@ -38,7 +39,9 @@ are found.
 
 `diff` has two forms. With exactly two arguments of which the second is a `*.yaml`, `*.yml` or `*.json` file, it
 compares two versions of a diagram and lists what was added, removed, renamed or changed; otherwise the arguments
-after the first are C# files or directories. `--format text|json|md` is for two diagrams, `--class` for C#
+after the first are C# files or directories, and `--class` picks the state machine. Both forms take
+`--format text|json|md` (`text` is the default; `md` is a list for a pull request comment, with the names as code).
+For a diagram and C#, `json` is `{ "differences": [{ "kind", "change", "message" }] }`, empty when they agree
 (see [Comparing two versions](../../docs/guide/import-and-generate.md#comparing-two-versions-of-a-diagram)).
 
 `lint` prints one finding per line. A finding about a state or a transition starts with the line and column
