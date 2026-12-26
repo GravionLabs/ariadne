@@ -13,6 +13,8 @@ implements them. A saga is a YAML file, `*.saga.yaml`, that you commit like code
   Pick the files to write; changed files can be compared first.
 - **Drift**: when a diagram names its C# file, saving either one compares them and shows what
   differs in the Problems panel, with quick fixes to update the diagram from the code or open a diff.
+- **Changes since the last commit**: lists what was added, removed, renamed or changed in a diagram
+  compared with `HEAD`.
 - **Go to code**: from a state or transition in the diagram to the matching line in the C#.
 - **Export** as SVG, PNG, Mermaid or a Markdown page; copy Mermaid or Markdown to the clipboard.
 - **Markdown preview**: a fenced ` ```saga ` block, or `![](order.saga.yaml)`, shows the diagram.
@@ -31,7 +33,7 @@ Search for **Ariadne** in the Extensions view, or install `gravionlabs.ariadne-v
 1. Open a folder with a `*.saga.yaml`, or run **Ariadne: New Saga Diagram** from the Command Palette
    (or the Explorer context menu of a folder).
 2. Or open a C# file with a state machine and click **Ariadne: Import as saga diagram** above the class.
-3. Use the buttons in the editor's title bar to generate C# or export.
+3. Use the buttons in the editor's title bar to generate C#, see the changes or export.
 
 ## Commands
 
@@ -43,6 +45,7 @@ All commands are in the Command Palette under **Ariadne**.
 | Open Saga Diagram / Show Saga Diagram as Text                                         | Switches between the diagram and the YAML of the same file.            |
 | Import Saga from C#…                                                                  | Writes `<Class>.saga.yaml` from a state machine class.                 |
 | Generate C#                                                                           | Writes the state machine, saga instance and contracts for the diagram. |
+| Show Changes Since Last Commit                                                        | Lists what changed in the diagram compared with `HEAD`.                |
 | Export Diagram…, Export as SVG / PNG / Mermaid / Markdown, Copy as Mermaid / Markdown | Exports the diagram next to the file, or to the clipboard.             |
 
 ## Settings
