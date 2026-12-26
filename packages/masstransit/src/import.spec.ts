@@ -590,7 +590,8 @@ describe('importSagas on small sagas', () => {
 
   it('reads requests, timeouts and routing slips in the branches of an IfElse', () => {
     const result = importSagas(
-      saga(`Initially(When(Start).TransitionTo(Working));
+      saga(
+        `Initially(When(Start).TransitionTo(Working));
         During(Working,
           When(Next).IfElse(ctx => ctx.Message.Ok,
             ok => ok.Schedule(Reminder, ctx => new ReminderDue())${slipCall('Fulfil')}.TransitionTo(Waiting),
