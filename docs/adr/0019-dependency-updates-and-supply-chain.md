@@ -138,7 +138,10 @@ The review of November 2026, with the repository public and npm, Marketplace and
   (VS Code extension packaging dev tooling, Microsoft proprietary license, not shipped) are exempt from the license
   check through `allow-dependencies-licenses`, by purl without version. The same applies to
   `@fontsource-variable/inter` (OFL-1.1), the font of the site theme `@gravionlabs/helix-starlight`
-  ([ADR 0033](0033-documentation-site-astro-starlight.md)).
+  ([ADR 0033](0033-documentation-site-astro-starlight.md)). `robust-predicates` is exempt too (#759): its own license
+  is the Unlicense, which is allowed, but the dependency graph reports `LicenseRef-scancode-public-domain AND
+  Unlicense`. It comes with `mermaid` (`d3` > `delaunator`), a dev dependency of `@ariadne/export` that only the parse
+  test of the Mermaid export uses, and is not shipped.
 - **Secret scanning and push protection are on**; **Dependabot alerts are on** as a second source next to
   `osvVulnerabilityAlerts`, **Dependabot security updates stay off** (Renovate opens those pull requests, two
   bots on one vulnerability would collide); **private vulnerability reporting is on** and `SECURITY.md` says how to
