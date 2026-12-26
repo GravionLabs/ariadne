@@ -81,11 +81,11 @@ everywhere in the diagram, as one undo step.
 The **Problems** button counts what is wrong and lists it; pick a finding to jump to the state or transition. The
 canvas marks the same places: a dot on a state, a colour on a transition.
 
-- **Errors:** no or several initial states, a state that cannot be reached, a transition back into the initial state.
-- **Warnings:** a state with no way to a final state, the same event twice out of one state without guards that tell
-  them apart, a transition without an event.
-- **Hints:** an outside event without a source, and naming: commands in the imperative (`ChargePayment`), events
-  in the past tense (`OrderAccepted`).
+- **Errors:** the diagram is broken, for example no initial state or a state that cannot be reached.
+- **Warnings:** probably a mistake, for example a state with no way to a final state.
+- **Hints** (severity `info`): an outside event without a source, and naming.
+
+[Lint rules](#lint-rules) lists all of them.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../images/guide/problems-menu-dark.png">
@@ -100,3 +100,26 @@ ariadne lint --max-warnings 0 docs/**/*.saga.yaml
 
 Nothing of this is saved in the file: the walkthrough, the path, the catalog and the findings are views of the
 diagram.
+
+### Lint rules
+
+Every finding has a code, which `ariadne lint` prints in parentheses at the end of the line. These are all the rules
+with their default severity:
+
+| Code                      | Severity | What it means                                                                                                                                 | How to fix it                                                                        |
+| ------------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| `no-initial-state`        | error    | The saga has no initial state.                                                                                                                | Add an initial state and a transition from it to the first state.                    |
+| `multiple-initial-states` | error    | There is more than one initial state.                                                                                                         | Keep one and move the transitions of the others to it.                               |
+| `unreachable-state`       | error    | A state cannot be reached from the initial state, nor through a transition of the **Any** node. Not reported while there is no initial state. | Add a transition that leads to the state, or delete it.                              |
+| `transition-into-initial` | error    | A transition leads into the initial state.                                                                                                    | Point it at a normal state: a saga cannot go back to its start.                      |
+| `duplicate-id`            | error    | Two nodes, or two transitions, have the same id.                                                                                              | Give each its own id in the file.                                                    |
+| `empty-routing-slip`      | error    | A routing slip has no activities.                                                                                                             | Add at least one activity to the slip, or delete the slip.                           |
+| `duplicate-routing-slip`  | error    | Two routing slips, or a routing slip and a request, have the same name, so their outcomes would be the same events.                           | Rename one of them.                                                                  |
+| `dead-end`                | warning  | A state or join has no way to a final state along the forward transitions.                                                                    | Add the missing transition, at least one into a final state.                         |
+| `ambiguous-event`         | warning  | One event leaves a state more than once, and a transition has no guard or two have the same one.                                              | Give each of these transitions its own guard, such as `in stock` and `out of stock`. |
+| `missing-event`           | warning  | A transition that does not start in the initial state has no event.                                                                           | Name the event that makes the saga move.                                             |
+| `unhandled-slip-outcome`  | warning  | A state starts a routing slip, and no transition of that state or of the **Any** node reacts to its `Completed` or `Faulted` outcome.         | Add a transition on the event, e.g. `Fulfil.Faulted`.                                |
+| `slip-outcome-elsewhere`  | warning  | A state reacts to the outcome of a routing slip that it does not start.                                                                       | Move the transition to the state that starts the slip, or to the **Any** node.       |
+| `external-without-source` | info     | An event comes from outside the saga and does not say from where.                                                                             | Set the source of the event, e.g. `eventSource: Shop API`.                           |
+| `naming-command`          | info     | The name of a command ends in `ed`, as if it had happened already.                                                                            | Use the imperative: `ChargePayment`, not `PaymentCharged`.                           |
+| `naming-event`            | info     | The name of an event, published by a state or received by a transition, is not in the past tense.                                             | Use the past tense: `OrderAccepted`, not `AcceptOrder`.                              |

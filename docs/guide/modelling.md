@@ -129,7 +129,8 @@ generator derives names from the diagram. See [Import and generate C#](import-an
 ## Problems
 
 The **Problems** menu lists what looks wrong: a state that cannot be reached or has no way to a final state, an
-event that leaves a state twice without a guard, a transition without an event, an external event without a source. Select an entry to jump to it. `ariadne lint` reports the same in CI.
+event that leaves a state twice without a guard, a transition without an event, an external event without a source. Select an entry to jump to it. `ariadne lint`
+reports the same in CI. All rules are listed under [Lint rules](reading.md#lint-rules).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../images/guide/problems-menu-dark.png">
