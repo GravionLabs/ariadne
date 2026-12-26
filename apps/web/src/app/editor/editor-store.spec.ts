@@ -76,7 +76,17 @@ describe('EditorStore', () => {
   it('selects a node and remembers it for the next layout', () => {
     editor.selectNode(stateId);
     expect(editor.selectedNode()?.id).toBe(stateId);
-    expect(editor.takePending()).toEqual({ fit: false, select: stateId });
+    expect(editor.takePending()).toEqual({
+      fit: false,
+      select: { nodeIds: [stateId], edgeIds: [] },
+    });
+  });
+
+  it('selects several states and transitions and remembers them for the next layout', () => {
+    editor.selectElements([stateId], ['edge-1']);
+    const both = { nodeIds: [stateId], edgeIds: ['edge-1'] };
+    expect(editor.selection()).toEqual(both);
+    expect(editor.takePending()).toEqual({ fit: false, select: both });
   });
 
   it('hands out pending work once', () => {

@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { Diagram, emptyDiagram } from './diagram';
+import { Diagram, DiagramNode, emptyDiagram } from './diagram';
+import { validate } from './validation';
 import {
   addNode,
   addOutcomeTransitions,
   missingOutcomes,
   appendNode,
   connect,
+  copyElements,
   insertOnEdge,
+  pasteElements,
   removeElements,
   retargetEdge,
   setEdgeEvent,
@@ -377,5 +380,221 @@ describe('outcome transitions', () => {
     expect(addOutcomeTransitions(d, 'state-1', { kind: 'timer', index: 1 })).toBeNull();
     expect(addOutcomeTransitions(d, 'state-1', { kind: 'request', index: 5 })).toBeNull();
     expect(addOutcomeTransitions(d, 'end-1', { kind: 'request', index: 0 })).toBeNull();
+  });
+});
+
+describe('copy and paste', () => {
+  const full: DiagramNode = {
+    id: 'state-1',
+    type: 'state',
+    name: 'Paid',
+    description: 'Money is in',
+    color: 'green',
+    activities: [{ kind: 'command', name: 'ShipOrder' }],
+    compensation: { name: 'Refund' },
+    requests: [{ name: 'CheckStock', timeout: '30s' }],
+    routingSlips: [{ name: 'Fulfil', activities: [{ name: 'Pack', compensates: true }] }],
+    timers: [{ action: 'schedule', name: 'ShipTimeout', delay: '1d' }],
+    ignores: ['OrderSubmitted'],
+    retry: '3 times',
+    timeout: '1m',
+  };
+  const source: Diagram = {
+    direction: 'top-bottom',
+    nodes: [
+      { id: 'start-1', type: 'start', name: 'Initial' },
+      { id: 'any-1', type: 'any', name: 'Any state' },
+      full,
+      { id: 'end-1', type: 'end', name: 'Done' },
+    ],
+    edges: [
+      { id: 'edge-1', source: 'start-1', target: 'state-1', kind: 'forward', event: 'Go' },
+      { id: 'edge-2', source: 'any-1', target: 'end-1', kind: 'forward', event: 'Cancel' },
+      {
+        id: 'edge-3',
+        source: 'state-1',
+        target: 'end-1',
+        kind: 'compensation',
+        event: 'Fulfil.Faulted',
+        guard: 'x',
+        eventSource: 'API',
+      },
+    ],
+  };
+  const all = source.nodes.map((n) => n.id);
+  const paste = (into: Diagram, ids: string[] = all, from = source) =>
+    pasteElements(into, copyElements(from, ids)!)!;
+
+  it('copies the states and only the transitions with both ends among them', () => {
+    const fragment = copyElements(source, ['state-1', 'end-1', 'nope'])!;
+    expect(fragment.nodes).toEqual([full, source.nodes[3]]);
+    expect(fragment.edges).toEqual([source.edges[2]]);
+    // A transition with only one end among them stays behind.
+    expect(copyElements(source, ['state-1'])!.edges).toEqual([]);
+    expect(copyElements(source, [])).toBeNull();
+    expect(copyElements(source, ['edge-1'])).toBeNull();
+  });
+
+  it('carries everything into another diagram, with ids of its own and names as they are', () => {
+    const other: Diagram = { direction: 'left-right', nodes: [], edges: [] };
+    const { diagram, nodeIds, edgeIds } = paste(other);
+    expect(diagram).toEqual({ ...source, direction: 'left-right' });
+    expect(nodeIds).toEqual(all);
+    expect(edgeIds).toEqual(['edge-1', 'edge-2', 'edge-3']);
+  });
+
+  it('numbers ids and names that exist, and does not add the initial state or Any again', () => {
+    const { diagram, nodeIds, edgeIds } = paste(source);
+    expect(nodeIds).toEqual(['state-2', 'end-2']);
+    expect(diagram.nodes.slice(4)).toEqual([
+      {
+        ...full,
+        id: 'state-2',
+        name: 'Paid 2',
+        routingSlips: [{ ...full.routingSlips![0], name: 'Fulfil2' }],
+      },
+      { id: 'end-2', type: 'end', name: 'Done 2' },
+    ]);
+    // Out of the initial state and Any that are there; the slip's outcome follows its new name.
+    expect(diagram.edges.slice(3)).toEqual([
+      { ...source.edges[0], id: edgeIds[0], target: 'state-2' },
+      { ...source.edges[1], id: edgeIds[1], target: 'end-2' },
+      {
+        ...source.edges[2],
+        id: edgeIds[2],
+        source: 'state-2',
+        target: 'end-2',
+        event: 'Fulfil2.Faulted',
+      },
+    ]);
+    const codes = validate(diagram).map((f) => f.code);
+    for (const code of ['duplicate-id', 'duplicate-routing-slip', 'multiple-initial-states']) {
+      expect(codes).not.toContain(code);
+    }
+  });
+
+  it('counts on from the number of a copy', () => {
+    const once = paste(source, ['state-1']);
+    const twice = paste(once.diagram, once.nodeIds, once.diagram);
+    expect(twice.diagram.nodes.at(-1)!.name).toBe('Paid 3');
+    expect(twice.diagram.nodes.at(-1)!.routingSlips![0].name).toBe('Fulfil3');
+    const numbered: Diagram = {
+      ...emptyDiagram(),
+      nodes: [{ id: 'state-1', type: 'state', name: 'Error 404' }],
+    };
+    expect(paste(numbered, ['state-1'], numbered).diagram.nodes[1].name).toBe('Error 404 2');
+  });
+
+  it('renames a request that several pasted states make once, for all of them', () => {
+    const from: Diagram = {
+      direction: 'top-bottom',
+      nodes: [
+        { id: 'state-1', type: 'state', name: 'A', requests: [{ name: 'Check' }] },
+        { id: 'state-2', type: 'state', name: 'B', requests: [{ name: 'Check' }] },
+        { id: 'state-3', type: 'state', name: 'C', requests: [{ name: 'Check2' }] },
+      ],
+      edges: [
+        {
+          id: 'edge-1',
+          source: 'state-1',
+          target: 'state-2',
+          kind: 'forward',
+          event: 'Check.Completed',
+        },
+      ],
+    };
+    const into: Diagram = {
+      ...emptyDiagram(),
+      nodes: [
+        {
+          id: 'state-1',
+          type: 'state',
+          name: 'Slip',
+          routingSlips: [{ name: 'Check', activities: [{ name: 'A' }] }],
+        },
+      ],
+    };
+    const { diagram } = paste(into, ['state-1', 'state-2', 'state-3'], from);
+    // Not `Check2`: another pasted request has that name, and it stays a message of its own.
+    expect(diagram.nodes.slice(1).map((n) => n.requests![0].name)).toEqual([
+      'Check3',
+      'Check3',
+      'Check2',
+    ]);
+    expect(diagram.edges[0].event).toBe('Check3.Completed');
+  });
+
+  it('follows a renamed slip in the ignored events, also of a state pasted before it', () => {
+    const from: Diagram = {
+      direction: 'top-bottom',
+      nodes: [
+        { id: 'state-1', type: 'state', name: 'Waiting', ignores: ['F.Faulted', 'Other'] },
+        {
+          id: 'state-2',
+          type: 'state',
+          name: 'Shipping',
+          routingSlips: [{ name: 'F', activities: [{ name: 'A' }] }],
+        },
+      ],
+      edges: [],
+    };
+    const { diagram } = paste(from, ['state-1', 'state-2'], from);
+    expect(diagram.nodes[2].ignores).toEqual(['F2.Faulted', 'Other']);
+    expect(diagram.nodes[0].ignores).toEqual(['F.Faulted', 'Other']);
+  });
+
+  it('keeps a slip and a request apart, and renames the events of a request with it', () => {
+    const from: Diagram = {
+      direction: 'top-bottom',
+      nodes: [
+        { id: 'state-1', type: 'state', name: 'Ask', requests: [{ name: 'Check' }] },
+        { id: 'state-2', type: 'state', name: 'Next' },
+      ],
+      edges: [
+        {
+          id: 'edge-1',
+          source: 'state-1',
+          target: 'state-2',
+          kind: 'forward',
+          event: 'Check.Completed',
+        },
+      ],
+    };
+    const into: Diagram = {
+      ...emptyDiagram(),
+      nodes: [
+        {
+          id: 'state-1',
+          type: 'state',
+          name: 'Slip',
+          routingSlips: [{ name: 'Check', activities: [{ name: 'A' }] }],
+        },
+      ],
+    };
+    const { diagram } = paste(into, ['state-1', 'state-2'], from);
+    expect(diagram.nodes[1].requests).toEqual([{ name: 'Check2' }]);
+    expect(diagram.edges[0].event).toBe('Check2.Completed');
+    // The same request twice is the same message: it keeps its name.
+    expect(paste(from, ['state-1'], from).diagram.nodes[2].requests).toEqual([{ name: 'Check' }]);
+  });
+
+  it('renames the composite event of a join that gets a number', () => {
+    const from: Diagram = {
+      direction: 'top-bottom',
+      nodes: [
+        { id: 'join-1', type: 'join', name: 'AllPaid' },
+        { id: 'state-1', type: 'state', name: 'Ready' },
+      ],
+      edges: [
+        { id: 'edge-1', source: 'join-1', target: 'state-1', kind: 'forward', event: 'AllPaid' },
+      ],
+    };
+    const { diagram } = paste(from, ['join-1', 'state-1'], from);
+    expect(diagram.nodes[2].name).toBe('AllPaid2');
+    expect(diagram.edges[1].event).toBe('AllPaid2');
+  });
+
+  it('adds nothing when only the initial state or Any that are there would be pasted', () => {
+    expect(pasteElements(source, copyElements(source, ['start-1', 'any-1'])!)).toBeNull();
   });
 });
