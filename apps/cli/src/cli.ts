@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { basename, dirname } from 'node:path';
+import { basename, dirname, relative, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import {
   DiagramFormatError,
@@ -42,7 +42,7 @@ export interface Io {
   readStdin(): Promise<string>;
   /** Whether a file exists (convert does not overwrite one without --force). */
   exists(path: string): Promise<boolean>;
-  /** The entries of a folder; `undefined` when the path is not a folder (import and diff take both). */
+  /** The entries of a folder; `undefined` when the path is not a folder (lint, export, convert, import and diff take both). */
   list(path: string): Promise<FolderEntry[] | undefined>;
   stdout(text: string): void;
   stderr(text: string): void;
@@ -74,22 +74,29 @@ export const VERSION: string = JSON.parse(
 export const USAGE = `ariadne ${VERSION}: check, export and convert saga diagrams to and from C#
 
 Usage:
-  ariadne lint <file…> [--format text|json] [--max-warnings <n>]
-  ariadne export <file> --format mermaid|svg|png|md [-o <file>]
+  ariadne lint <file|dir…> [--format text|json] [--max-warnings <n>]
+  ariadne export <file|dir…> --format mermaid|svg|png|md [-o <file|dir>]
   ariadne generate <file> [-o <dir>]
   ariadne import <file.cs|dir…> [-o <dir>] [--format yaml|json]
   ariadne diff <file> <file.cs|dir…> [--class <name>] [--format text|json|md]
   ariadne diff <old> <new> [--format text|json|md]
   ariadne diff --base <git ref> <file> [--format text|json|md]
-  ariadne convert <file…> --to json|yaml [-o <file|dir>] [--force] [--merge]
+  ariadne convert <file|dir…> --to json|yaml [-o <file|dir>] [--force] [--merge]
 
 A <file> is a diagram as *.saga.yaml or *.saga.json; - reads it from the standard input.
+lint, export and convert also take a directory: every *.saga.yaml, *.saga.yml and *.saga.json
+below it (not in bin/, obj/, node_modules/ or a folder starting with a dot). A file given twice is
+handled once. A directory without a diagram is reported in one line (exit 1).
 
 Commands:
   lint      Report modelling mistakes. Exits with 1 when there are errors (or more warnings
             than --max-warnings), so it can fail a CI build.
   export    Write the diagram as Mermaid text, SVG, PNG or a Markdown documentation page.
             Text formats go to the standard output unless -o is given; PNG needs -o.
+            With a directory or several files, -o is required and names a directory: one file
+            per diagram, named after the diagram file (order.saga.yaml becomes order.svg, md
+            .md, mermaid .mmd), in the same subfolder as below the given directory. Two diagrams
+            that would get the same file: the second is reported and not written (exit 1).
   generate  Write the MassTransit state machine, saga instance and message contracts as C# files
             into the directory given with -o (default: the current one). What could not be
             generated is reported on the standard error.
@@ -113,8 +120,11 @@ Commands:
             formats. A file that is not there at the ref is reported as a new diagram in one line
             (exit 1). Needs git and a repository; an unknown ref exits with 2.
   convert   Write each diagram in the other container, next to the file (order.saga.yaml becomes
-            order.saga.json) or to -o: a file for one input, a directory for several; the standard
-            input (-) goes to -o or the standard output. The source is kept. A file that is not
+            order.saga.json) or to -o: a file for one input, a directory for several or for a
+            directory input (keeping its subfolders; -o is not searched); the standard input (-)
+            goes to -o or the standard output. A diagram found in a directory that would be
+            written onto itself is left alone. Two diagrams that would get the same file: the
+            second is reported and not written (exit 1). The source is kept. A file that is not
             a diagram is reported and nothing is written for it (exit 1). An existing target is not
             overwritten without --force. --merge keeps what a person wrote in an existing target
             (descriptions, colors, eventSource, retry, timeout, compensation, direction, spacing)
@@ -172,6 +182,100 @@ function options<T extends Record<string, { type: 'string' | 'boolean'; short?: 
   }
 }
 
+// ---- directories
+
+/** A diagram a command works on. */
+interface DiagramInput {
+  file: string;
+  /** For one found below a directory argument: its folder inside that directory (`''`: the top). */
+  folder?: string;
+}
+
+/** The names a search of a directory takes. */
+const SAGA_FILE = /\.saga\.(ya?ml|json)$/i;
+/** Like the search for C# files: build output and tools, besides the folders starting with a dot. */
+const SKIPPED_FOLDERS = new Set(['bin', 'obj', 'node_modules']);
+
+/**
+ * The diagrams the arguments name, each once: a file as it is, a directory as every diagram file
+ * below it, in a stable order. `empty` are the directories without one; `skip` is a folder that is
+ * not searched.
+ */
+async function diagramInputs(inputs: readonly string[], io: Io, skip?: string) {
+  const files: DiagramInput[] = [];
+  const empty: string[] = [];
+  let directory = false;
+  const seen = new Set<string>();
+  const skipped = skip === undefined ? undefined : resolve(skip);
+  const list = async (folder: string) => {
+    try {
+      return await io.list(folder);
+    } catch (e) {
+      throw new Error(`cannot read ${folder}: ${(e as Error).message}`);
+    }
+  };
+  const add = (input: DiagramInput) => {
+    const key = input.file === STDIN ? STDIN : resolve(input.file);
+    if (!seen.has(key)) files.push(input);
+    seen.add(key);
+  };
+
+  for (const input of new Set(inputs)) {
+    const top = input === STDIN ? undefined : await list(input);
+    if (top === undefined) {
+      add({ file: input });
+      continue;
+    }
+    directory = true;
+    let found = 0;
+    const queue = [top];
+    while (queue.length > 0) {
+      const entries = [...queue.shift()!].sort((a, b) =>
+        a.name < b.name ? -1 : a.name > b.name ? 1 : 0,
+      );
+      for (const entry of entries) {
+        if (entry.directory) {
+          if (
+            !SKIPPED_FOLDERS.has(entry.name.toLowerCase()) &&
+            !entry.name.startsWith('.') &&
+            resolve(entry.path) !== skipped
+          ) {
+            queue.push((await list(entry.path)) ?? []);
+          }
+        } else if (SAGA_FILE.test(entry.name)) {
+          found++;
+          add({ file: entry.path, folder: relative(input, dirname(entry.path)) });
+        }
+      }
+    }
+    if (found === 0) empty.push(input);
+  }
+  return { files, directory, empty };
+}
+
+function reportEmpty(io: Io, directories: readonly string[]): void {
+  for (const dir of directories) {
+    io.stderr(`${dir}: no diagram (*.saga.yaml, *.saga.yml, *.saga.json) in this directory.\n`);
+  }
+}
+
+/** The file for a diagram inside the output directory, in the subfolder it was found in. */
+function targetIn(output: string, input: DiagramInput, extension: string): string {
+  const folder = input.folder ? `${input.folder}/` : '';
+  return `${output}/${folder}${baseName(input.file)}.${extension}`;
+}
+
+/** Whether an earlier diagram of this run was written to `target` (reported); else it is taken. */
+function taken(io: Io, targets: Map<string, string>, target: string, file: string): boolean {
+  const other = targets.get(resolve(target));
+  if (other !== undefined) {
+    io.stderr(`${file}: not written: ${target} is already the file for ${other}.\n`);
+    return true;
+  }
+  targets.set(resolve(target), file);
+  return false;
+}
+
 // ---- lint
 
 interface LintReport {
@@ -189,7 +293,7 @@ async function lint(args: readonly string[], io: Io): Promise<number> {
     format: { type: 'string' },
     'max-warnings': { type: 'string' },
   });
-  if (positionals.length === 0) throw new UsageError('lint needs at least one file.');
+  if (positionals.length === 0) throw new UsageError('lint needs at least one file or directory.');
   const format = values.format ?? 'text';
   if (format !== 'text' && format !== 'json') {
     throw new UsageError(`Unknown lint format “${format}”: use text or json.`);
@@ -200,8 +304,10 @@ async function lint(args: readonly string[], io: Io): Promise<number> {
     throw new UsageError('--max-warnings needs a number, 0 or more.');
   }
 
+  const { files, empty } = await diagramInputs(positionals, io);
+  reportEmpty(io, empty);
   const reports: LintReport[] = [];
-  for (const file of positionals) {
+  for (const { file } of files) {
     const text = await read(io, file);
     let diagram: Diagram;
     try {
@@ -252,10 +358,10 @@ async function lint(args: readonly string[], io: Io): Promise<number> {
         2,
       )}\n`,
     );
-  } else {
+  } else if (reports.length > 0) {
     io.stdout(formatText(reports, { errors, warnings, hints: count('info') }));
   }
-  return errors > 0 || warnings > maxWarnings ? 1 : 0;
+  return errors > 0 || warnings > maxWarnings || empty.length > 0 ? 1 : 0;
 }
 
 function nameOf(diagram: Diagram, id: string): string {
@@ -298,42 +404,75 @@ function formatText(
 
 const FORMATS = ['mermaid', 'svg', 'png', 'md'] as const;
 type ExportFormat = (typeof FORMATS)[number];
+const EXPORT_EXTENSIONS: Record<ExportFormat, string> = {
+  mermaid: 'mmd',
+  svg: 'svg',
+  png: 'png',
+  md: 'md',
+};
 
 async function exportCommand(args: readonly string[], io: Io): Promise<number> {
   const { values, positionals } = options(args, {
     format: { type: 'string', short: 'f' },
     output: { type: 'string', short: 'o' },
   });
-  if (positionals.length !== 1) throw new UsageError('export needs exactly one file.');
+  if (positionals.length === 0)
+    throw new UsageError('export needs at least one file or directory.');
   const format = values.format as ExportFormat | undefined;
   if (!format || !FORMATS.includes(format)) {
     throw new UsageError(`export needs --format ${FORMATS.join('|')}.`);
   }
-  const [file] = positionals;
-  const diagram = await loadDiagram(io, file);
-  if (!diagram) return 1;
+  const { files, directory, empty } = await diagramInputs(positionals, io);
+  const many = directory || files.length > 1;
+  if (many && !values.output) {
+    throw new UsageError('export of a directory or of several files needs -o <dir>.');
+  }
+  if (format === 'png' && !values.output) {
+    throw new UsageError('A PNG goes to a file: add -o <file.png>.');
+  }
+  reportEmpty(io, empty);
+  const outdir = values.output?.replace(/(?<=.)[\\/]+$/, '');
 
-  const title = diagram.name ?? baseName(file);
-  let output: string | Uint8Array;
+  let failed = empty.length > 0;
+  const targets = new Map<string, string>();
+  for (const input of files) {
+    const diagram = await loadDiagram(io, input.file);
+    if (!diagram) {
+      failed = true;
+      continue;
+    }
+    const target = many ? targetIn(outdir!, input, EXPORT_EXTENSIONS[format]) : values.output;
+    if (target !== undefined && taken(io, targets, target, input.file)) {
+      failed = true;
+      continue;
+    }
+    const output = await render(diagram, format, input.file, io);
+    if (target === undefined) {
+      io.stdout(typeof output === 'string' ? ensureNewline(output) : '');
+    } else {
+      await write(io, target, output);
+      if (many) io.stdout(`${target}\n`);
+    }
+  }
+  return failed ? 1 : 0;
+}
+
+async function render(
+  diagram: Diagram,
+  format: ExportFormat,
+  file: string,
+  io: Io,
+): Promise<string | Uint8Array> {
   switch (format) {
     case 'mermaid':
-      output = diagramToMermaid(diagram);
-      break;
+      return diagramToMermaid(diagram);
     case 'md':
-      output = diagramToMarkdown(diagram, { title });
-      break;
+      return diagramToMarkdown(diagram, { title: diagram.name ?? baseName(file) });
     case 'svg':
-      output = renderDiagramSvg(diagram).svg;
-      break;
+      return renderDiagramSvg(diagram).svg;
     case 'png':
-      if (!values.output) throw new UsageError('A PNG goes to a file: add -o <file.png>.');
-      output = await toPng(renderDiagramSvg(diagram), io.pngFonts());
-      break;
+      return await toPng(renderDiagramSvg(diagram), io.pngFonts());
   }
-
-  if (values.output) await write(io, values.output, output);
-  else io.stdout(typeof output === 'string' ? ensureNewline(output) : '');
-  return 0;
 }
 
 /** The image at 2×, like the PNG export in the editor, and smaller when 2× would be too large. */
@@ -678,17 +817,22 @@ async function convertCommand(args: readonly string[], io: Io): Promise<number> 
     force: { type: 'boolean' },
     merge: { type: 'boolean' },
   });
-  if (positionals.length === 0) throw new UsageError('convert needs at least one file.');
+  if (positionals.length === 0)
+    throw new UsageError('convert needs at least one file or directory.');
   const to = values.to;
   if (to !== 'yaml' && to !== 'json') throw new UsageError('convert needs --to json|yaml.');
   if (positionals.filter((f) => f === STDIN).length > 1) {
     throw new UsageError('The standard input (-) can be read once.');
   }
   const output = values.output?.replace(/(?<=.)[\\/]+$/, '');
-  const many = positionals.length > 1;
+  const { files, directory, empty } = await diagramInputs(positionals, io, output);
+  const many = directory || files.length > 1;
+  reportEmpty(io, empty);
 
-  let failed = false;
-  for (const file of positionals) {
+  let failed = empty.length > 0;
+  const targets = new Map<string, string>();
+  for (const input of files) {
+    const { file } = input;
     const diagram = await loadDiagram(io, file);
     if (!diagram) {
       failed = true;
@@ -697,8 +841,17 @@ async function convertCommand(args: readonly string[], io: Io): Promise<number> 
     let target: string | undefined;
     if (file === STDIN) target = output;
     else if (output === undefined) target = siblingPath(file, to);
-    else if (many) target = `${output}/${baseName(file)}.saga.${to}`;
+    else if (many) target = targetIn(output, input, `saga.${to}`);
     else target = output;
+
+    if (target !== undefined) {
+      // A directory also holds the diagrams that are in the wanted container already.
+      if (input.folder !== undefined && resolve(target) === resolve(file)) continue;
+      if (taken(io, targets, target, file)) {
+        failed = true;
+        continue;
+      }
+    }
 
     let text = serializeDiagram(diagram, { format: to });
     if (target === undefined) {

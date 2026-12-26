@@ -17,9 +17,10 @@ A given version: `…/releases/download/v<version>/ariadne-cli-<version>.tgz`.
 ## Use
 
 ```sh
-ariadne lint docs/*.saga.yaml                        # exit 1 on errors
+ariadne lint docs/                                   # every diagram below docs/, exit 1 on errors
 ariadne lint --format json --max-warnings 0 order.saga.yaml
 ariadne export order.saga.yaml --format svg -o order.svg   # mermaid | svg | png | md
+ariadne export docs/ --format svg -o site/sagas      # one picture per diagram
 ariadne generate order.saga.yaml -o src/Orders       # diagram -> C#
 ariadne import src/Orders -o docs                    # C# -> diagram (files or folders)
 ariadne diff docs/order.saga.yaml src/Orders          # diagram against C#, exit 1 when they differ
@@ -27,6 +28,7 @@ ariadne diff docs/order.saga.yaml src/Orders --format json  # the same for a scr
 ariadne diff old.saga.yaml new.saga.yaml --format md  # two versions of a diagram, exit 1 when they differ
 ariadne diff --base origin/main docs/order.saga.yaml  # against the version in git
 ariadne convert docs/order.saga.yaml --to json       # writes docs/order.saga.json, keeps the source
+ariadne convert docs/ --to json                      # every diagram below docs/
 curl https://host/sagas/order | ariadne convert - --to yaml -o docs/order.saga.yaml
 ariadne convert order.saga.json --to yaml --merge    # keep descriptions, colors, eventSource, ... in order.saga.yaml
 ```
@@ -37,6 +39,19 @@ there (the rules are in `docs/specs/diagram-merge.md`), listing the elements tha
 error. `import --format json` writes `*.saga.json` instead of `*.saga.yaml`. `import` and `diff` read a folder with every
 `*.cs` below it (not `bin/`, `obj/`, `*.g.cs`, `*.Designer.cs`), so base classes and extension methods in other files
 are found.
+
+`lint`, `export` and `convert` take directories too, also mixed with files: every `*.saga.yaml`, `*.saga.yml` and
+`*.saga.json` below one, without `bin/`, `obj/`, `node_modules/` and folders starting with a dot. A file given twice
+is handled once. A directory without a diagram is reported in one line, and the exit code is 1.
+
+- `export` of a directory or of several files needs `-o <dir>` and writes one file per diagram, named after the
+  diagram file (`order.saga.yaml` → `order.svg`, `.png`, `.md` or `.mmd`), in the same subfolder as below the given
+  directory.
+- `convert` writes each file next to its diagram, or into `-o <dir>` with the same subfolders (`-o` itself is not
+  searched). A diagram found in a directory that is in the wanted container already is not written onto itself.
+  `--force` and `--merge` work as for files.
+- When two diagrams would get the same file (`a.saga.yaml` and `a.saga.json`), the second is reported and not
+  written (exit 1).
 
 `diff` has three forms. With exactly two arguments of which the second is a `*.yaml`, `*.yml` or `*.json` file, it
 compares two versions of a diagram and lists what was added, removed, renamed or changed; otherwise the arguments

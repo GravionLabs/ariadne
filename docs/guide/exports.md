@@ -36,8 +36,20 @@ https://github.com/GravionLabs/ariadne/releases/latest/download/ariadne-cli.tgz`
 
 ```sh
 ariadne export order.saga.yaml --format svg -o order.svg     # mermaid | svg | png | md
-ariadne lint docs/*.saga.yaml --max-warnings 0               # exit code 1 on errors
+ariadne export docs/ --format svg -o site/sagas              # one picture per diagram below docs/
+ariadne lint docs/ --max-warnings 0                          # exit code 1 on errors
+ariadne convert docs/ --to json                              # every diagram below docs/
 ```
+
+`lint`, `export` and `convert` take files and directories, also mixed: a directory stands for every `*.saga.yaml`,
+`*.saga.yml` and `*.saga.json` below it, without `bin/`, `obj/`, `node_modules/` and folders starting with a dot. A
+file given twice is handled once, and a directory without a diagram is reported in one line with exit code 1.
+
+`export` of a directory or of several files needs `-o <outdir>` and writes one file per diagram, named after the
+diagram file (`order.saga.yaml` → `order.svg`, `.png`, `.md` or `.mmd`), in the same subfolder as below the given
+directory. `convert` writes next to each diagram, or into `-o <outdir>` with the same subfolders; `--force` and
+`--merge` work as for files. When two diagrams would get the same file (`a.saga.yaml` and `a.saga.json`), the second
+is reported and not written, and the exit code is 1.
 
 A finding of `lint` about a state or a transition starts with its place in the file, `<file>:<line>:<column>:`, so
 a terminal or a CI log can lead to it; one about the whole diagram starts with `<file>:`:

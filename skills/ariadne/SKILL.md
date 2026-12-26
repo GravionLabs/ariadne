@@ -35,17 +35,22 @@ or a file that cannot be read or written. Treat `1` as a result to report, not a
 
 | Task                               | Command                                                                                    |
 | ---------------------------------- | ------------------------------------------------------------------------------------------ |
-| Check a diagram                    | `ariadne lint <file.saga.yaml…> [--format text\|json] [--max-warnings <n>]`                |
+| Check a diagram                    | `ariadne lint <file\|dir…> [--format text\|json] [--max-warnings <n>]`                     |
 | C# → diagram                       | `ariadne import <file.cs\|dir…> [-o <dir>] [--format yaml\|json]`                          |
 | Diagram → C#                       | `ariadne generate <file.saga.yaml> [-o <dir>]`                                             |
 | Do code and diagram agree?         | `ariadne diff <file.saga.yaml> <file.cs\|dir…> [--class <name>] [--format text\|json\|md]` |
 | What changed between two versions? | `ariadne diff <old> <new> [--format text\|json\|md]`                                       |
 | What changed against a branch?     | `ariadne diff --base <git ref> <file.saga.yaml> [--format text\|json\|md]`                 |
-| YAML ↔ JSON                        | `ariadne convert <file…> --to json\|yaml [-o <file\|dir>] [--force] [--merge]`             |
-| Draw it                            | `ariadne export <file.saga.yaml> --format mermaid\|svg\|png\|md [-o <file>]`               |
+| YAML ↔ JSON                        | `ariadne convert <file\|dir…> --to json\|yaml [-o <file\|dir>] [--force] [--merge]`        |
+| Draw it                            | `ariadne export <file\|dir…> --format mermaid\|svg\|png\|md [-o <file\|dir>]`              |
 
 Every command that reads a diagram accepts `*.saga.yaml` and `*.saga.json`, and `-` for the standard input.
 `ariadne --help` shows the same, with details.
+
+`lint`, `export` and `convert` also take directories, mixed with files if you like: every `*.saga.yaml`,
+`*.saga.yml` and `*.saga.json` below one, without `bin/`, `obj/`, `node_modules/` and folders starting with a dot. A
+file given twice is handled once; a directory without a diagram is one line on standard error and exit 1. To check a
+whole repository, run `ariadne lint .`.
 
 ### lint
 
@@ -82,7 +87,9 @@ Writes a diagram in the other container: `order.saga.yaml` becomes `order.saga.j
 file for one input, a directory for several), and the source stays. A file that is not a diagram is reported and
 nothing is written for it (exit 1); an existing target is not overwritten without `--force`. `-` reads the
 standard input and writes to `-o` or the standard output, so `curl …/sagas/order | ariadne convert - --to yaml
--o docs/order.saga.yaml` works. `--merge` writes over an existing target but keeps what a person wrote there
+-o docs/order.saga.yaml` works. For a directory, `-o` names a directory and the subfolders are kept (`-o` itself
+is not searched); a diagram in the wanted container already is left alone; two diagrams that would get the same file
+are reported and the second is not written (exit 1). `--merge` writes over an existing target but keeps what a person wrote there
 (descriptions, colors, `eventSource`, `retry`, `timeout`, `compensation`, `direction`, `spacing`): the structure
 comes from the input, and elements that are gone are listed on standard error; tell the user about them.
 
@@ -120,8 +127,11 @@ ariadne diff --base origin/main docs/order.saga.yaml --format md
 
 ### export
 
-`mermaid` and `md` (a documentation page with the diagram, the states and the messages) go to standard output
-unless `-o` is given; `svg` and `png` need `-o`. To **look at a diagram yourself** (if you can read images),
+`mermaid`, `svg` and `md` (a documentation page with the diagram, the states and the messages) of one file go to
+standard output unless `-o` is given; `png` needs `-o`.
+With a directory or several files, `-o <dir>` is required: one file per diagram, named after the diagram file
+(`order.saga.yaml` → `order.svg`, `.png`, `.md`, `.mmd`), in the same subfolder as below the given directory. Two
+diagrams that would get the same file are reported and the second is not written (exit 1). To **look at a diagram yourself** (if you can read images),
 export a PNG and open it:
 
 ```sh
