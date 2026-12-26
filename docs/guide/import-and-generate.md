@@ -153,12 +153,19 @@ saga details) follow under **Other changes**. `--format` is `text` (the default)
 when the two diagrams do not differ, 1 when they do or a file is not a valid diagram, and 2 for wrong usage or a file
 that cannot be read. `--class` is only for the C# form.
 
-To compare with the version on another branch, write that one to a file first:
+To compare with the version on another branch, or at a tag or a commit, name it with `--base`:
 
 ```sh
-git show origin/main:docs/order.saga.yaml > /tmp/old.saga.yaml
-ariadne diff /tmp/old.saga.yaml docs/order.saga.yaml --format md
+ariadne diff --base origin/main docs/order.saga.yaml --format md
 ```
+
+The file at that ref is the old version, the file in the working tree (also with changes that are not committed) the
+new one. Output, formats and exit codes are those of the form with two files; where that form names the old file, this
+one writes `origin/main:docs/order.saga.yaml`. A file that does not exist at the ref, also one that was renamed since,
+is reported as a new diagram in one line, with the exit code 1; `json` is then
+`{ "newDiagram": true, "message": "…", "structure": [], "other": [] }`. Outside a git repository, with an unknown ref
+or without `git` on the path, the command prints one line and exits with 2. The ref has to be in the clone: in CI,
+fetch it first (with `actions/checkout`, `fetch-depth: 0`). `--base` takes one diagram, not a second one or C# files.
 
 ## Why it round-trips
 

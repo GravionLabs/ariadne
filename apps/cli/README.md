@@ -25,6 +25,7 @@ ariadne import src/Orders -o docs                    # C# -> diagram (files or f
 ariadne diff docs/order.saga.yaml src/Orders          # diagram against C#, exit 1 when they differ
 ariadne diff docs/order.saga.yaml src/Orders --format json  # the same for a script (or md)
 ariadne diff old.saga.yaml new.saga.yaml --format md  # two versions of a diagram, exit 1 when they differ
+ariadne diff --base origin/main docs/order.saga.yaml  # against the version in git
 ariadne convert docs/order.saga.yaml --to json       # writes docs/order.saga.json, keeps the source
 curl https://host/sagas/order | ariadne convert - --to yaml -o docs/order.saga.yaml
 ariadne convert order.saga.json --to yaml --merge    # keep descriptions, colors, eventSource, ... in order.saga.yaml
@@ -37,9 +38,11 @@ error. `import --format json` writes `*.saga.json` instead of `*.saga.yaml`. `im
 `*.cs` below it (not `bin/`, `obj/`, `*.g.cs`, `*.Designer.cs`), so base classes and extension methods in other files
 are found.
 
-`diff` has two forms. With exactly two arguments of which the second is a `*.yaml`, `*.yml` or `*.json` file, it
+`diff` has three forms. With exactly two arguments of which the second is a `*.yaml`, `*.yml` or `*.json` file, it
 compares two versions of a diagram and lists what was added, removed, renamed or changed; otherwise the arguments
-after the first are C# files or directories, and `--class` picks the state machine. Both forms take
+after the first are C# files or directories, and `--class` picks the state machine. With `--base <git ref>` and one
+diagram, the version of the file at that branch, tag or commit is the old one and the file in the working tree the
+new one; a file the ref does not have is reported as a new diagram in one line (exit 1). It needs `git`. All forms take
 `--format text|json|md` (`text` is the default; `md` is a list for a pull request comment, with the names as code).
 For a diagram and C#, `json` is `{ "differences": [{ "kind", "change", "message" }] }`, empty when they agree
 (see [Comparing two versions](../../docs/guide/import-and-generate.md#comparing-two-versions-of-a-diagram)).
