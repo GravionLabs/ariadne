@@ -5,9 +5,12 @@ import { assetFile } from '../src/lib/assets';
 const repoRoot = resolve(import.meta.dirname, '../../..');
 
 describe('the assets of the dev server', () => {
-  it('serves the logo and the images, below any base', () => {
+  it('serves the logo, the images and the social preview, below any base', () => {
     expect(assetFile(repoRoot, '/logo.svg?v=1')).toBe(
       resolve(repoRoot, 'apps/web/public/favicon.svg'),
+    );
+    expect(assetFile(repoRoot, '/ariadne/social-preview.png')).toBe(
+      resolve(repoRoot, '.github/social-preview.png'),
     );
     expect(assetFile(repoRoot, '/ariadne/images/guide/hero-light.png')).toBe(
       resolve(repoRoot, 'docs/images/guide/hero-light.png'),
