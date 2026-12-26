@@ -181,10 +181,11 @@ Decisions are recorded as ADRs: [the foundations](docs/adr/0001-flow-editor-foun
 
 ## Roadmap
 
-Work is tracked on the [project board](https://github.com/users/GravionLabs/projects/11) as Epic → Feature → PBI → Task, with GitHub sub-issues.
+Work is tracked in this repository's [issues](https://github.com/GravionLabs/ariadne/issues) as Epic → Feature → PBI → Task, with GitHub sub-issues. The [open Epics](https://github.com/GravionLabs/ariadne/issues?q=is%3Aissue+is%3Aopen+%22%5BEpic%5D%22+in%3Atitle) are the current list of goals. Planned now:
 
-- **[v1.0 Web](https://github.com/GravionLabs/ariadne/milestone/2)**: a self-hosted web app. Import a saga from C# and generate C# from a diagram (all in TypeScript), exports (Mermaid, SVG, PNG, Markdown), validation, a dark theme, a TypeScript monorepo with a CLI, and a container for self-hosting.
-- **[v1.1 VS Code](https://github.com/GravionLabs/ariadne/milestone/1)**: the VS Code extension: diagrams next to the code, import and generate C#, drift in the Problems panel, exports and a Markdown preview. Published to the VS Code Marketplace and Open VSX.
+- [Installing by name and releases without manual repair](https://github.com/GravionLabs/ariadne/issues/733)
+- [Reading and writing what current MassTransit sagas use](https://github.com/GravionLabs/ariadne/issues/734)
+- [Reviewing and checking sagas in pull requests](https://github.com/GravionLabs/ariadne/issues/735)
 
 ## Contributing
 
