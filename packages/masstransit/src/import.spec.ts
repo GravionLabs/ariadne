@@ -207,6 +207,16 @@ describe('the sample sagas', () => {
     expect(result.warnings).toEqual([]);
   });
 
+  it('extension-blocks: the methods of C# 14 extension blocks are followed', () => {
+    const result = importSagas(sample('extension-blocks'), parser);
+    expect(edgesOf(only(result))).toEqual([
+      'Initial -Submitted-> Accepted',
+      'Accepted -Paid-> Shipping',
+      'Accepted -Withdrawn-> Cancelled',
+    ]);
+    expect(result.warnings).toEqual([]);
+  });
+
   it('records where each state and transition is in the code', () => {
     const [saga1] = importSagas(sample('order'), parser).sagas;
     expect(saga1.locations.states['state-reserving-stock']).toEqual({
@@ -1137,6 +1147,67 @@ describe('importSagas with extension methods', () => {
       },
       { path: 'Ext.cs', line: 3, message: 'M: Then(…) runs code; it is left out of the diagram.' },
     ]);
+  });
+
+  const block = (methods: string, receiver = 'B b'): SourceFile =>
+    extensions(`extension<B>(${receiver}) {\n${methods}\n}`);
+
+  it('follows a method of an extension block like an extension method', () => {
+    const result = importSagas(
+      [
+        machine('When(E).Go(A)'),
+        block(`public B Go(State to, bool loud = true) =>
+          b.Publish(c => new Moved()).TransitionTo(to);`),
+      ],
+      parser,
+    );
+    const d = only(result);
+    expect(edgesOf(d)).toEqual(['Initial -E-> B', 'B -E-> A']);
+    expect(d.nodes.find((n) => n.name === 'A')?.activities).toEqual([
+      { kind: 'event', name: 'Moved' },
+    ]);
+    expect(result.warnings).toEqual([]);
+  });
+
+  it('says so for a call that fits a method of a block and another extension method', () => {
+    const result = importSagas(
+      [
+        machine('When(E).Go(A)'),
+        extensions(`public static B Go<B>(this B b, State to) => b.TransitionTo(to);
+          extension<B>(B b) { public B Go(State to) { return b.TransitionTo(to); } }`),
+      ],
+      parser,
+    );
+    expect(messages(result)).toEqual([
+      'M: Go(…) could be any of 2 extension methods with 1 arguments; it is left out of the diagram.',
+    ]);
+  });
+
+  it('follows methods of an extension block six levels deep, and no further', () => {
+    const chain = (length: number) =>
+      block(
+        Array.from({ length }, (_, i) =>
+          i < length - 1
+            ? `public B Go${i}(State to) => b.Go${i + 1}(to);`
+            : `public B Go${i}(State to) => b.TransitionTo(to);`,
+        ).join('\n'),
+      );
+    const six = importSagas([machine('When(E).Go0(A)'), chain(6)], parser);
+    expect(edgesOf(only(six))).toEqual(['Initial -E-> B', 'B -E-> A']);
+    expect(six.warnings).toEqual([]);
+    const seven = importSagas([machine('When(E).Go0(A)'), chain(7)], parser);
+    expect(messages(seven)).toEqual([
+      'M: Go6(…) is more than 6 helper methods deep: it is not read.',
+    ]);
+  });
+
+  it.each([
+    ['a static member of a block', block('public static B Go(State to) => default!;')],
+    ['a method of a block without a receiver name', block('public B Go(State to) => this;', 'B')],
+  ])('does not take %s for an extension method', (_what, file) => {
+    const result = importSagas([machine('When(E).Go(A)'), file], parser);
+    expect(edgesOf(only(result))).toEqual(['Initial -E-> B', 'B -E-> B']);
+    expect(messages(result)).toEqual(['M: Go(…) runs code; it is left out of the diagram.']);
   });
 
   it('does not take a static method of a class that is not static for an extension', () => {

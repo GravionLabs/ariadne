@@ -17,7 +17,8 @@ one way out, since the saga passes through the branch's state); `TransitionTo`, 
 `RoutingSlipCompleted` and `RoutingSlipFaulted` shown as `Name.Completed` and `Name.Faulted` of the slip the state
 started (the name is a `// Routing slip: Name` comment, else the builder's variable; an activity compensates when its
 line ends in `// compensates`); helper methods of the same class or a base class, also ones the constructor calls as a statement, and extension
-methods (static methods with a `this` parameter), six levels deep; calls written as `this.During(…)`; state machines
+methods (static methods with a `this` parameter, or methods of a C# 14 `extension(Type receiver) { … }` block), six
+levels deep; calls written as `this.During(…)`; state machines
 derived through a base class of their own (`class S : Audited<S>`, with `Audited<T> : MassTransitStateMachine<T>`),
 whose base is read first; partial classes spread over several files (classes with the
 same name in different namespaces are separate sagas, written to `Namespace.Class.saga.yaml`);
