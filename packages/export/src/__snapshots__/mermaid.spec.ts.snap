@@ -13,7 +13,7 @@ exports[`diagramToMermaid > renders the order saga 1`] = `
   Reserving_stock --> Charging_payment : StockReserved / Send ChargePayment
   Charging_payment --> Shipping : PaymentCharged / Send ShipOrder, Publish OrderAccepted
   Charging_payment --> Cancelled : PaymentFailed
-  Charging_payment --> Reserving_stock : compensate: Undo / Send ReserveStock
+  Charging_payment --> Reserving_stock : compensate#58; Undo / Send ReserveStock
   Cancelled --> [*]
   classDef compensation fill:#fef3c7,stroke:#f59e0b,color:#92400e
   class Reserving_stock compensation

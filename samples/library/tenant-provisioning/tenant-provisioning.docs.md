@@ -19,8 +19,8 @@ stateDiagram-v2
   Deprovisioning --> NeedsAttention : Deprovision.Faulted / Send OpenSupportTicket
   NeedsAttention --> Final : CleanupConfirmed
   Final --> [*]
-  note right of Provisioning : Routing slip Provision: CreateTenant → CreateDatabase → CreateAdminUser → SendWelcomeMail (undo: CreateAdminUser, CreateDatabase, CreateTenant)
-  note right of Deprovisioning : Routing slip Deprovision: ExportData → DropDatabase → DeleteTenant
+  note right of Provisioning : Routing slip Provision#58; CreateTenant → CreateDatabase → CreateAdminUser → SendWelcomeMail (undo#58; CreateAdminUser, CreateDatabase, CreateTenant)
+  note right of Deprovisioning : Routing slip Deprovision#58; ExportData → DropDatabase → DeleteTenant
 ```
 
 ## States
