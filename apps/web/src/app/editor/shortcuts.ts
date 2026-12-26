@@ -36,6 +36,9 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
       { keys: 'Ctrl+Z', does: 'Undo' },
       { keys: 'Ctrl+Shift+Z, Ctrl+Y', does: 'Redo' },
       { keys: 'Delete', does: 'Remove the selection' },
+      { keys: 'Ctrl+C', does: 'Copy the selected states and the transitions between them' },
+      { keys: 'Ctrl+V', does: 'Paste the copied states, also into the diagram of another tab' },
+      { keys: 'Ctrl+D', does: 'Duplicate the selected states and the transitions between them' },
     ],
   },
   {

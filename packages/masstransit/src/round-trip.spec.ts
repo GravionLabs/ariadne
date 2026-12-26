@@ -92,6 +92,32 @@ describe('generate → import', () => {
     );
   });
 
+  it('keeps requests and timeouts of the states an IfElse leads into', async () => {
+    const diagram: Diagram = {
+      direction: 'top-bottom',
+      nodes: [
+        { id: 'a', type: 'start', name: 'Initial' },
+        {
+          id: 'b',
+          type: 'state',
+          name: 'Waiting',
+          timers: [{ action: 'schedule', name: 'Reminder', delay: '5m' }],
+        },
+        { id: 'c', type: 'state', name: 'Refunding', requests: [{ name: 'Refund' }] },
+        { id: 'z', type: 'end', name: 'Final' },
+      ],
+      edges: [
+        { id: 'e1', source: 'a', target: 'b', kind: 'forward', event: 'Checked', guard: 'ok' },
+        { id: 'e2', source: 'a', target: 'c', kind: 'forward', event: 'Checked', guard: '!(ok)' },
+        { id: 'e3', source: 'b', target: 'z', kind: 'forward', event: 'Reminder' },
+        { id: 'e4', source: 'c', target: 'z', kind: 'forward', event: 'Refund.Completed' },
+      ],
+    };
+    const code = generateSaga(diagram).files.find((f) => f.path === 'SagaStateMachine.cs')!.content;
+    expect(code).toContain('.IfElse(context => true /* TODO guard: ok */,');
+    expect(diffDiagrams(diagram, await roundTrip(diagram))).toEqual([]);
+  });
+
   it('keeps requests, their timeouts and their three answers', async () => {
     const diagram: Diagram = {
       direction: 'top-bottom',

@@ -581,6 +581,78 @@ describe('importSagas on small sagas', () => {
     ]);
   });
 
+  const slipCall = (name: string) => `.Then(context =>
+    {
+        // Routing slip: ${name}
+        var builder = new RoutingSlipBuilder(context.Saga.CorrelationId);
+        builder.AddActivity("Pack", new Uri("queue:pack_execute"));
+    })`;
+
+  it('reads requests, timeouts and routing slips in the branches of an IfElse', () => {
+    const result = importSagas(
+      saga(
+        `Initially(When(Start).TransitionTo(Working));
+        During(Working,
+          When(Next).IfElse(ctx => ctx.Message.Ok,
+            ok => ok.Schedule(Reminder, ctx => new ReminderDue())${slipCall('Fulfil')}.TransitionTo(Waiting),
+            no => no.Unschedule(Reminder).Request(Refund, ctx => new RefundPayment()).TransitionTo(Refunding)));`,
+        'public State Refunding { get; private set; }',
+      ),
+      parser,
+    );
+    const d = only(result);
+    expect(messages(result)).toEqual([]);
+    const node = (name: string) => d.nodes.find((n) => n.name === name);
+    expect(node('Waiting')?.timers).toEqual([{ action: 'schedule', name: 'Reminder' }]);
+    expect(node('Waiting')?.routingSlips).toEqual([
+      { name: 'Fulfil', activities: [{ name: 'Pack' }] },
+    ]);
+    expect(node('Waiting')?.requests).toBeUndefined();
+    expect(node('Refunding')?.requests).toEqual([{ name: 'Refund' }]);
+    expect(node('Refunding')?.timers).toEqual([{ action: 'unschedule', name: 'Reminder' }]);
+    expect(node('Refunding')?.routingSlips).toBeUndefined();
+    expect(node('Working')?.timers).toBeUndefined();
+  });
+
+  it('shows what a branch without a transition does as always, in the order of the chain', () => {
+    const result = importSagas(
+      saga(`Initially(When(Start)
+          .Schedule(First, ctx => new Remind())
+          .If(ctx => ctx.Message.Big, then => then.Unschedule(First).Request(Ask, ctx => new AskIt())${slipCall('Fulfil')})
+          .Schedule(Last, ctx => new Remind())
+          .TransitionTo(Working));`),
+      parser,
+    );
+    const d = only(result);
+    expect(edgesOf(d)).toEqual(['Initial -Start-> Working']);
+    const working = d.nodes.find((n) => n.name === 'Working');
+    expect(working?.requests).toEqual([{ name: 'Ask' }]);
+    expect(working?.timers).toEqual([
+      { action: 'schedule', name: 'First' },
+      { action: 'unschedule', name: 'First' },
+      { action: 'schedule', name: 'Last' },
+    ]);
+    expect(working?.routingSlips?.map((s) => s.name)).toEqual(['Fulfil']);
+    expect(messages(result)).toEqual([
+      'DemoStateMachine: Ask, unschedule First, routing slip Fulfil only when ctx.Message.Big holds: shown as always.',
+    ]);
+  });
+
+  it('shows what a branch that keeps the state does on entering that state', () => {
+    const result = importSagas(
+      saga(`Initially(When(Start).TransitionTo(Working));
+        During(Working, When(Next).If(ctx => ctx.Message.Big, then => then.Request(Ask, ctx => new AskIt())));`),
+      parser,
+    );
+    expect(only(result).nodes.find((n) => n.name === 'Working')?.requests).toEqual([
+      { name: 'Ask' },
+    ]);
+    expect(messages(result)).toEqual([
+      'DemoStateMachine: Next keeps the saga in Working; Ask is shown on entering it.',
+      'DemoStateMachine: Transitions into Working do different things; the diagram shows them all on the state.',
+    ]);
+  });
+
   it('reads a request: the declaration, the call on entry and the three answers', () => {
     const result = importSagas(
       saga(`Request(() => Ask, x => x.RequestId, r => r.Timeout = TimeSpan.FromSeconds(30));

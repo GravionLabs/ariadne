@@ -28,6 +28,9 @@ The **?** button at the end of the toolbox, or the `?` key, shows this list in t
 | `C`                          | With a state selected: connect it to an existing state (arrows pick the target, `Enter` joins)     |
 | `E`                          | With a transition selected: edit its event                                                         |
 | `Delete`                     | Remove the selection                                                                               |
+| `Ctrl+C`                     | Copy the selected states and the transitions between them                                          |
+| `Ctrl+V`                     | Paste the copied states, also into the diagram of another tab                                      |
+| `Ctrl+D`                     | Duplicate the selected states and the transitions between them                                     |
 | `+`, `-`, `0`                | Zoom in, out, reset                                                                                |
 | `Enter` on a "+" button      | Open the add prompt                                                                                |
 | `Enter` in the add prompt    | Add the state with the event and name typed; `Esc` adds it with the defaults                       |
@@ -35,6 +38,15 @@ The **?** button at the end of the toolbox, or the `?` key, shows this list in t
 
 `N`, `F`, `C` and `E` do nothing while you type in a field, while walking through the saga or viewing a path, or with a
 modifier key held.
+
+`Ctrl+C`, `Ctrl+V` and `Ctrl+D` do nothing while you type in a field or while a dialog is open; with text selected on
+the page `Ctrl+C` copies that text. A copy takes the selected states with everything they carry, and the transitions
+whose two ends are both selected. A paste or a duplicate is one undo step and selects what it added; the layout places it.
+Ids are new, and a state name that exists gets a number (`Paid 2`), as does a routing slip (`FulfilOrder2`, with the
+transitions on its outcomes). The initial state and the Any node are not added a second time: the pasted transitions
+lead out of the ones that are there. Paste and duplicate do nothing while walking through the saga or viewing a path.
+The copy is kept in the editor, not on the system clipboard: it reaches the other tabs of this window, not another
+browser window, and in VS Code only the same editor.
 
 The search finds, regardless of case, states by name, transitions by event and guard, and activities (the commands and
 events a state sends or publishes), requests, timers and routing slips by name; it shows the number of hits. The search
