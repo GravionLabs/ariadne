@@ -10,7 +10,9 @@ what it found. Pick a saga and choose **Open as new diagram**.
 
 What is read: `Initially`, `During`, `DuringAny` and `WhenEnter`; `When(Event)` with an optional filter (shown as a
 guard); `If` and `IfElse` (a transition for each branch, each with its guard; a `TransitionTo` after an `If` is the
-one way out, since the saga passes through the branch's state); `TransitionTo`, `Finalize` and
+one way out, since the saga passes through the branch's state; what a branch sends, publishes, requests, schedules,
+unschedules or starts as a routing slip is shown on the state the branch leads into, and what a branch without a
+transition of its own does before such a `TransitionTo` is shown as always, with a warning); `TransitionTo`, `Finalize` and
 `Ignore`; `Send` and `Publish` (shown as activities of the target state); `Request` with its answers
 `Name.Completed`, `.Faulted` and `.TimeoutExpired`; `Schedule` and `Unschedule` with `Name.Received`;
 `CompositeEvent` (a join); a routing slip built with `RoutingSlipBuilder` in `Then`/`ThenAsync`, with Courier's
