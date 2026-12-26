@@ -38,7 +38,7 @@ directions together let a team notice when the diagram and the code drift apart.
 
 - Snapshot tests of the generated files; a golden round trip for every sample (generate → import → no
   difference) in `pnpm test`.
-- A CI job (`scripts/compile-generated.sh`, .NET SDK 8 and MassTransit 8) compiles the C# generated for
+- A CI job (`scripts/compile-generated.sh`, .NET SDK 10 and MassTransit 8) compiles the C# generated for
   every sample and example diagram. It caught the first bug at once: contracts without the properties that
   correlation expressions read.
 
