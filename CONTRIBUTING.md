@@ -130,7 +130,8 @@ Every issue and pull request is also an item of the project board; set its **Lev
 
 An architectural change gets an ADR in `docs/adr/NNNN-title.md`, in the format of the existing ones
 (status, date, issues, context, decision, consequences). Examples of what counts: a new package, a
-new dependency that shapes the code, a change to the file format or to a protocol.
+new dependency that shapes the code, a change to the file format or to a protocol. `NNNN` is the next free number;
+`scripts/adr-numbers.spec.mjs` fails when two records share one.
 
 The `PR checks` workflow enforces part of this: a pull request that changes one of the paths listed
 under `governance.adrPaths` in `.agents/config.json`, or that closes an issue labelled

@@ -154,7 +154,7 @@
 
 // Hosted in VS Code (EmbeddedSync marks the page): the canvas, text, font and focus ring come from
 // the workbench, so the editor sits in the theme the user picked. The light, dark and
-// high-contrast token sets above still decide the rest (see ADR 0009 and the protocol spec).
+// high-contrast token sets above still decide the rest (see ADR 0035 and the protocol spec).
 :root[data-host='vscode'] {
   --c-bg: var(--vscode-editor-background);
   --c-text: var(--vscode-foreground);
