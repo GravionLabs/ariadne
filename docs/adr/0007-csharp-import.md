@@ -40,6 +40,11 @@ and in the VS Code extension.
    - **Namespaces** (#618): partial classes are merged across the given files, in any order, within one
      namespace; the same class name in another namespace is another class and another saga, written to
      `Namespace.Class.saga.yaml`. A base class is looked up in the class's own namespace first.
+   - **Nested classes** (#762) are read at any depth, as state machines, base classes and extension method classes.
+     The same name in another outer class is another class (`Namespace.Outer.Class.saga.yaml` when the namespace
+     does not tell them apart). A nested base class is meant only from inside its outer class or by its qualified
+     name, so that a nested class never stands in for an external base of the same name elsewhere. Extension
+     methods that fit equally: those around the saga, then those of top-level classes.
    - `State` and `Event<T>` properties and fields; `InstanceState(x => x.Prop)`; the correlation written
      in `Event(() => E, x => x.CorrelateById(…) / CorrelateBy(…))`, kept as that call's text.
    - In the constructor: `Initially`, `During(s1, s2, …)`, `DuringAny`, `WhenEnter(S, b => …)`, also
