@@ -33,15 +33,15 @@ or a file that cannot be read or written. Treat `1` as a result to report, not a
 
 ## The commands
 
-| Task                               | Command                                                                        |
-| ---------------------------------- | ------------------------------------------------------------------------------ |
-| Check a diagram                    | `ariadne lint <file.saga.yaml…> [--format text\|json] [--max-warnings <n>]`    |
-| C# → diagram                       | `ariadne import <file.cs\|dir…> [-o <dir>] [--format yaml\|json]`              |
-| Diagram → C#                       | `ariadne generate <file.saga.yaml> [-o <dir>]`                                 |
-| Do code and diagram agree?         | `ariadne diff <file.saga.yaml> <file.cs\|dir…> [--class <name>]`               |
-| What changed between two versions? | `ariadne diff <old> <new> [--format text\|json\|md]`                           |
-| YAML ↔ JSON                        | `ariadne convert <file…> --to json\|yaml [-o <file\|dir>] [--force] [--merge]` |
-| Draw it                            | `ariadne export <file.saga.yaml> --format mermaid\|svg\|png\|md [-o <file>]`   |
+| Task                               | Command                                                                                    |
+| ---------------------------------- | ------------------------------------------------------------------------------------------ |
+| Check a diagram                    | `ariadne lint <file.saga.yaml…> [--format text\|json] [--max-warnings <n>]`                |
+| C# → diagram                       | `ariadne import <file.cs\|dir…> [-o <dir>] [--format yaml\|json]`                          |
+| Diagram → C#                       | `ariadne generate <file.saga.yaml> [-o <dir>]`                                             |
+| Do code and diagram agree?         | `ariadne diff <file.saga.yaml> <file.cs\|dir…> [--class <name>] [--format text\|json\|md]` |
+| What changed between two versions? | `ariadne diff <old> <new> [--format text\|json\|md]`                                       |
+| YAML ↔ JSON                        | `ariadne convert <file…> --to json\|yaml [-o <file\|dir>] [--force] [--merge]`             |
+| Draw it                            | `ariadne export <file.saga.yaml> --format mermaid\|svg\|png\|md [-o <file>]`               |
 
 Every command that reads a diagram accepts `*.saga.yaml` and `*.saga.json`, and `-` for the standard input.
 `ariadne --help` shows the same, with details.
@@ -90,6 +90,13 @@ comes from the input, and elements that are gone are listed on standard error; t
 Compares a diagram with the C# that implements it and lists missing and extra states, transitions, sent and
 published messages, one per line, then the number of differences. Exit 1 when they differ. Use `--class` when
 the files contain several state machines. It takes files and folders like `import`. It is a good CI step to keep a committed diagram honest.
+`--format json` prints `{ "differences": [{ "kind", "change", "message" }] }` (empty when they agree; `change` is
+`missing` from the code, `extra` in it, or `changed`), `--format md` a list for a pull request comment, `text` is
+the default. The import warnings go to standard error.
+
+```sh
+ariadne diff order.saga.yaml src/Orders --format json
+```
 
 With two diagrams it compares two versions instead (the second argument is a `*.yaml`, `*.yml` or `*.json`
 file): added, removed, renamed and changed states, transitions, events, activities, requests, timers, routing

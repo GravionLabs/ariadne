@@ -20,6 +20,7 @@ import {
 } from '@ariadne/core';
 import {
   CSharpParser,
+  Difference,
   FolderEntry,
   ImportResult,
   SourceFile,
@@ -69,7 +70,7 @@ Usage:
   ariadne export <file> --format mermaid|svg|png|md [-o <file>]
   ariadne generate <file> [-o <dir>]
   ariadne import <file.cs|dir…> [-o <dir>] [--format yaml|json]
-  ariadne diff <file> <file.cs|dir…> [--class <name>]
+  ariadne diff <file> <file.cs|dir…> [--class <name>] [--format text|json|md]
   ariadne diff <old> <new> [--format text|json|md]
   ariadne convert <file…> --to json|yaml [-o <file|dir>] [--force] [--merge]
 
@@ -91,7 +92,8 @@ Commands:
   diff      Compare a diagram with the C# that implements it: missing and extra states,
             transitions, sent and published messages. Exits with 1 when they differ, so it can
             fail a CI build. --class picks the state machine when the files have several. Takes
-            C# files and directories like import.
+            C# files and directories like import. --format json writes the differences for tools,
+            md a list for a pull request comment.
             With exactly two arguments of which the second is a *.yaml, *.yml or *.json file,
             compare two versions of a diagram instead: what was added, removed, renamed or
             changed, then what changed in direction, spacing, colors, descriptions, retry,
@@ -424,20 +426,16 @@ async function diffCommand(args: readonly string[], io: Io): Promise<number> {
   if (!file || code.length === 0) {
     throw new UsageError('diff needs a diagram and a second diagram, or C# files or directories.');
   }
+  const format = (values.format ?? 'text') as DiffFormat;
   // A directory called like a diagram is still a directory of C#.
   if (code.length === 1 && DIAGRAM_EXTENSION.test(code[0]) && !(await io.list(code[0]))) {
     if (values.class !== undefined) {
       throw new UsageError('--class is for a diagram and C#, not for two diagrams.');
     }
-    const format = (values.format ?? 'text') as DiffFormat;
-    if (!DIFF_FORMATS.includes(format)) {
-      throw new UsageError(`Unknown diff format “${format}”: use ${DIFF_FORMATS.join(', ')}.`);
-    }
+    checkDiffFormat(format);
     return await compareCommand(file, code[0], format, io);
   }
-  if (values.format !== undefined) {
-    throw new UsageError('--format is for two diagrams, not for a diagram and C#.');
-  }
+  checkDiffFormat(format);
   const diagram = await loadDiagram(io, file);
   if (!diagram) return 1;
   const { sagas } = await readSagas(code, io);
@@ -456,14 +454,34 @@ async function diffCommand(args: readonly string[], io: Io): Promise<number> {
     );
     return sagas.length === 0 || wanted ? 1 : 2;
   }
-  const differences = diffDiagrams(diagram, found.diagram);
-  if (differences.length === 0) {
-    io.stdout(`${file} and ${found.className} agree.\n`);
-    return 0;
+  const quote = format === 'md' ? codeSpan : undefined;
+  const differences = diffDiagrams(diagram, found.diagram, quote);
+  io.stdout(formatDrift(differences, file, found.className, format));
+  return differences.length === 0 ? 0 : 1;
+}
+
+function checkDiffFormat(format: DiffFormat): void {
+  if (!DIFF_FORMATS.includes(format)) {
+    throw new UsageError(`Unknown diff format “${format}”: use ${DIFF_FORMATS.join(', ')}.`);
   }
-  for (const d of differences) io.stdout(`${file}: ${d.message}\n`);
-  io.stdout(`${differences.length} ${differences.length === 1 ? 'difference' : 'differences'}.\n`);
-  return 1;
+}
+
+/** The differences between a diagram and its C#; for `md` their messages already quote the names. */
+function formatDrift(
+  differences: readonly Difference[],
+  file: string,
+  className: string,
+  format: DiffFormat,
+): string {
+  if (format === 'json') return `${JSON.stringify({ differences }, null, 2)}\n`;
+  if (differences.length === 0) {
+    return format === 'md'
+      ? `No differences between ${codeSpan(file)} and ${codeSpan(className)}.\n`
+      : `${file} and ${className} agree.\n`;
+  }
+  if (format === 'md') return differences.map((d) => `- ${d.message}\n`).join('');
+  const lines = differences.map((d) => `${file}: ${d.message}\n`).join('');
+  return `${lines}${differences.length} ${differences.length === 1 ? 'difference' : 'differences'}.\n`;
 }
 
 // ---- diff of two diagrams

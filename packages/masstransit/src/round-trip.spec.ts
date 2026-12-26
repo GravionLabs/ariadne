@@ -398,6 +398,26 @@ describe('diffDiagrams', () => {
     expect(diffDiagrams(base(), diagram).map((d) => d.change)).toEqual(['extra']);
   });
 
+  it('writes every name and value in a message with the quote function', () => {
+    const diagram = base();
+    diagram.nodes[1].routingSlips = [{ name: 'Fulfil', activities: [{ name: 'Reserve' }] }];
+    diagram.nodes[1].ignores = ['Late'];
+    const code = base();
+    code.nodes[1].routingSlips = [{ name: 'Fulfil', activities: [{ name: 'Ship' }] }];
+    code.events = [{ name: 'Started', correlation: 'CorrelateById(m => m.Message.Id)' }];
+    code.edges.pop();
+    const quote = (value: string) => `<${value}>`;
+    expect(diffDiagrams(diagram, code, quote).map((d) => d.message)).toEqual([
+      'Transition <Working> → <Final> on <Done> is in the diagram, not in the code.',
+      'State <Working> ignores <Late> is in the diagram, not in the code.',
+      'State <Working> starts routing slip <Fulfil>: <Reserve> in the diagram, <Ship> in the code.',
+      'Event <Started> is <Started>, correlated by <CorrelationId> in the diagram, <Started>, correlated by <CorrelateById(m => m.Message.Id)> in the code.',
+    ]);
+    expect(diffDiagrams(base(), { ...base(), nodes: [], edges: [] }, quote)[0].message).toBe(
+      'State <Working> is in the diagram, not in the code.',
+    );
+  });
+
   it('reports a changed message type or correlation of an event', () => {
     const code = base();
     code.events = [
