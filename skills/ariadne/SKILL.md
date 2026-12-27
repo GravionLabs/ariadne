@@ -35,7 +35,7 @@ or a file that cannot be read or written. Treat `1` as a result to report, not a
 
 | Task                               | Command                                                                                    |
 | ---------------------------------- | ------------------------------------------------------------------------------------------ |
-| Check a diagram                    | `ariadne lint <file\|dir…> [--format text\|json] [--max-warnings <n>]`                     |
+| Check a diagram                    | `ariadne lint <file\|dir…> [--format text\|json\|github] [--max-warnings <n>]`             |
 | C# → diagram                       | `ariadne import <file.cs\|dir…> [-o <dir>] [--format yaml\|json]`                          |
 | Diagram → C#                       | `ariadne generate <file.saga.yaml> [-o <dir>]`                                             |
 | Do code and diagram agree?         | `ariadne diff <file.saga.yaml> <file.cs\|dir…> [--class <name>] [--format text\|json\|md]` |
@@ -63,7 +63,9 @@ state; `ambiguous-event`: one event leaves a state twice without a guard) and `i
 `{ file, invalid, findings: [{ severity, code, message, elementId, element, line, column }] }` (the last four
 only for a finding about an element), where `invalid` is the parse
 error of a file that is not a diagram at all. Exit 1 when there are errors, or more warnings than
-`--max-warnings`. Every rule, with its severity and how to fix it, is listed in the user guide:
+`--max-warnings`. In a GitHub Actions workflow use `--format github`: each finding is a workflow command and shows
+as an annotation on the file and line (run it from the repository root), e.g. as the step
+`- run: ariadne lint --format github docs/`. Every rule, with its severity and how to fix it, is listed in the user guide:
 <https://gravionlabs.github.io/ariadne/guide/reading#lint-rules>. After you write or change a diagram, lint it and
 fix what it reports before you finish.
 

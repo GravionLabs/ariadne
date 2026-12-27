@@ -60,6 +60,18 @@ docs/order.saga.yaml:12:11: error: “Orphan” cannot be reached from the initi
 
 `--format json` gives the same place as `line` and `column`.
 
+`--format github` prints each finding as a GitHub Actions workflow command (`::error`, `::warning` or, for a hint,
+`::notice`), so it shows as an annotation on that line of the pull request. A summary line follows, and the exit codes
+and `--max-warnings` are the same. Run it from the root of the repository, because GitHub finds the file by its path
+from there. A workflow step:
+
+```yaml
+- name: Lint the saga diagrams
+  run: |
+    npm install -g https://github.com/GravionLabs/ariadne/releases/latest/download/ariadne-cli.tgz
+    ariadne lint --format github docs/
+```
+
 An image export shows the diagram as it is drawn; the title and description come from the saga's details.
 
 ## Text alternatives
