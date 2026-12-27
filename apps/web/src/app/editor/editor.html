@@ -308,6 +308,10 @@
 
     <app-diagram-details [locked]="walking()" />
 
+    @if (searchOpen()) {
+      <app-search-field class="search" (picked)="focusElement($event)" (closed)="closeSearch()" />
+    }
+
     @if (leftPanel() === 'messages') {
       <app-catalog-panel class="left-panel" (closed)="closeLeftPanel()" />
     } @else if (leftPanel() === 'walkthrough') {
@@ -397,6 +401,16 @@
         <app-problems-menu (picked)="focusFinding($event)" />
         <div class="divider"></div>
       }
+      <button
+        type="button"
+        class="icon-button"
+        [class.active]="searchOpen()"
+        (click)="openSearch()"
+        aria-label="Find"
+        title="Find a state, transition or message (Ctrl+F)"
+      >
+        <app-icon name="search" />
+      </button>
       <button
         type="button"
         class="icon-button"

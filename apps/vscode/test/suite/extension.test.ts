@@ -9,7 +9,12 @@ describe('Ariadne extension', () => {
   it('registers its commands', async () => {
     await vscode.extensions.getExtension('gravionlabs.ariadne-vscode')?.activate();
     const commands = await vscode.commands.getCommands(true);
-    for (const id of ['ariadne.newDiagram', 'ariadne.openDiagram', 'ariadne.showAsText']) {
+    for (const id of [
+      'ariadne.newDiagram',
+      'ariadne.openDiagram',
+      'ariadne.showAsText',
+      'ariadne.showChanges',
+    ]) {
       assert.ok(commands.includes(id), `${id} is registered`);
     }
   });

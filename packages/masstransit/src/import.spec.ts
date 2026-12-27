@@ -207,6 +207,16 @@ describe('the sample sagas', () => {
     expect(result.warnings).toEqual([]);
   });
 
+  it('extension-blocks: the methods of C# 14 extension blocks are followed', () => {
+    const result = importSagas(sample('extension-blocks'), parser);
+    expect(edgesOf(only(result))).toEqual([
+      'Initial -Submitted-> Accepted',
+      'Accepted -Paid-> Shipping',
+      'Accepted -Withdrawn-> Cancelled',
+    ]);
+    expect(result.warnings).toEqual([]);
+  });
+
   it('records where each state and transition is in the code', () => {
     const [saga1] = importSagas(sample('order'), parser).sagas;
     expect(saga1.locations.states['state-reserving-stock']).toEqual({
@@ -284,6 +294,136 @@ describe('importSagas on small sagas', () => {
     ]);
     expect(result.sagas[0].diagram.nodes.map((n) => n.name)).toEqual(['Initial', 'A', 'B']);
     expect(edgesOf(result.sagas[1].diagram)).toEqual(['A -E-> Final']);
+  });
+
+  const nested = (name: string, body: string, base = 'MassTransitStateMachine<S>') => `
+    public class ${name} : ${base} {
+      public ${name}() { ${body} }
+      public State Accepted { get; private set; }
+      public Event<E> Submitted { get; private set; }
+    }`;
+  const file = (content: string, path = 'Sagas.cs') => ({ path, content });
+  const accept = 'Initially(When(Submitted).TransitionTo(Accepted));';
+  const accepted = ['Initial -Submitted-> Accepted'];
+
+  it('reads a state machine nested in classes, at any depth', () => {
+    const result = importSagas(
+      [
+        file(`namespace Shop;
+          public static class Sagas { ${nested('OrderStateMachine', accept)}
+            class A { class B { ${nested('DeepStateMachine', accept)} } } }`),
+      ],
+      parser,
+    );
+    expect(result.warnings).toEqual([]);
+    expect(result.sagas.map((s) => [s.name, s.diagram.saga?.namespace])).toEqual([
+      ['OrderStateMachine', 'Shop'],
+      ['DeepStateMachine', 'Shop'],
+    ]);
+    expect(result.sagas.map((s) => edgesOf(s.diagram))).toEqual([accepted, accepted]);
+  });
+
+  it.each([
+    ['unqualified, from the same outer class', 'Audited<S>', ''],
+    ['unqualified, from deeper inside', 'Audited<S>', 'class Inner'],
+    ['qualified, from outside', 'Sagas.Audited<S>', 'class Other'],
+    ['qualified with the namespace', 'global::Shop.Sagas.Audited<S>', 'class Other'],
+  ])('finds a nested base class: %s', (_what, base, wrapper) => {
+    const machine = nested('OrderStateMachine', 'ConfigureSubmit();', base);
+    const inside = wrapper === 'class Inner';
+    const result = importSagas(
+      [
+        file(`namespace Shop {
+          public class Sagas {
+            public abstract class Audited<T> : MassTransitStateMachine<T> {
+              protected void ConfigureSubmit() { ${accept} }
+            }
+            ${inside ? `${wrapper} { ${machine} }` : ''}
+            ${wrapper ? '' : machine}
+          }
+          ${wrapper && !inside ? `${wrapper} { ${machine} }` : ''}
+        }`),
+      ],
+      parser,
+    );
+    expect(result.warnings).toEqual([]);
+    expect(edgesOf(only(result))).toEqual(accepted);
+  });
+
+  it('keeps nested classes with the same name in different outer classes apart', () => {
+    const scenario = (outer: string, state: string) => `
+      public partial class ${outer} {
+        public abstract class Base : MassTransitStateMachine<S> { public State ${state} { get; set; } }
+        public static class Ext {
+          public static EventActivityBinder<S, E> Go(this EventActivityBinder<S, E> b) =>
+            b.TransitionTo(${state});
+        }
+        ${nested('OrderStateMachine', 'Initially(When(Submitted).Go());', 'Base')}
+      }`;
+    const result = importSagas(
+      [
+        file(scenario('Happy', 'Done')),
+        file(scenario('Sad', 'Broken'), 'Sad.cs'),
+        file('partial class Sad { partial class OrderStateMachine { State Late; } }', 'More.cs'),
+      ],
+      parser,
+    );
+    expect(result.warnings).toEqual([]);
+    expect(result.sagas.map((s) => [s.name, edgesOf(s.diagram), s.files])).toEqual([
+      ['Happy.OrderStateMachine', ['Initial -Submitted-> Done'], ['Sagas.cs']],
+      ['Sad.OrderStateMachine', ['Initial -Submitted-> Broken'], ['Sad.cs', 'More.cs']],
+    ]);
+    expect(result.sagas[1].diagram.nodes.map((n) => n.name)).toContain('Late');
+  });
+
+  it('names a nested saga after its namespace alone when that tells it apart', () => {
+    const machine = nested('OrderStateMachine', accept);
+    const result = importSagas(
+      [file(`namespace A { class T { ${machine} } } namespace B { ${machine} }`)],
+      parser,
+    );
+    expect(result.sagas.map((s) => s.name)).toEqual(['A.OrderStateMachine', 'B.OrderStateMachine']);
+  });
+
+  it('prefers a top-level extension method to one nested in an unrelated class', () => {
+    const extension = (state: string) => `static class Ext {
+      public static void Go(this EventActivityBinder<S, E> b) => b.TransitionTo(${state}); }`;
+    const result = importSagas(
+      [
+        file(`${extension('Accepted')} class Tests { ${extension('Other')} }
+          ${nested('OrderStateMachine', 'Initially(When(Submitted).Go());')}`),
+      ],
+      parser,
+    );
+    expect(result.warnings).toEqual([]);
+    expect(edgesOf(only(result))).toEqual(accepted);
+  });
+
+  it('skips a nested state machine whose instance type an outer class leaves open', () => {
+    const result = importSagas(
+      [file(`class Tests<S> { ${nested('OrderStateMachine', accept)} }`)],
+      parser,
+    );
+    expect(result).toEqual({ sagas: [], warnings: [] });
+  });
+
+  it.each([
+    'class Outer { class Plain { public State X { get; set; } } }',
+    'class Outer { class Request : Messages.Request {} }',
+    'class Outer { class Request : Request {} }',
+    'class Outer : Fixture { class Inner { void M() { } } }',
+  ])('reads nested classes that are no saga as nothing, without warnings: %s', (content) => {
+    expect(importSagas([file(content)], parser)).toEqual({ sagas: [], warnings: [] });
+  });
+
+  it('warns once, for the nested class, about its unknown base', () => {
+    const result = importSagas(
+      [file(`class Tests : Fixture { ${nested('OrderStateMachine', accept, 'Audited<S>')} }`)],
+      parser,
+    );
+    expect(messages(result)).toEqual([
+      expect.stringContaining('OrderStateMachine derives from Audited<S>'),
+    ]);
   });
 
   it('reads classes that are no saga as nothing, without warnings', () => {
@@ -479,6 +619,47 @@ describe('importSagas on small sagas', () => {
     ]);
   });
 
+  it('warns at each place about a transition in WhenEnter, which is not drawn', () => {
+    const result = importSagas(
+      saga(`Initially(When(Start).TransitionTo(Working));
+        WhenEnter(Working, b => b.Publish(ctx => new B())
+          .TransitionTo(Waiting)
+          .Finalize()
+          .Send(ctx => new A()));
+        WhenEnter(Waiting, b => b.TransitionTo(Working));`),
+      parser,
+    );
+    expect(result.warnings.map((w) => [w.path, w.line, w.message])).toEqual(
+      [
+        [16, 'Working moves on to Waiting'],
+        [17, 'Working moves on to Final'],
+        [19, 'Waiting moves on to Working'],
+      ].map(([line, move]) => [
+        'Demo.cs',
+        line,
+        `DemoStateMachine: ${move} when it is entered (WhenEnter); a transition without an event is not drawn.`,
+      ]),
+    );
+    const d = only(result);
+    expect(edgesOf(d)).toEqual(['Initial -Start-> Working']);
+    expect(d.nodes.map((n) => n.name)).toEqual(['Initial', 'Working', 'Waiting']);
+    expect(d.nodes.find((n) => n.name === 'Working')?.activities).toEqual([
+      { kind: 'event', name: 'B' },
+      { kind: 'command', name: 'A' },
+    ]);
+  });
+
+  it('warns about a TransitionTo in WhenEnter whose state cannot be read', () => {
+    const result = importSagas(
+      saga(`Initially(When(Start).TransitionTo(Working));
+        WhenEnter(Working, b => b.TransitionTo());`),
+      parser,
+    );
+    expect(messages(result)).toEqual([
+      'DemoStateMachine: TransitionTo(…) names no state that could be read.',
+    ]);
+  });
+
   it('warns, with the line, about what is not shown yet, and about code that is left out', () => {
     const result = importSagas(
       saga(`Initially(When(Start)
@@ -571,6 +752,78 @@ describe('importSagas on small sagas', () => {
     ]);
   });
 
+  const slipCall = (name: string) => `.Then(context =>
+    {
+        // Routing slip: ${name}
+        var builder = new RoutingSlipBuilder(context.Saga.CorrelationId);
+        builder.AddActivity("Pack", new Uri("queue:pack_execute"));
+    })`;
+
+  it('reads requests, timeouts and routing slips in the branches of an IfElse', () => {
+    const result = importSagas(
+      saga(
+        `Initially(When(Start).TransitionTo(Working));
+        During(Working,
+          When(Next).IfElse(ctx => ctx.Message.Ok,
+            ok => ok.Schedule(Reminder, ctx => new ReminderDue())${slipCall('Fulfil')}.TransitionTo(Waiting),
+            no => no.Unschedule(Reminder).Request(Refund, ctx => new RefundPayment()).TransitionTo(Refunding)));`,
+        'public State Refunding { get; private set; }',
+      ),
+      parser,
+    );
+    const d = only(result);
+    expect(messages(result)).toEqual([]);
+    const node = (name: string) => d.nodes.find((n) => n.name === name);
+    expect(node('Waiting')?.timers).toEqual([{ action: 'schedule', name: 'Reminder' }]);
+    expect(node('Waiting')?.routingSlips).toEqual([
+      { name: 'Fulfil', activities: [{ name: 'Pack' }] },
+    ]);
+    expect(node('Waiting')?.requests).toBeUndefined();
+    expect(node('Refunding')?.requests).toEqual([{ name: 'Refund' }]);
+    expect(node('Refunding')?.timers).toEqual([{ action: 'unschedule', name: 'Reminder' }]);
+    expect(node('Refunding')?.routingSlips).toBeUndefined();
+    expect(node('Working')?.timers).toBeUndefined();
+  });
+
+  it('shows what a branch without a transition does as always, in the order of the chain', () => {
+    const result = importSagas(
+      saga(`Initially(When(Start)
+          .Schedule(First, ctx => new Remind())
+          .If(ctx => ctx.Message.Big, then => then.Unschedule(First).Request(Ask, ctx => new AskIt())${slipCall('Fulfil')})
+          .Schedule(Last, ctx => new Remind())
+          .TransitionTo(Working));`),
+      parser,
+    );
+    const d = only(result);
+    expect(edgesOf(d)).toEqual(['Initial -Start-> Working']);
+    const working = d.nodes.find((n) => n.name === 'Working');
+    expect(working?.requests).toEqual([{ name: 'Ask' }]);
+    expect(working?.timers).toEqual([
+      { action: 'schedule', name: 'First' },
+      { action: 'unschedule', name: 'First' },
+      { action: 'schedule', name: 'Last' },
+    ]);
+    expect(working?.routingSlips?.map((s) => s.name)).toEqual(['Fulfil']);
+    expect(messages(result)).toEqual([
+      'DemoStateMachine: Ask, unschedule First, routing slip Fulfil only when ctx.Message.Big holds: shown as always.',
+    ]);
+  });
+
+  it('shows what a branch that keeps the state does on entering that state', () => {
+    const result = importSagas(
+      saga(`Initially(When(Start).TransitionTo(Working));
+        During(Working, When(Next).If(ctx => ctx.Message.Big, then => then.Request(Ask, ctx => new AskIt())));`),
+      parser,
+    );
+    expect(only(result).nodes.find((n) => n.name === 'Working')?.requests).toEqual([
+      { name: 'Ask' },
+    ]);
+    expect(messages(result)).toEqual([
+      'DemoStateMachine: Next keeps the saga in Working; Ask is shown on entering it.',
+      'DemoStateMachine: Transitions into Working do different things; the diagram shows them all on the state.',
+    ]);
+  });
+
   it('reads a request: the declaration, the call on entry and the three answers', () => {
     const result = importSagas(
       saga(`Request(() => Ask, x => x.RequestId, r => r.Timeout = TimeSpan.FromSeconds(30));
@@ -592,6 +845,33 @@ describe('importSagas on small sagas', () => {
       'Working -Ask.Faulted-> Final',
       'Working -Ask.TimeoutExpired-> Waiting',
     ]);
+  });
+
+  it('keeps the request of a further response, so two requests give two event names', () => {
+    const result = importSagas(
+      saga(
+        `Request(() => CheckStock);
+        Request(() => Ship);
+        Initially(When(Start).Request(CheckStock, ctx => new CheckIt()).Request(Ship, ctx => new ShipIt()).TransitionTo(Working));
+        During(Working,
+          When(CheckStock.Completed2).TransitionTo(Waiting),
+          When(CheckStock.Completed3).Finalize(),
+          When(Ship.Completed2).TransitionTo(Waiting));
+        During(Waiting, Ignore(CheckStock.Completed2));`,
+        `public Request<DemoState, CheckIt, InStock, Out, Later> CheckStock { get; private set; }
+        public Request<DemoState, ShipIt, Shipped, Held> Ship { get; private set; }`,
+      ),
+      parser,
+    );
+    const d = only(result);
+    expect(messages(result)).toEqual([]);
+    expect(edgesOf(d)).toEqual([
+      'Initial -Start-> Working',
+      'Working -CheckStock.Completed2-> Waiting',
+      'Working -CheckStock.Completed3-> Final',
+      'Working -Ship.Completed2-> Waiting',
+    ]);
+    expect(d.nodes.find((n) => n.name === 'Waiting')?.ignores).toEqual(['CheckStock.Completed2']);
   });
 
   it('reads a request made in WhenEnter, keeps an odd timeout as written, and a request without one', () => {
@@ -644,6 +924,18 @@ describe('importSagas on small sagas', () => {
       'Working -Reminder-> Waiting',
       'Working -Next-> Waiting',
     ]);
+  });
+
+  it('reads AnyReceived of a schedule as its timeout, like Received', () => {
+    const d = only(
+      importSagas(
+        saga(`Schedule(() => Reminder, x => x.TimeoutId, s => s.Delay = TimeSpan.FromMinutes(5));
+          Initially(When(Start).Schedule(Reminder, ctx => new Remind()).TransitionTo(Working));
+          During(Working, When(Reminder.AnyReceived).TransitionTo(Waiting));`),
+        parser,
+      ),
+    );
+    expect(edgesOf(d)).toEqual(['Initial -Start-> Working', 'Working -Reminder-> Waiting']);
   });
 
   it('reads a timeout set in WhenEnter, with a delay that is not a plain duration', () => {
@@ -1137,6 +1429,67 @@ describe('importSagas with extension methods', () => {
       },
       { path: 'Ext.cs', line: 3, message: 'M: Then(…) runs code; it is left out of the diagram.' },
     ]);
+  });
+
+  const block = (methods: string, receiver = 'B b'): SourceFile =>
+    extensions(`extension<B>(${receiver}) {\n${methods}\n}`);
+
+  it('follows a method of an extension block like an extension method', () => {
+    const result = importSagas(
+      [
+        machine('When(E).Go(A)'),
+        block(`public B Go(State to, bool loud = true) =>
+          b.Publish(c => new Moved()).TransitionTo(to);`),
+      ],
+      parser,
+    );
+    const d = only(result);
+    expect(edgesOf(d)).toEqual(['Initial -E-> B', 'B -E-> A']);
+    expect(d.nodes.find((n) => n.name === 'A')?.activities).toEqual([
+      { kind: 'event', name: 'Moved' },
+    ]);
+    expect(result.warnings).toEqual([]);
+  });
+
+  it('says so for a call that fits a method of a block and another extension method', () => {
+    const result = importSagas(
+      [
+        machine('When(E).Go(A)'),
+        extensions(`public static B Go<B>(this B b, State to) => b.TransitionTo(to);
+          extension<B>(B b) { public B Go(State to) { return b.TransitionTo(to); } }`),
+      ],
+      parser,
+    );
+    expect(messages(result)).toEqual([
+      'M: Go(…) could be any of 2 extension methods with 1 arguments; it is left out of the diagram.',
+    ]);
+  });
+
+  it('follows methods of an extension block six levels deep, and no further', () => {
+    const chain = (length: number) =>
+      block(
+        Array.from({ length }, (_, i) =>
+          i < length - 1
+            ? `public B Go${i}(State to) => b.Go${i + 1}(to);`
+            : `public B Go${i}(State to) => b.TransitionTo(to);`,
+        ).join('\n'),
+      );
+    const six = importSagas([machine('When(E).Go0(A)'), chain(6)], parser);
+    expect(edgesOf(only(six))).toEqual(['Initial -E-> B', 'B -E-> A']);
+    expect(six.warnings).toEqual([]);
+    const seven = importSagas([machine('When(E).Go0(A)'), chain(7)], parser);
+    expect(messages(seven)).toEqual([
+      'M: Go6(…) is more than 6 helper methods deep: it is not read.',
+    ]);
+  });
+
+  it.each([
+    ['a static member of a block', block('public static B Go(State to) => default!;')],
+    ['a method of a block without a receiver name', block('public B Go(State to) => this;', 'B')],
+  ])('does not take %s for an extension method', (_what, file) => {
+    const result = importSagas([machine('When(E).Go(A)'), file], parser);
+    expect(edgesOf(only(result))).toEqual(['Initial -E-> B', 'B -E-> B']);
+    expect(messages(result)).toEqual(['M: Go(…) runs code; it is left out of the diagram.']);
   });
 
   it('does not take a static method of a class that is not static for an extension', () => {

@@ -53,6 +53,13 @@ describe('eventKindOf', () => {
       expect(kindOf({ event: 'ValidateAddress.TimeoutExpired' })).toBe('timeout');
     });
 
+    it('calls a further response of a request a reply', () => {
+      expect(kindOf({ event: 'ValidateAddress.Completed2' })).toBe('reply');
+      expect(kindOf({ event: 'ValidateAddress.Completed3' })).toBe('reply');
+      expect(kindOf({ event: 'Other.Completed2' })).toBe('external');
+      expect(kindOf({ event: 'Other.Completed3' })).toBe('external');
+    });
+
     it('leaves other events, and answers to unknown requests, as external', () => {
       expect(kindOf({ event: 'ValidateAddress' })).toBe('external');
       expect(kindOf({ event: 'Other.Completed' })).toBe('external');

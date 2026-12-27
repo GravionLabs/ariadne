@@ -1,6 +1,7 @@
 # The development image: what the CI jobs need, so tests behave the same here and there.
 # Node 26 is what CI uses (GravionLabs/ci/node/setup) and what .nvmrc says. The production
-# image (../Dockerfile) is on Node 26 too, and `engines` say >=26.
+# image (../Dockerfile) is on Node 26 too, and `engines` say >=26. The exception is the CLI
+# (apps/cli/package.json): its `engines` say >=22, and CI also runs the packed command on Node 22.
 FROM mcr.microsoft.com/devcontainers/javascript-node:5-26-trixie
 
 # xvfb and the libraries Electron needs, for the VS Code integration tests. Debian 13 (trixie) and Ubuntu 24.04 (the CI runner)

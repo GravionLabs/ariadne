@@ -446,3 +446,21 @@ export function compareDiagrams(before: Diagram, after: Diagram): DiagramCompari
   compareSettings(out, before, after);
   return out;
 }
+
+/** A value as part of a line: line breaks written as `\\n`. */
+export const oneLine: Quote = (value) => value.replace(/\r\n|\r|\n/g, '\\n');
+
+/**
+ * The differences as the plain text of `ariadne diff`: the two groups that are not empty and their
+ * count. Empty for a comparison without differences; the caller says that in its own words.
+ */
+export function comparisonText({ structure, other }: DiagramComparison): string {
+  const count = structure.length + other.length;
+  if (count === 0) return '';
+  const group = (heading: string, changes: DiagramChange[]): string[] =>
+    changes.length === 0
+      ? []
+      : [[`${heading}:`, ...changes.map((c) => `  ${c.describe(oneLine)}`)].join('\n')];
+  const groups = [...group('Structural changes', structure), ...group('Other changes', other)];
+  return `${groups.join('\n\n')}\n${count} ${count === 1 ? 'difference' : 'differences'}.\n`;
+}

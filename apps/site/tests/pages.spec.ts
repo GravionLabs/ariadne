@@ -105,6 +105,16 @@ describe('the built site', () => {
     expect(existsSync(join(out, 'pagefind/pagefind.js'))).toBe(true);
   });
 
+  it('names the social preview as the picture of a shared link', () => {
+    const image = 'https://gravionlabs.github.io/ariadne/social-preview.png';
+    for (const file of ['index.html', 'guide/viewer.html']) {
+      expect(read(file), file).toContain(`<meta property="og:image" content="${image}"`);
+      expect(read(file), file).toContain(`<meta name="twitter:image" content="${image}"`);
+      expect(read(file), file).toContain('<meta name="twitter:card" content="summary_large_image"');
+    }
+    expect(existsSync(join(out, 'social-preview.png'))).toBe(true);
+  });
+
   it('links to pages without `.html`, under the base, with the edit link into docs/', () => {
     const page = read('guide/viewer.html');
     expect(page).toContain(`href="${base}guide/getting-started"`);

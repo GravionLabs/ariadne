@@ -3,23 +3,29 @@ import { namingHint } from './messages';
 
 export type Severity = 'error' | 'warning' | 'info';
 
-/** Every rule has a stable code, so findings can be filtered, documented and tested. */
-export type RuleCode =
-  | 'no-initial-state'
-  | 'multiple-initial-states'
-  | 'unreachable-state'
-  | 'transition-into-initial'
-  | 'dead-end'
-  | 'ambiguous-event'
-  | 'missing-event'
-  | 'external-without-source'
-  | 'naming-command'
-  | 'naming-event'
-  | 'empty-routing-slip'
-  | 'duplicate-routing-slip'
-  | 'unhandled-slip-outcome'
-  | 'slip-outcome-elsewhere'
-  | 'duplicate-id';
+/**
+ * Every rule has a stable code, so findings can be filtered, documented and tested. The user guide
+ * lists them all (docs/guide/reading.md, "Lint rules"); validation.spec.ts keeps the two in step.
+ */
+export const RULE_CODES = [
+  'no-initial-state',
+  'multiple-initial-states',
+  'unreachable-state',
+  'transition-into-initial',
+  'dead-end',
+  'ambiguous-event',
+  'missing-event',
+  'external-without-source',
+  'naming-command',
+  'naming-event',
+  'empty-routing-slip',
+  'duplicate-routing-slip',
+  'unhandled-slip-outcome',
+  'slip-outcome-elsewhere',
+  'duplicate-id',
+] as const;
+
+export type RuleCode = (typeof RULE_CODES)[number];
 
 export interface Finding {
   severity: Severity;

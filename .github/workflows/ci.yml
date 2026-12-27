@@ -167,6 +167,13 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @ariadne/cli package ${{ steps.version.outputs.semver }}
       - run: pnpm --filter @ariadne/cli test:package
+      # The packed command runs on the lowest Node.js of its `engines`, not only on the one of the
+      # repository (docs/adr/0019-dependency-updates-and-supply-chain.md).
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - run: node apps/cli/scripts/test-package.mjs
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: cli-package
@@ -196,9 +203,29 @@ jobs:
   # Every merge to main that passes the checks is a release (GravionLabs/ci docker-package):
   # GitVersion gives the version, the image is published to GHCR with the tags latest, 1, 1.0 and
   # 1.0.0, and a GitHub release v1.0.0 is created with notes from the Conventional Commits.
+  # A pull request builds the image only when it changes what the image is made of, so the release proves that it
+  # builds and starts before anything is published.
+  image:
+    name: Image
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/container.yml # zizmor: ignore[self-repository] actionlint 1.7 does not know $/ yet
+
   release:
     name: Release
-    needs: [ci, format, generated-csharp, perf, vscode-extension, vsix, viewer-package, cli-package]
+    needs:
+      [
+        ci,
+        format,
+        generated-csharp,
+        perf,
+        vscode-extension,
+        vsix,
+        viewer-package,
+        cli-package,
+        image,
+      ]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     uses: GravionLabs/ci/.github/workflows/docker-package.yml@v1
     with:

@@ -2,7 +2,7 @@
 
 - Status: accepted
 - Date: 2026-10-04
-- Issues: #285, #310, #311, #312, #362, #522, #697
+- Issues: #285, #310, #311, #312, #362, #522, #697, #744
 - Amended: 2026-12-18 (#697): two grouped pull requests from the shared preset instead of the groups below, and the GitHub App "GravionLabs CI" instead of `RENOVATE_TOKEN`
 - Builds on: [ADR 0006](0006-typescript-monorepo.md), [ADR 0015](0015-versioning-and-releases.md)
 
@@ -36,10 +36,13 @@ tooling, types, github-actions) opened up to ten pull requests; packages that mu
 pull request, because there are only two.
 
 The configuration sets no `groupName` of its own: a later rule would split the preset's groups again. A version the
-repository must not take is held with `allowedVersions`:
+repository must not take is held with `allowedVersions`, or with `enabled: false` when no newer version at all may
+come in:
 
 - `@types/vscode <1.97.0`: never newer than `engines.vscode` (`^1.96.0`) of the `.vsix`; raise both by hand.
 - `typescript <6.1.0`: the peer range of Angular 22 (#521, below).
+- `node` 22 of the CLI (#744, below): no update of `engines.node` in `apps/cli/package.json`, nor of the
+  `node-version` of `actions/setup-node` in `ci.yml` (job `cli-package`); raise both by hand.
 
 `tree-sitter-c-sharp` and `web-tree-sitter` must stay compatible (the `.vsix` test checks their WebAssembly); the
 oxc tools are pinned exactly and the lint probe of `pnpm lint` shows a rule the Angular JS plugin no longer reports.
@@ -75,6 +78,12 @@ Renovate rules in `.github/renovate.json5` keep one update out until its reason 
 
 The Node.js holds of #521 (`@types/node` `<25`, the `node` Docker image `<23`) ended with the move to Node.js 26 (#476):
 `.nvmrc`, CI, both Dockerfiles, `@types/node` and `engines` are on 26.
+
+**The exception is the CLI (#744).** The `ariadne` command is installed on users' machines, so `engines.node` of
+`apps/cli/package.json` (and of the packed tarball) is `>=22`, the `target` of its esbuild bundle and the version the
+pages name. The job `cli-package` also installs and runs the tarball on Node 22: the types are those of Node 26, so only
+that run finds a newer API. `apps/cli/src/skill.spec.ts` fails when the versions differ. Developing the repository
+stays on Node 26.
 
 Node.js 26 images (`node:26-alpine`, `javascript-node:5-26-trixie`) do not bundle corepack, so `RUN corepack enable`
 failed (#531). Corepack stays the way pnpm is provided: both Dockerfiles run `npm install -g corepack@<exact version>`
@@ -138,7 +147,10 @@ The review of November 2026, with the repository public and npm, Marketplace and
   (VS Code extension packaging dev tooling, Microsoft proprietary license, not shipped) are exempt from the license
   check through `allow-dependencies-licenses`, by purl without version. The same applies to
   `@fontsource-variable/inter` (OFL-1.1), the font of the site theme `@gravionlabs/helix-starlight`
-  ([ADR 0033](0033-documentation-site-astro-starlight.md)).
+  ([ADR 0033](0033-documentation-site-astro-starlight.md)). `robust-predicates` is exempt too (#759): its own license
+  is the Unlicense, which is allowed, but the dependency graph reports `LicenseRef-scancode-public-domain AND
+  Unlicense`. It comes with `mermaid` (`d3` > `delaunator`), a dev dependency of `@ariadne/export` that only the parse
+  test of the Mermaid export uses, and is not shipped.
 - **Secret scanning and push protection are on**; **Dependabot alerts are on** as a second source next to
   `osvVulnerabilityAlerts`, **Dependabot security updates stay off** (Renovate opens those pull requests, two
   bots on one vulnerability would collide); **private vulnerability reporting is on** and `SECURITY.md` says how to

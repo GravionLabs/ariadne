@@ -22,3 +22,11 @@ public partial class TicketStateMachine
         EventActivityBinder<TicketState, TicketClosed> binder) =>
         binder.Publish(context => new TicketClosedNotice(context.Saga.CorrelationId));
 }
+
+// The messages.
+public record TicketOpened(Guid CorrelationId);
+public record TicketAssigned(Guid CorrelationId);
+public record TicketClosed(Guid CorrelationId);
+public record NotifyAgent(Guid CorrelationId);
+public record TicketClosedNotice(Guid CorrelationId);
+public record TicketResolved(Guid CorrelationId);

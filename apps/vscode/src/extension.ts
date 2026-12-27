@@ -1,4 +1,5 @@
 import * as vscode from 'vscode';
+import { showChangesCommand } from './changes-command';
 import { emptyDiagram, serializeDiagram } from '@ariadne/core';
 import { SagaCodeLensProvider } from './code-lens';
 import { readFileSync } from 'node:fs';
@@ -67,6 +68,9 @@ export function activate(context: vscode.ExtensionContext): AriadneApi {
     ),
     vscode.commands.registerCommand('ariadne.export', (uri?: vscode.Uri) =>
       exportMenu(uri instanceof vscode.Uri ? uri : undefined),
+    ),
+    vscode.commands.registerCommand('ariadne.showChanges', (uri?: vscode.Uri) =>
+      showChangesCommand(virtual, uri instanceof vscode.Uri ? uri : undefined),
     ),
     vscode.commands.registerCommand('ariadne.generateCsharp', (uri?: vscode.Uri) =>
       generateCsharpCommand(virtual, report.channel, uri),

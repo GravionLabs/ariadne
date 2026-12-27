@@ -16,7 +16,7 @@ describe.each(examples)('the example %s', (name) => {
     expect(validate(diagram).filter((f) => f.severity !== 'info')).toEqual([]);
   });
 
-  // Regenerate with: ariadne generate docs/examples/<name>.saga.yaml -o samples/generated/<name>
+  // Regenerate with: ariadne generate docs/examples/<name>.saga.yaml -o samples/generated/<name> --force
   it('has up-to-date C# in samples/generated', () => {
     const dir = join(root, 'samples/generated', name);
     const { files } = generateSaga(diagram);

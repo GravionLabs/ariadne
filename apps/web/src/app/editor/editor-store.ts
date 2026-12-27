@@ -8,8 +8,8 @@ interface EditorState {
   edgeIds: string[];
   /** Set when the next layout should be fitted into view (new file, layout option change). */
   fitPending: boolean;
-  /** Node to select in f-flow once the layout has placed it. */
-  pendingSelect: string | null;
+  /** What to select in f-flow once the layout has placed it. */
+  pendingSelect: { nodeIds: string[]; edgeIds: string[] } | null;
   /** States and transitions to emphasise (a message of the catalog, a step of the walkthrough). */
   highlight: { nodeIds: string[]; edgeIds: string[] } | null;
   /** The state name or transition event being edited in place on the canvas. */
@@ -117,7 +117,16 @@ export const EditorStore = signalStore(
 
     /** Selects a node that may not be on the canvas yet: f-flow gets it after the next layout. */
     selectNode(id: string): void {
-      patchState(store, { nodeIds: [id], edgeIds: [], pendingSelect: id });
+      patchState(store, {
+        nodeIds: [id],
+        edgeIds: [],
+        pendingSelect: { nodeIds: [id], edgeIds: [] },
+      });
+    },
+
+    /** Like `selectNode`, for several states and transitions at once (a paste). */
+    selectElements(nodeIds: string[], edgeIds: string[]): void {
+      patchState(store, { nodeIds, edgeIds, pendingSelect: { nodeIds, edgeIds } });
     },
 
     requestFit(): void {
@@ -125,7 +134,7 @@ export const EditorStore = signalStore(
     },
 
     /** What the canvas has to do after the layout, now done: returns it and clears it. */
-    takePending(): { fit: boolean; select: string | null } {
+    takePending(): { fit: boolean; select: EditorState['pendingSelect'] } {
       const pending = { fit: store.fitPending(), select: store.pendingSelect() };
       patchState(store, { fitPending: false, pendingSelect: null });
       return pending;

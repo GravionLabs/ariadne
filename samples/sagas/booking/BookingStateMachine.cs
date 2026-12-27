@@ -56,3 +56,10 @@ public class BookingStateMachine : MassTransitStateMachine<BookingState>
                 .Finalize());
     }
 }
+
+// The messages.
+public record BookingRequested(Guid BookingId);
+public record PaymentReceived(Guid BookingId);
+public record CancelRequested(Guid BookingId);
+public record TripStarted(Guid BookingId);
+public record Abort(Guid CorrelationId);

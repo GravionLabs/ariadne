@@ -11,7 +11,7 @@ GitHub renders it in READMEs and wikis.
 
 ## Decision
 
-`diagramToMermaid()` (`src/app/export/diagram-mermaid.ts`) writes:
+`diagramToMermaid()` (`packages/export/src/mermaid.ts`) writes:
 
 - `direction TB` / `LR` from the diagram.
 - The initial state as `[*] --> First`.
@@ -26,7 +26,8 @@ GitHub renders it in READMEs and wikis.
   they run on entering it. Events from outside are marked `(from Shop API)`.
 - Compensation transitions are labelled `compensate: …`; states that have a compensation are in the
   `compensation` class (amber, as in the editor).
-- `"` and `;` in names and labels become `#quot;` and `#59;`.
+- `"`, `;` and `:` in names, labels and notes become `#quot;`, `#59;` and `#58;`: a note ends at a colon,
+  and the whole diagram is then not drawn (#759).
 
 The top bar has one **Export** menu (SVG, PNG, Copy Mermaid, Mermaid, Mermaid in Markdown) instead of a button per format. Mermaid is copied to the clipboard or saved as `.mmd` or `.md` (a fenced block), through
 `FileStorage.exportFile()`.
@@ -34,4 +35,5 @@ The top bar has one **Export** menu (SVG, PNG, Copy Mermaid, Mermaid, Mermaid in
 ## Consequences
 
 - Mermaid has no styling for individual transitions, so the compensation marker is the label text.
-- Output is checked in a snapshot test and was parsed with Mermaid's own parser.
+- Output is checked in a snapshot test, and every sample's export is parsed with Mermaid's own parser
+  (`packages/export/src/mermaid-parse.spec.ts`).

@@ -1,9 +1,10 @@
 import orderSaga from '../../../docs/examples/order.saga.yaml?raw';
 import travelBooking from '../../../docs/examples/travel-booking.saga.yaml?raw';
+import reading from '../../../docs/guide/reading.md?raw';
 import { describe, expect, it } from 'vitest';
 import { Diagram, DiagramEdge, DiagramNode } from './diagram';
 import { parseDiagram } from './diagram-yaml';
-import { Finding, RuleCode, findingsByElement, validate, worst } from './validation';
+import { Finding, RULE_CODES, RuleCode, findingsByElement, validate, worst } from './validation';
 
 const node = (id: string, type: DiagramNode['type'] = 'state', extra: Partial<DiagramNode> = {}) =>
   ({ id, type, name: id, ...extra }) as DiagramNode;
@@ -208,6 +209,13 @@ describe('validate', () => {
       expect(codes(validate(timed))).not.toContain('external-without-source');
     });
 
+    it('does not ask for a source of a further response of a request', () => {
+      const d = clean();
+      d.nodes[1] = node('a', 'state', { requests: [{ name: 'CheckStock' }] });
+      d.edges[1] = edge('e2', 'a', 'end', { event: 'CheckStock.Completed2' });
+      expect(codes(validate(d))).not.toContain('external-without-source');
+    });
+
     it('does not ask for a source of an event the saga publishes itself', () => {
       const d = clean();
       d.nodes[1] = node('a', 'state', { activities: [{ kind: 'event', name: 'OrderShipped' }] });
@@ -352,5 +360,51 @@ describe('routing slips (ADR 0023)', () => {
     expect(
       only(validate(d), 'slip-outcome-elsewhere').map((f) => [f.elementId, f.message]),
     ).toEqual([['e4', '“b” reacts to Fulfil.Completed, but it does not start that routing slip.']]);
+  });
+});
+
+describe('the list of lint rules in the user guide', () => {
+  const section = reading.split('\n### Lint rules\n')[1]?.split(/\n##+ /)[0] ?? '';
+  const rows = [...section.matchAll(/^\| `([^`]+)`\s*\|\s*(\w+)\s*\|/gm)].map((m) => ({
+    code: String(m[1]),
+    severity: m[2],
+  }));
+
+  it('names every rule once, and no rule that does not exist', () => {
+    expect(rows.map((r) => r.code).sort()).toEqual([...RULE_CODES].sort());
+  });
+
+  it('gives each rule the severity it is reported with', () => {
+    // One diagram that breaks every rule.
+    const slip = (name: string, activities = [{ name: 'Pack' }]) => ({ name, activities });
+    const broken = saga(
+      [
+        node('start', 'start'),
+        node('second', 'start'),
+        node('a', 'state', {
+          routingSlips: [slip('Fulfil'), slip('Fulfil', [])],
+          activities: [{ kind: 'command', name: 'Charged' }],
+        }),
+        node('b'),
+        node('b'),
+        node('lost'),
+      ],
+      [
+        edge('e1', 'start', 'a'),
+        edge('e2', 'a', 'start', { event: 'Cancel' }),
+        edge('e3', 'a', 'b'),
+        edge('e4', 'b', 'a', { event: 'Fulfil.Completed' }),
+      ],
+    );
+    broken.edges.push(edge('e5', 'a', 'b', { event: 'Cancel' }));
+    const reported = [
+      ...validate(broken),
+      ...validate(saga([node('a')], [])), // no initial state at all
+    ];
+    const severities = new Map(reported.map((f) => [f.code, f.severity]));
+    expect([...severities.keys()].sort()).toEqual([...RULE_CODES].sort());
+    for (const { code, severity } of rows) {
+      expect(severity, code).toBe(severities.get(code as RuleCode));
+    }
   });
 });

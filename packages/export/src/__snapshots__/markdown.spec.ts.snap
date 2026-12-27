@@ -20,7 +20,7 @@ stateDiagram-v2
   Reserving_stock --> Charging_payment : StockReserved / Send ChargePayment, Publish PaymentRequested
   Charging_payment --> Completed : PaymentCharged
   Charging_payment --> Cancelled : PaymentFailed
-  Charging_payment --> Reserving_stock : compensate: Undo / Send ReserveStock
+  Charging_payment --> Reserving_stock : compensate#58; Undo / Send ReserveStock
   Completed --> [*]
   Cancelled --> [*]
   classDef compensation fill:#fef3c7,stroke:#f59e0b,color:#92400e

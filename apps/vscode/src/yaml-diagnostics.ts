@@ -5,6 +5,7 @@ import {
   type Diagram,
   type Finding,
   diagramSizeProblem,
+  elementLocator,
 } from '@ariadne/core';
 import { LineCounter, isMap, isScalar, isSeq, parseDocument, type Document, type Node } from 'yaml';
 
@@ -100,12 +101,13 @@ export function checkDiagramText(text: string): Problem[] {
     ];
   }
 
+  const locate = elementLocator(text);
   for (const finding of validate(diagram)) {
     problems.push({
       severity: finding.severity,
       message: finding.message,
       code: finding.code,
-      range: findingRange(doc, finding, rangeOf, whole),
+      range: findingRange(doc, finding, locate, rangeOf, whole),
     });
   }
   return problems;
@@ -166,10 +168,11 @@ function errorRange(
   return whole();
 }
 
-/** The place of a finding: the name of its state, the event (else the id) of its transition. */
+/** The place of a finding: that of its state or transition, else the key `nodes:`. */
 function findingRange(
   doc: Document.Parsed,
   finding: Finding,
+  locate: ReturnType<typeof elementLocator>,
   rangeOf: RangeOf,
   whole: () => ProblemRange,
 ): ProblemRange {
@@ -180,18 +183,13 @@ function findingRange(
       : undefined;
     return pair && isScalar(pair.key) ? rangeOf(pair.key as Node) : whole();
   }
-  for (const [list, preferred] of [
-    ['nodes', 'name'],
-    ['edges', 'event'],
-  ] as const) {
-    const seq = doc.get(list, true);
-    if (!isSeq(seq)) continue;
-    for (const item of seq.items) {
-      if (!isMap(item) || item.get('id') !== finding.elementId) continue;
-      return rangeOf(
-        ((item.get(preferred, true) ?? item.get('id', true)) as Node | undefined) ?? (item as Node),
-      );
-    }
-  }
-  return whole();
+  const at = locate(finding.elementId);
+  return at
+    ? {
+        line: at.line - 1,
+        character: at.column - 1,
+        endLine: at.endLine - 1,
+        endCharacter: at.endColumn - 1,
+      }
+    : whole();
 }

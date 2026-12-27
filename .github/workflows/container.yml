@@ -1,21 +1,27 @@
 name: Container
 
-# The release publishes the image (see `release` in ci.yml). A pull request that touches the image or
-# what goes into it only has to prove that the image builds and starts.
+# Builds the image and starts it: for a pull request that changes what the image is made of, for the label
+# `build:containers` (container-label.yml), and in every release before the image is published (`image` in ci.yml).
+# A change of the source alone does not build it: the other checks build the app and the server.
 on:
+  workflow_call:
   pull_request:
     branches: [main, 'release/**']
     paths:
       - Dockerfile
       - .dockerignore
       - compose.yaml
-      - apps/**
-      - packages/**
-      - docs/examples/**
-      - samples/sagas/**
-      - samples/library/**
       - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+      - tsconfig.base.json
+      - '**/package.json'
       - .github/workflows/container.yml
+
+# A newer push ends the older run of the same pull request. The label has the ref of the pull request too, so its name
+# keeps the two apart. A release has a group of its own.
+concurrency:
+  group: container-${{ github.event_name == 'pull_request' && format('{0}-{1}', github.ref, github.event.label.name) || github.run_id }}
+  cancel-in-progress: true
 
 permissions:
   contents: read

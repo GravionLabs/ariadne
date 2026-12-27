@@ -50,9 +50,16 @@ function stateIds(nodes: readonly DiagramNode[]): Map<string, string> {
   return ids;
 }
 
-/** Text in a label or a quoted name: `"` and `;` would end it, line breaks would split it. `;` goes first: `#quot;` has one. */
+/**
+ * Text in a label, a note or a quoted name: `"` and `;` would end it, a note ends at a colon (#759),
+ * line breaks would split it. Mermaid draws the entities as the characters. `;` goes first: the other
+ * entities have one.
+ */
 const text = (s: string): string =>
-  replaceLineBreaks(s.replace(/;/g, '#59;').replace(/"/g, '#quot;'), ' ').trim();
+  replaceLineBreaks(
+    s.replace(/;/g, '#59;').replace(/"/g, '#quot;').replace(/:/g, '#58;'),
+    ' ',
+  ).trim();
 
 /** Text for `accTitle` and `accDescr`, which run to the end of the line: no line breaks, and `%%` would start a comment. */
 const accessible = (s: string): string => replaceLineBreaks(s, ' ').replace(/%%/g, '% %').trim();

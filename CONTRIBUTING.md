@@ -2,7 +2,9 @@
 
 Ariadne is a saga diagram editor (Angular + Foblex f-flow), a VS Code extension and a command line,
 all working on `*.saga.yaml` files. It documents sagas; it never runs them. [`AGENTS.md`](AGENTS.md)
-is the short version of the rules below, for coding agents.
+is the short version of the rules below, for coding agents;
+what only some tasks need is in `docs/agents-md-refs/`, and `scripts/agents-md.spec.mjs` keeps each of
+these files within 8,000 characters.
 
 ## Setup
 
@@ -67,7 +69,8 @@ One package: `pnpm --filter <name> <script>`, e.g. `pnpm --filter @ariadne/core 
 
 ## Tests
 
-Every change comes with tests, and the suite is green before every commit.
+Every change comes with tests, and the tests of what you changed are green before every commit. CI runs
+the whole suite on the pull request.
 
 - **Unit tests:** Vitest in the packages, the server, the CLI and the extension; the Angular apps
   (`apps/web`, `apps/viewer-demo`) run `ng test`. `pnpm test` runs them all.
@@ -76,10 +79,11 @@ Every change comes with tests, and the suite is green before every commit.
   never for time; see "Flaky tests" in `apps/vscode/DEVELOPING.md`.
 - **Viewer package test:** `pnpm --filter @ariadne/viewer test:package` packs the viewer and uses it
   from a clean project.
-- **Generated C# compiles:** `pnpm --filter @ariadne/cli build && scripts/compile-generated.sh`
-  needs the .NET 10 SDK (the `generated-csharp` job in
+- **C# compiles:** `pnpm --filter @ariadne/cli build && scripts/compile-generated.sh` compiles the
+  generated C# and the hand-written sample sagas (`samples/sagas`, `samples/library`) against
+  MassTransit. It needs the .NET 10 SDK (the `generated-csharp` job in
   [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs it; you only need it when you change
-  the generator).
+  the generator or a sample).
 
 ## The images of the user guide
 
@@ -122,6 +126,10 @@ Every issue and pull request is also an item of the project board; set its **Lev
   `release/next`, merged with a merge commit by a maintainer, or a hotfix
   ([ADR 0027](docs/adr/0027-release-branch.md)). The issue closes when its pull request is merged
   into `release/next`.
+- After a hotfix, and after any other merge into `main` such as a Renovate pull request, merge
+  `main` back into `release/next` with a merge commit. The job `main-ahead` of the `Release branch`
+  workflow checks it (`scripts/main-ahead.mjs`): it lists the commits `release/next` lacks in one
+  comment on the release pull request, and fails no check.
 - Do not stack PRs on other feature branches. A PR merged into a branch that is then squash-merged
   is lost (this happened to #332 and #336). Wait for the parent to merge, then open the next PR from
   `release/next`. The `PR base` check fails otherwise.
@@ -130,7 +138,8 @@ Every issue and pull request is also an item of the project board; set its **Lev
 
 An architectural change gets an ADR in `docs/adr/NNNN-title.md`, in the format of the existing ones
 (status, date, issues, context, decision, consequences). Examples of what counts: a new package, a
-new dependency that shapes the code, a change to the file format or to a protocol.
+new dependency that shapes the code, a change to the file format or to a protocol. `NNNN` is the next free number;
+`scripts/adr-numbers.spec.mjs` fails when two records share one.
 
 The `PR checks` workflow enforces part of this: a pull request that changes one of the paths listed
 under `governance.adrPaths` in `.agents/config.json`, or that closes an issue labelled

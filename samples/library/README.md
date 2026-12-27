@@ -1,8 +1,9 @@
 # Sample library
 
 Sagas as a team would write them: hand-written MassTransit 8 C#, the diagram Ariadne reads from it, the C#
-Ariadne generates from that diagram, and a documentation page. Each sample is checked from end to end by
-`packages/masstransit/src/library.spec.ts` and compiled against MassTransit by `scripts/compile-generated.sh`.
+Ariadne generates from that diagram, a documentation page and an SVG image. Each sample is checked from end to
+end by `packages/masstransit/src/library.spec.ts` and compiled against MassTransit by
+`scripts/compile-generated.sh`.
 
 | Sample                                               | Domain   | What it shows                                                                                                 |
 | ---------------------------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------- |
@@ -22,10 +23,11 @@ Ariadne generates from that diagram, and a documentation page. Each sample is ch
 | `<name>.saga.yaml` | The diagram the importer reads from that C#                                         |
 | `generated/`       | The C# the generator writes for that diagram                                        |
 | `<name>.docs.md`   | The Markdown page of the diagram (`ariadne export --format md`)                     |
+| `<name>.svg`       | The SVG image of the diagram (`ariadne export --format svg`)                        |
 
 ## Change a sample
 
-Edit the hand-written C#, then rewrite the three derived files from it:
+Edit the hand-written C#, then rewrite everything derived from it (every file in the table below `*.cs`):
 
 ```sh
 pnpm --filter @ariadne/cli build

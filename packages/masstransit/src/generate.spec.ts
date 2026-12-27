@@ -146,6 +146,38 @@ describe('generateSaga', () => {
       'Nobody.Completed is the answer of a request no state makes: not generated.',
     ]);
   });
+
+  it('does not write a further response of a request, says so once, and writes the rest', () => {
+    const d: Diagram = {
+      direction: 'top-bottom',
+      nodes: [
+        { id: 'a', type: 'start', name: 'Initial' },
+        { id: 's', type: 'state', name: 'Checking', requests: [{ name: 'Ask' }] },
+        { id: 't', type: 'state', name: 'Waiting', ignores: ['Ask.Completed2', 'Stop'] },
+        { id: 'j', type: 'join', name: 'Ready' },
+        { id: 'z', type: 'end', name: 'Final' },
+      ],
+      edges: [
+        { id: '1', source: 'a', target: 's', kind: 'forward', event: 'Start' },
+        { id: '2', source: 's', target: 't', kind: 'forward', event: 'Ask.Completed' },
+        { id: '3', source: 's', target: 't', kind: 'forward', event: 'Ask.Completed2' },
+        { id: '4', source: 't', target: 'z', kind: 'forward', event: 'Ask.Completed2' },
+        { id: '5', source: 's', target: 'j', kind: 'forward', event: 'Ask.Completed3' },
+        { id: '6', source: 's', target: 'j', kind: 'forward', event: 'Next' },
+        { id: '7', source: 'j', target: 'z', kind: 'forward' },
+      ],
+    };
+    const { files, warnings } = generateSaga(d);
+    expect(warnings).toEqual([
+      'Ask.Completed2 is a further response of a request: it is not generated.',
+      'Ask.Completed3 is a further response of a request: it is not generated.',
+    ]);
+    const code = files[0].content;
+    expect(code).toContain('When(Ask.Completed)');
+    expect(code).toContain('Ignore(Stop)');
+    expect(code).toContain('CompositeEvent(() => Ready, x => x.ReadyStatus, Next);');
+    expect(files.map((f) => f.content).join()).not.toMatch(/Completed[23]/);
+  });
 });
 
 describe('the name of the class', () => {

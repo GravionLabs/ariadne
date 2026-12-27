@@ -36,6 +36,9 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
       { keys: 'Ctrl+Z', does: 'Undo' },
       { keys: 'Ctrl+Shift+Z, Ctrl+Y', does: 'Redo' },
       { keys: 'Delete', does: 'Remove the selection' },
+      { keys: 'Ctrl+C', does: 'Copy the selected states and the transitions between them' },
+      { keys: 'Ctrl+V', does: 'Paste the copied states, also into the diagram of another tab' },
+      { keys: 'Ctrl+D', does: 'Duplicate the selected states and the transitions between them' },
     ],
   },
   {
@@ -53,6 +56,11 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
       { keys: 'Home, End', does: 'First or last state' },
       { keys: 'Ctrl+A', does: 'Select everything' },
       { keys: 'Esc', does: 'Clear the selection' },
+      { keys: 'Ctrl+F', does: 'Find a state, transition or message by its text' },
+      {
+        keys: 'Enter in the search field',
+        does: 'Select the next hit and bring it into view; with Shift the previous one. Esc closes the search',
+      },
       { keys: '+, -, 0', does: 'Zoom in, out, reset' },
     ],
   },

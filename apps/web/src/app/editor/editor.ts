@@ -34,6 +34,7 @@ import { DiagramStore } from '../model/diagram-store';
 import { DiagramDocument } from '../storage/diagram-document';
 import { ToolbarSlot } from '../toolbar-slot';
 import { ADD_POSITIONS, AddStepButton, NewStep } from './add-step-button';
+import { DiagramClipboard } from './diagram-clipboard';
 import { DiagramDetails } from './diagram-details';
 import { DiagramLayout } from './diagram-layout';
 import { DocumentView, Viewport } from './document-view';
@@ -53,6 +54,7 @@ import { CatalogPanel } from './catalog-panel';
 import { GenerateDialog } from './generate-dialog';
 import { ShortcutsDialog } from './shortcuts-dialog';
 import { ProblemsMenu } from './problems-menu';
+import { SearchField } from './search-field';
 import { SourcePanel } from './source-panel';
 import { NodeCard } from './node-card';
 import { APPEND_TYPES, DECISION, NODE_TYPES } from './node-types';
@@ -61,6 +63,7 @@ import {
   backEdgeIds,
   DiagramEdge,
   DiagramNode,
+  edits,
   eventKindOf,
   eventLabel,
   Finding,
@@ -82,9 +85,9 @@ import { isTextEntry } from './text-entry';
 
 const FIT_PADDING = { x: 80, y: 80 };
 
-/** What floats over the canvas: the panel on the left, the inspector and the minimap. */
+/** What floats over the canvas: the panel on the left, the inspector, the search and the minimap. */
 const OBSCURING =
-  'app-catalog-panel, app-walkthrough-panel, app-path-panel, app-inspector, f-minimap';
+  'app-catalog-panel, app-walkthrough-panel, app-path-panel, app-inspector, app-search-field, f-minimap';
 
 @Component({
   imports: [
@@ -106,6 +109,7 @@ const OBSCURING =
     ShortcutsDialog,
     NodeCard,
     ProblemsMenu,
+    SearchField,
     SourcePanel,
     StatePrompt,
     TransitionLabel,
@@ -130,6 +134,7 @@ export class Editor {
   protected readonly walk = inject(WalkthroughStore);
   protected readonly path = inject(PathStore);
   private readonly view = inject(DocumentView);
+  private readonly clipboard = inject(DiagramClipboard);
   /** Walking through the saga or looking at a path: the diagram is read-only. */
   protected readonly walking = computed(() => this.walk.active() || this.path.active());
   protected readonly shortcutsDialog = viewChild.required(ShortcutsDialog);
@@ -251,9 +256,9 @@ ull for a first show (fit). */
         const { fit, select } = this.ui.takePending();
         if (fit) this.fitToScreen();
         if (select) {
-          this.flow()?.select([select], [], false);
-          // Keep the node being worked on in view as the graph grows.
-          if (!fit) this.canvas()?.centerGroupOrNode(select, !prefersReducedMotion());
+          this.flow()?.select(select.nodeIds, select.edgeIds, false);
+          // Keep the node being worked on (the first of a paste) in view as the graph grows.
+          if (!fit) this.canvas()?.centerGroupOrNode(select.nodeIds[0], !prefersReducedMotion());
         }
       });
       onCleanup(() => clearTimeout(timer));
@@ -565,7 +570,39 @@ ull for a first show (fit). */
     if (!inside || covered) this.canvas()?.centerGroupOrNode(id, !prefersReducedMotion());
   }
 
+  /** The search over the diagram; its text and position are gone when it closes. */
+  protected readonly searchOpen = signal(false);
+  private readonly searchField = viewChild(SearchField);
+
+  /** Opens the search, or puts the keyboard back into the open one. */
+  protected openSearch(): void {
+    if (this.sync.invalid()) return;
+    this.searchOpen.set(true);
+    this.searchField()?.focus();
+  }
+
+  protected closeSearch(): void {
+    this.searchOpen.set(false);
+    this.focusDiagram();
+  }
+
+  /**
+   * `Ctrl+F` (`Cmd+F`) opens the search instead of the browser's, which neither selects nor reveals
+   * a state. In a text field (the Source panel has its own search) and in a dialog it does not.
+   */
+  private onFind(event: KeyboardEvent): boolean {
+    if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return false;
+    if (event.key?.toLowerCase() !== 'f' || event.defaultPrevented) return false;
+    if (isTextEntry(event.target) || document.querySelector('dialog[open]')) return false;
+    this.openSearch();
+    return true;
+  }
+
   protected onKeydown(event: KeyboardEvent): void {
+    if (this.onFind(event)) {
+      event.preventDefault();
+      return;
+    }
     if (event.key === 'F2') {
       this.onRename(event);
       return;
@@ -577,7 +614,7 @@ ull for a first show (fit). */
       event.preventDefault();
       return;
     }
-    if (this.onShortcut(event)) {
+    if (this.onShortcut(event) || this.onClipboard(event)) {
       event.preventDefault();
       return;
     }
@@ -590,6 +627,41 @@ ull for a first show (fit). */
     else if ((key === 'z' && event.shiftKey) || key === 'y') this.store.redo();
     else return;
     event.preventDefault();
+  }
+
+  /**
+   * `Ctrl+C`, `Ctrl+V` and `Ctrl+D` (`Cmd`) on the states. Returns whether the key was taken: in
+   * a text field, in a dialog, with text selected on the page or with nothing to do, the browser
+   * keeps it.
+   */
+  private onClipboard(event: KeyboardEvent): boolean {
+    if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return false;
+    const key = event.key?.toLowerCase();
+    if (key !== 'c' && key !== 'v' && key !== 'd') return false;
+    if (event.defaultPrevented || isTextEntry(event.target) || this.keyboardAdd()) return false;
+    if (document.querySelector('dialog[open]') || this.sync.invalid()) return false;
+    const selected = () => edits.copyElements(this.store.diagram(), this.ui.selection().nodeIds);
+    if (key === 'c') {
+      // Copying only reads, so it works while walking through too.
+      const fragment = window.getSelection()?.toString() ? null : selected();
+      if (!fragment) return false;
+      this.clipboard.content = fragment;
+      return true;
+    }
+    if (this.walking()) return false;
+    const fragment = key === 'v' ? this.clipboard.content : selected();
+    if (!fragment) return false;
+    // A held key would add a copy with every repeat; the bookmark dialog stays away all the same.
+    if (!event.repeat) this.paste(fragment);
+    return true;
+  }
+
+  /** Adds copied states and selects what was added. */
+  private paste(fragment: edits.Fragment): void {
+    const pasted = this.store.paste(fragment);
+    if (!pasted) return;
+    this.flow()?.clearSelection();
+    this.ui.selectElements(pasted.nodeIds, pasted.edgeIds);
   }
 
   /** `F2` on the selected state or transition: edit its name or event in place. */

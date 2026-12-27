@@ -40,6 +40,11 @@ and in the VS Code extension.
    - **Namespaces** (#618): partial classes are merged across the given files, in any order, within one
      namespace; the same class name in another namespace is another class and another saga, written to
      `Namespace.Class.saga.yaml`. A base class is looked up in the class's own namespace first.
+   - **Nested classes** (#762) are read at any depth, as state machines, base classes and extension method classes.
+     The same name in another outer class is another class (`Namespace.Outer.Class.saga.yaml` when the namespace
+     does not tell them apart). A nested base class is meant only from inside its outer class or by its qualified
+     name, so that a nested class never stands in for an external base of the same name elsewhere. Extension
+     methods that fit equally: those around the saga, then those of top-level classes.
    - `State` and `Event<T>` properties and fields; `InstanceState(x => x.Prop)`; the correlation written
      in `Event(() => E, x => x.CorrelateById(…) / CorrelateBy(…))`, kept as that call's text.
    - In the constructor: `Initially`, `During(s1, s2, …)`, `DuringAny`, `WhenEnter(S, b => …)`, also
@@ -47,7 +52,8 @@ and in the VS Code extension.
      followed by `TransitionTo(S)` or `Finalize()`; a handler without either is a transition to itself.
      `Ignore(E)` becomes an ignored event of the state.
    - `If`/`IfElse`: a transition per branch, each with its guard. `Request` with its answers
-     `Name.Completed`, `.Faulted` and `.TimeoutExpired`; `Schedule`/`Unschedule` with `Name.Received`
+     `Name.Completed`, `.Faulted` and `.TimeoutExpired` (and `.Completed2`/`.Completed3` of a request with
+     several response types, #763); `Schedule`/`Unschedule` with `Name.Received` or `Name.AnyReceived`
      (timers); `CompositeEvent` (a join, #141); a routing slip built with `RoutingSlipBuilder` in
      `Then`/`ThenAsync` and Courier's `RoutingSlipCompleted`/`RoutingSlipFaulted` (ADR 0023).
    - `Send`/`SendAsync` become `command:` and `Publish`/`PublishAsync` `event:` activities of the state the
@@ -57,8 +63,9 @@ and in the VS Code extension.
    - **Helper methods** of the class and its bases are followed, also ones the constructor calls as a
      statement: a helper that returns a handler, one that wraps one (`Notify(When(E))`) and one given a
      state or event as a parameter; default parameter values are used. **Extension methods** (#625), static
-     methods of static classes whose first parameter has `this`, are followed the same way, the receiver
-     standing for that parameter; overloads are told apart by the number of arguments. **Six levels deep**
+     methods of static classes whose first parameter has `this`, and the methods of their C# 14
+     `extension(Type receiver) { … }` blocks (#748), are followed the same way, the receiver standing for
+     that parameter; overloads are told apart by the number of arguments. **Six levels deep**
      at most; a deeper call is a warning.
 3. **What becomes a warning, with its file and line**: code that runs in `Then`, `Catch` and the like (said
    once per saga), except a routing slip; `Fault`, `OnUnhandledEvent`, `Switch`, `WhenLeave`, `WhenEnterAny`,
@@ -80,7 +87,7 @@ and in the VS Code extension.
    so importing again diffs cleanly. State names are the property names, as written in the code
    (`ReservingStock`); a state machine's name is its class name without `StateMachine`.
 6. **Shipping the grammar.** The WebAssembly is loaded only when a C# file is about to be read:
-   - the grammar is 5.35 MB (317 kB gzipped) and the tree-sitter runtime 210 kB (83 kB gzipped);
+   - the grammar is 5.4 MB (329 kB gzipped) and the tree-sitter runtime 210 kB (83 kB gzipped);
    - `createCSharpParser({ grammar, runtime })` takes a URL, a path or bytes for each; the web app serves
      both as assets and loads them on first use, Node (`@ariadne/masstransit/node`, used by tests, the CLI
      and the extension) reads them from the installed packages;
@@ -99,7 +106,7 @@ helper methods, a generic base class in another file, extension methods with ove
   32 and 64 ms;
 - in the web app, in Chrome (dev server), the first import loads runtime and grammar from the app's own
   `wasm/` folder and reads a small saga in 83 ms; loading is the same as in Node, only the files come over
-  HTTP. The grammar (5.35 MB, 317 kB gzipped) and the runtime are separate files, fetched on the first
+  HTTP. The grammar (5.4 MB, 329 kB gzipped) and the runtime are separate files, fetched on the first
   import only; the initial bundle grows by about 20 kB.
 
 ## Consequences

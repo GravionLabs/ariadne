@@ -1,0 +1,17 @@
+name: Container on request
+
+# The label `build:containers` on a pull request builds and starts the image once, for its present head. A later push
+# does not repeat it; removing the label and setting it again does. A workflow of its own, because the `paths` of
+# container.yml would hold back the event of the label too.
+on:
+  pull_request:
+    types: [labeled]
+
+permissions:
+  contents: read
+
+jobs:
+  image:
+    name: On request
+    if: github.event.label.name == 'build:containers'
+    uses: ./.github/workflows/container.yml # zizmor: ignore[self-repository] actionlint 1.7 does not know $/ yet

@@ -10,7 +10,19 @@ their repository, and importing C# happens in the browser, so source code never 
 docker run -d --name ariadne -p 8080:8080 ghcr.io/gravionlabs/ariadne:latest
 ```
 
-Open <http://localhost:8080>. The image is tagged with the version (`1.0.0`, `1.0`) and `latest`.
+Open <http://localhost:8080>.
+
+Each [release](https://github.com/GravionLabs/ariadne/releases) publishes the image under four kinds of tags. The
+tag is the version without the leading `v` of the release's name. Choose by how much may change when you pull again:
+
+| Tag                       | Points to                      | Pin it                                                              |
+| ------------------------- | ------------------------------ | ------------------------------------------------------------------- |
+| `latest`                  | The newest release             | to try Ariadne or follow every release, including a new major one.  |
+| `<major>`                 | The newest release of a major  | to get new features and fixes, but no breaking change.              |
+| `<major>.<minor>`         | The newest release of a minor  | to get fixes only. It stops moving when the next minor is released. |
+| `<major>.<minor>.<patch>` | One release (the full version) | to stay on exactly this release and update by hand.                 |
+
+The command above and `compose.yaml` use `latest`; to pin, replace it with another tag.
 
 With Docker Compose, use [`compose.yaml`](../compose.yaml) from this repository:
 
@@ -66,8 +78,11 @@ docker build -t ariadne .
 ```
 
 The image is published when a change is merged to `main` and the checks pass (see
-[releases](../docs/adr/0015-versioning-and-releases.md)); a pull request that changes the image or what goes into it
-builds the image and checks `/health`.
+[releases](../docs/adr/0015-versioning-and-releases.md)); the release builds the image and
+checks `/health` before it publishes. A pull request does so only when it changes the `Dockerfile`, `.dockerignore`,
+`compose.yaml`, a `package.json`, the lockfile or another file of the workspace that the image installs from. For any
+other pull request, the label `build:containers` builds it once, for the present head; to repeat it after a push,
+remove the label and set it again.
 
 ## Static hosting
 

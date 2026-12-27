@@ -48,3 +48,11 @@ public class ShipmentStateMachine : MassTransitStateMachine<ShipmentState>
         SetCompletedWhenFinalized();
     }
 }
+
+// The messages.
+public record ShipmentRequested(Guid CorrelationId);
+public record ParcelPacked(Guid CorrelationId);
+public record ParcelDelivered(Guid CorrelationId);
+public record PrintLabel(Guid CorrelationId);
+public record ParcelBeingPacked(Guid CorrelationId);
+public record ParcelDispatched(Guid CorrelationId);

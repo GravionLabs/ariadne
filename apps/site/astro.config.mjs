@@ -18,6 +18,9 @@ const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
 const base = process.env['SITE_BASE'] ?? '/';
 const prefix = base.replace(/\/$/, '');
 const readme = readFileSync(new URL('../../docs/guide/README.md', import.meta.url), 'utf8');
+// The picture of a shared link (`.github/social-preview.png`, an asset of `siteAssets`); crawlers
+// take an absolute address only.
+const SOCIAL_IMAGE = `https://gravionlabs.github.io${prefix}/social-preview.png`;
 
 /**
  * Not checked: the editor and the viewer demos are added next to the site after the build, and the
@@ -44,6 +47,11 @@ export default defineConfig({
       description:
         'Diagrams for MassTransit saga state machines: build a saga as a picture, keep it in git as a small YAML file, import and generate C#.',
       favicon: '/logo.svg',
+      // Starlight writes `twitter:card` (`summary_large_image`) by itself, but names no picture.
+      head: [
+        { tag: 'meta', attrs: { property: 'og:image', content: SOCIAL_IMAGE } },
+        { tag: 'meta', attrs: { name: 'twitter:image', content: SOCIAL_IMAGE } },
+      ],
       social: [{ icon: 'github', label: 'GitHub', href: REPO_URL }],
       // Resolved against the path of a page from this folder (`../../docs/…`).
       editLink: { baseUrl: `${REPO_URL}/edit/main/apps/site/` },

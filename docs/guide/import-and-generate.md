@@ -3,6 +3,15 @@
 Ariadne converts in both directions and can check that the two still agree. Everything runs in your browser (or on
 your machine, for the command line): source code is never sent anywhere.
 
+## MassTransit versions
+
+- **Generate:** the code targets MassTransit 8.x. CI generates C# from the sample diagrams and compiles it against the
+  newest 8.x.
+- **Import:** the importer reads the syntax of a state machine; it does not load MassTransit or compile your code. It
+  is tested with sagas written for 8.x.
+- **Other versions:** MassTransit 9 is not checked yet, neither the generated code nor the import; that is part of
+  [Feature #741](https://github.com/GravionLabs/ariadne/issues/741). Versions before 8 are not checked either.
+
 ## Import from C#
 
 **Import C#…** takes one or more `.cs` files, finds the classes derived from `MassTransitStateMachine<T>` and shows
@@ -10,17 +19,25 @@ what it found. Pick a saga and choose **Open as new diagram**.
 
 What is read: `Initially`, `During`, `DuringAny` and `WhenEnter`; `When(Event)` with an optional filter (shown as a
 guard); `If` and `IfElse` (a transition for each branch, each with its guard; a `TransitionTo` after an `If` is the
-one way out, since the saga passes through the branch's state); `TransitionTo`, `Finalize` and
+one way out, since the saga passes through the branch's state; what a branch sends, publishes, requests, schedules,
+unschedules or starts as a routing slip is shown on the state the branch leads into, and what a branch without a
+transition of its own does before such a `TransitionTo` is shown as always, with a warning); `TransitionTo`, `Finalize` and
 `Ignore`; `Send` and `Publish` (shown as activities of the target state); `Request` with its answers
-`Name.Completed`, `.Faulted` and `.TimeoutExpired`; `Schedule` and `Unschedule` with `Name.Received`;
+`Name.Completed`, `.Faulted` and `.TimeoutExpired`, and `Name.Completed2` and `.Completed3` of a request with
+several response types; `Schedule` and `Unschedule` with `Name.Received` or `Name.AnyReceived`;
 `CompositeEvent` (a join); a routing slip built with `RoutingSlipBuilder` in `Then`/`ThenAsync`, with Courier's
 `RoutingSlipCompleted` and `RoutingSlipFaulted` shown as `Name.Completed` and `Name.Faulted` of the slip the state
 started (the name is a `// Routing slip: Name` comment, else the builder's variable; an activity compensates when its
 line ends in `// compensates`); helper methods of the same class or a base class, also ones the constructor calls as a statement, and extension
-methods (static methods with a `this` parameter), six levels deep; calls written as `this.During(…)`; state machines
+methods (static methods with a `this` parameter, or methods of a C# 14 `extension(Type receiver) { … }` block), six
+levels deep; calls written as `this.During(…)`; state machines
 derived through a base class of their own (`class S : Audited<S>`, with `Audited<T> : MassTransitStateMachine<T>`),
-whose base is read first; partial classes spread over several files (classes with the
-same name in different namespaces are separate sagas, written to `Namespace.Class.saga.yaml`);
+whose base is read first; state machines, base classes and extension methods
+in classes nested in other classes, at any depth (a nested base class is found from inside its outer class or by its
+qualified name, and an extension method next to the saga goes before one elsewhere; state machines in records or structs
+are not read); partial classes spread over several files (classes with the same name in different namespaces or outer
+classes are separate sagas, written to `Namespace.Class.saga.yaml`, or `Namespace.Outer.Class.saga.yaml` when the
+namespace does not tell them apart);
 `Event(() => E, x => x.CorrelateById(...))`.
 
 What is not drawn is listed as a **warning with file and line**:
@@ -35,6 +52,8 @@ What is not drawn is listed as a **warning with file and line**:
   that change nothing in the diagram, such as `SetCompletedWhenFinalized`, stay silent);
 - `Fault`, `OnUnhandledEvent`, `Switch`, and `WhenLeave`, `WhenEnterAny`, `WhenLeaveAny`, `BeforeEnter`, `AfterLeave`
   and `Finally`;
+- `TransitionTo` and `Finalize` in `WhenEnter`: a transition without an event is not drawn, so `ariadne lint` may then
+  report the target as unreachable;
 - anything sent, published, requested or scheduled on the way into the final state, because nothing happens in a
   final state;
 - transitions into one state that do different things, because the diagram shows what happens on the state;
@@ -73,9 +92,13 @@ The generated code is a starting point:
 - a routing slip is built and executed when its state is entered, with the saga's `CorrelationId` as tracking
   number, one `AddActivity` per activity (the `queue:<name>_execute` addresses are guesses to check) and a
   `// compensates` comment where it applies; a state that waits for the outcomes of two slips is not generated;
+- the further responses of a request, `Name.Completed2` and `Name.Completed3`, are not written back: their
+  transitions and ignored events are left out, and the dialog says so;
+- a timeout is written as `Name.Received`, also one read from `Name.AnyReceived`;
 - names are turned into C# identifiers (`Charging payment` → `ChargingPayment`), and a clash gets a number.
 
-Save generated files where you want them; Ariadne never overwrites a project.
+Save generated files where you want them; Ariadne does not overwrite a project unless you tell it to
+(`generate --force` on the command line).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../images/guide/generate-dialog-dark.png">
@@ -104,8 +127,21 @@ The [extension](vscode.md) does the same next to the code:
 ```sh
 ariadne generate order.saga.yaml -o src/Orders       # diagram -> C#
 ariadne import src/Orders -o docs                    # C# -> diagram
+ariadne import src/Orders -o docs --merge            # again, keeping what a person wrote
 ariadne diff docs/order.saga.yaml src/Orders          # exit code 1 when they differ
 ```
+
+`generate` writes nothing when one of its target files exists already, for example a state machine in which you have
+filled in a `TODO`: it names each existing file on the standard error and exits with 1. `--force` overwrites them.
+
+`import` without `--merge` replaces an existing diagram, with everything a person added to it. `import --merge` writes
+a missing file as usual and merges into an existing one by the [merge rules](../specs/diagram-merge.md): the structure
+comes from the code; the diagram's name and description, direction, spacing, per state description, color, retry,
+timeout and compensation, and per transition `eventSource` and `kind` stay as they are in the file. Removed states and
+transitions are listed on the standard error. The `saga` block comes from the code, so a `saga.source` that the VS Code
+extension has set is lost, and so are YAML comments. An existing file that is not a diagram is left alone and named on
+the standard error; the other sagas are still written, and the exit code is 1. Only the file in the chosen `--format`
+is looked at: an `Order.saga.yaml` is not merged into an `Order.saga.json`.
 
 Both take files and folders. A folder is read with every `*.cs` below it, except `bin/`, `obj/`, `node_modules/`,
 folders starting with a dot, `*.g.cs` and `*.Designer.cs`, so base classes and extension methods in other files are
@@ -114,6 +150,19 @@ found. After 2,000 files it stops with a warning.
 `diff` lists the states, transitions, sent and published messages, ignored events, and the message type and
 correlation of events that exist only on one side. Names are compared as C# identifiers; guards, layout, colours and
 descriptions are not compared. Put `ariadne diff` in your CI to notice when the diagram and the code drift apart.
+
+`--format` is `text` (the default), `json` or `md`:
+
+```sh
+ariadne diff docs/order.saga.yaml src/Orders --format json   # for a script
+ariadne diff docs/order.saga.yaml src/Orders --format md     # a list for a pull request comment
+```
+
+`json` is one document, `{ "differences": [ … ] }`; each difference has a `kind` (`state`, `transition`, `event`,
+`activity`, `ignore` or `routingSlip`), a `change` (`missing` in the code, `extra` in the code, or `changed`) and a
+`message`. The list is empty when the two agree. `md` writes the names from the files as code. The warnings of the
+import go to the standard error, so the standard output stays valid JSON. When no diagram or state machine can be
+compared, the reason goes to the standard error and nothing to the standard output.
 
 ## Comparing two versions of a diagram
 
@@ -137,14 +186,21 @@ and ignored events by their names:
 Changes of direction, spacing, colour, description, retry and timeout (also event sources, the diagram's name and its
 saga details) follow under **Other changes**. `--format` is `text` (the default), `json` or `md`. The exit code is 0
 when the two diagrams do not differ, 1 when they do or a file is not a valid diagram, and 2 for wrong usage or a file
-that cannot be read. `--class` is only for the C# form, `--format` only for two diagrams.
+that cannot be read. `--class` is only for the C# form.
 
-To compare with the version on another branch, write that one to a file first:
+To compare with the version on another branch, or at a tag or a commit, name it with `--base`:
 
 ```sh
-git show origin/main:docs/order.saga.yaml > /tmp/old.saga.yaml
-ariadne diff /tmp/old.saga.yaml docs/order.saga.yaml --format md
+ariadne diff --base origin/main docs/order.saga.yaml --format md
 ```
+
+The file at that ref is the old version, the file in the working tree (also with changes that are not committed) the
+new one. Output, formats and exit codes are those of the form with two files; where that form names the old file, this
+one writes `origin/main:docs/order.saga.yaml`. A file that does not exist at the ref, also one that was renamed since,
+is reported as a new diagram in one line, with the exit code 1; `json` is then
+`{ "newDiagram": true, "message": "…", "structure": [], "other": [] }`. Outside a git repository, with an unknown ref
+or without `git` on the path, the command prints one line and exits with 2. The ref has to be in the clone: in CI,
+fetch it first (with `actions/checkout`, `fetch-depth: 0`). `--base` takes one diagram, not a second one or C# files.
 
 ## Why it round-trips
 

@@ -82,6 +82,34 @@ describe('the bundled ariadne command', () => {
     expect((await ariadne('export', order, '-f', 'md')).stdout).toMatch(/^# OrderSaga/);
   });
 
+  it('compares a diagram with its version in git, also from a git hook', async () => {
+    const repo = join(out, 'repo');
+    const file = join(repo, 'docs/order.saga.yaml');
+    await mkdir(join(repo, 'docs'), { recursive: true });
+    await copyFile(join(examples, 'order.saga.yaml'), file);
+    // Not the repository of a hook these tests may run in.
+    const env = { ...process.env };
+    delete env['GIT_DIR'];
+    delete env['GIT_WORK_TREE'];
+    delete env['GIT_INDEX_FILE'];
+    const git = (...args: string[]) =>
+      run('git', ['-C', repo, '-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], {
+        env,
+      });
+    await git('init', '-q');
+    await git('add', '.');
+    await git('-c', 'commit.gpgsign=false', 'commit', '-q', '--no-verify', '-m', 'saga');
+    const diff = (ref: string) =>
+      run(process.execPath, [bin, 'diff', '--base', ref, file], {
+        env: { ...env, GIT_DIR: join(repo, '.git') },
+      });
+    expect((await diff('HEAD')).stdout).toMatch(/agree\.\n$/);
+    await expect(diff('nope')).rejects.toMatchObject({
+      code: 2,
+      stderr: 'ariadne: unknown git ref “nope”.\n',
+    });
+  });
+
   it('converts YAML to JSON and back, and reads stdin', async () => {
     const order = join(examples, 'order.saga.yaml');
     const json = join(out, 'order.saga.json');

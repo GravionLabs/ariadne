@@ -48,6 +48,8 @@ A state has a name, an optional description and colour, and optionally:
   doesn't follow that convention.
 - **Requests** (`ValidateAddress`): the reply arrives as `ValidateAddress.Completed`, `.Faulted` or
   `.TimeoutExpired`; draw a transition for each outcome you handle, or let "Add transitions for its outcomes" add them.
+  A request with several response types, imported from C#, also has `.Completed2` and `.Completed3`; they count as
+  replies, but the editor does not offer them and they are not generated.
 - **Routing slips** (`Provision`): a MassTransit Courier itinerary the state starts when it is entered, its
   activities in order. Mark an activity **compensates** when Courier can undo it; on a fault the inspector shows the
   order they are undone in (last first). The slip ends as `Provision.Completed` or `Provision.Faulted`; draw a
@@ -129,7 +131,8 @@ generator derives names from the diagram. See [Import and generate C#](import-an
 ## Problems
 
 The **Problems** menu lists what looks wrong: a state that cannot be reached or has no way to a final state, an
-event that leaves a state twice without a guard, a transition without an event, an external event without a source. Select an entry to jump to it. `ariadne lint` reports the same in CI.
+event that leaves a state twice without a guard, a transition without an event, an external event without a source. Select an entry to jump to it. `ariadne lint`
+reports the same in CI. All rules are listed under [Lint rules](reading.md#lint-rules).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../images/guide/problems-menu-dark.png">

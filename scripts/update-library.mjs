@@ -1,9 +1,10 @@
 // Rewrites what is derived from the hand-written C# of every sample in samples/library:
 //   <name>.saga.yaml   the diagram the importer reads from the C# (the golden),
 //   generated/         the C# the generator writes for that diagram,
-//   <name>.docs.md     the Markdown page of that diagram.
+//   <name>.docs.md     the Markdown page of that diagram,
+//   <name>.svg         the SVG image of that diagram.
 // It uses the built command line (`pnpm --filter @ariadne/cli build` first), the same code as
-// `ariadne import`, `ariadne generate` and `ariadne export --format md`. The tests in
+// `ariadne import`, `ariadne generate` and `ariadne export --format md|svg`. The tests in
 // packages/masstransit/src/library.spec.ts fail when these files are not what this writes.
 //
 // Usage: node scripts/update-library.mjs [sample-name…]   (all samples without arguments)
@@ -58,6 +59,7 @@ for (const name of wanted.length ? wanted : samples) {
     rmSync(join(dir, 'generated'), { recursive: true, force: true });
     ariadne('generate', diagram, '-o', join(dir, 'generated'));
     ariadne('export', diagram, '--format', 'md', '-o', join(dir, `${name}.docs.md`));
+    ariadne('export', diagram, '--format', 'svg', '-o', join(dir, `${name}.svg`));
     console.log(`updated ${name}`);
   } catch (e) {
     failed = true;

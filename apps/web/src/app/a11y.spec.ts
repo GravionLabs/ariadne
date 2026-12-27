@@ -216,6 +216,18 @@ const VIEWS: View[] = [
     },
   },
   {
+    name: 'the search field with hits',
+    shown: 'app-search-field .status:not(:empty)',
+    show: async (e) => {
+      await loadOrder(e);
+      await e.click(e.el.querySelector<HTMLButtonElement>('button[aria-label="Find"]')!);
+      const input = e.el.querySelector<HTMLInputElement>('app-search-field input')!;
+      input.value = 'order';
+      input.dispatchEvent(new Event('input'));
+      await e.settle();
+    },
+  },
+  {
     name: 'the export menu',
     shown: '.cdk-overlay-pane [role=menuitem]',
     show: async (e) => {

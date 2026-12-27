@@ -2,7 +2,10 @@ import * as vscode from 'vscode';
 
 export const VIRTUAL_SCHEME = 'ariadne-virtual';
 
-/** Text that exists only to be compared in a diff: the imported diagram, the generated C#. */
+/**
+ * Read-only text that exists only to be looked at: the imported diagram and the generated C# of a
+ * diff, the changes of a diagram since the last commit.
+ */
 export class VirtualDocuments implements vscode.TextDocumentContentProvider {
   private readonly texts = new Map<string, string>();
   private counter = 0;
