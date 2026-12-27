@@ -40,7 +40,7 @@ export interface Io {
   writeFile(path: string, data: string | Uint8Array): Promise<void>;
   /** Everything on the standard input, for the file name `-`. */
   readStdin(): Promise<string>;
-  /** Whether a file exists (convert does not overwrite one without --force). */
+  /** Whether a file exists (convert and generate do not overwrite one without --force). */
   exists(path: string): Promise<boolean>;
   /** The entries of a folder; `undefined` when the path is not a folder (lint, export, convert, import and diff take both). */
   list(path: string): Promise<FolderEntry[] | undefined>;
@@ -76,8 +76,8 @@ export const USAGE = `ariadne ${VERSION}: check, export and convert saga diagram
 Usage:
   ariadne lint <file|dir…> [--format text|json|github] [--max-warnings <n>]
   ariadne export <file|dir…> --format mermaid|svg|png|md [-o <file|dir>]
-  ariadne generate <file> [-o <dir>]
-  ariadne import <file.cs|dir…> [-o <dir>] [--format yaml|json]
+  ariadne generate <file> [-o <dir>] [--force]
+  ariadne import <file.cs|dir…> [-o <dir>] [--format yaml|json] [--merge]
   ariadne diff <file> <file.cs|dir…> [--class <name>] [--format text|json|md]
   ariadne diff <old> <new> [--format text|json|md]
   ariadne diff --base <git ref> <file> [--format text|json|md]
@@ -101,12 +101,16 @@ Commands:
             that would get the same file: the second is reported and not written (exit 1).
   generate  Write the MassTransit state machine, saga instance and message contracts as C# files
             into the directory given with -o (default: the current one). What could not be
-            generated is reported on the standard error.
+            generated is reported on the standard error. When one of these files exists already,
+            nothing is written: each existing file is named on the standard error (exit 1).
+            --force overwrites them.
   import    Read MassTransit saga state machines from C# files and write each as a *.saga.yaml file
             (*.saga.json with --format json) into the directory given with -o (default: the
             current one). A directory is read with every *.cs below it (not bin/, obj/, *.g.cs,
             *.Designer.cs), so base classes and extension methods in other files are found. What could not be shown is reported on the standard error, with file and
-            line. Exits with 1 if no saga is found.
+            line. Exits with 1 if no saga is found. An existing diagram is replaced; --merge keeps
+            what a person wrote in it, like convert --merge (below), and reports what was removed.
+            An existing file that is not a diagram is then left alone (exit 1).
   diff      Compare a diagram with the C# that implements it: missing and extra states,
             transitions, sent and published messages. Exits with 1 when they differ, so it can
             fail a CI build. --class picks the state machine when the files have several. Takes
@@ -568,16 +572,28 @@ export async function toPng(
 // ---- generate
 
 async function generateCommand(args: readonly string[], io: Io): Promise<number> {
-  const { values, positionals } = options(args, { output: { type: 'string', short: 'o' } });
+  const { values, positionals } = options(args, {
+    output: { type: 'string', short: 'o' },
+    force: { type: 'boolean' },
+  });
   if (positionals.length !== 1) throw new UsageError('generate needs exactly one file.');
   const [file] = positionals;
   const diagram = await loadDiagram(io, file);
   if (!diagram) return 1;
   const dir = (values.output ?? '.').replace(/[\\/]+$/, '');
   const { files, warnings } = generateSaga(diagram);
-  for (const f of files) {
-    const path = `${dir}/${f.path}`;
-    await write(io, path, f.content);
+  const targets = files.map((f) => ({ path: `${dir}/${f.path}`, content: f.content }));
+  if (!values.force) {
+    // The files belong together, so all targets are looked at before the first one is written.
+    const existing: string[] = [];
+    for (const { path } of targets) if (await io.exists(path)) existing.push(path);
+    for (const path of existing) {
+      io.stderr(`${path}: already exists; nothing written (use --force to overwrite).\n`);
+    }
+    if (existing.length > 0) return 1;
+  }
+  for (const { path, content } of targets) {
+    await write(io, path, content);
     io.stdout(`${path}\n`);
   }
   for (const w of warnings) io.stderr(`${file}: warning: ${w}\n`);
@@ -613,6 +629,7 @@ async function importCommand(args: readonly string[], io: Io): Promise<number> {
   const { values, positionals } = options(args, {
     output: { type: 'string', short: 'o' },
     format: { type: 'string' },
+    merge: { type: 'boolean' },
   });
   if (positionals.length === 0) {
     throw new UsageError('import needs at least one C# file or directory.');
@@ -627,12 +644,23 @@ async function importCommand(args: readonly string[], io: Io): Promise<number> {
     return 1;
   }
   const dir = (values.output ?? '.').replace(/[\\/]+$/, '');
+  let failed = false;
   for (const saga of sagas) {
     const path = `${dir}/${saga.name}.saga.${format}`;
-    await write(io, path, serializeDiagram(saga.diagram, { format }));
+    let text = serializeDiagram(saga.diagram, { format });
+    if (values.merge && (await io.exists(path))) {
+      const merged = await mergeInto(io, path, saga.diagram, format);
+      if (!merged) {
+        failed = true;
+        continue;
+      }
+      text = merged.text;
+      for (const r of merged.removed) io.stderr(`${path}: ${r}\n`);
+    }
+    await write(io, path, text);
     io.stdout(`${path}\n`);
   }
-  return 0;
+  return failed ? 1 : 0;
 }
 
 const DIFF_FORMATS = ['text', 'json', 'md'] as const;

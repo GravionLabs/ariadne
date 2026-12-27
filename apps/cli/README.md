@@ -28,6 +28,7 @@ ariadne export order.saga.yaml --format svg -o order.svg   # mermaid | svg | png
 ariadne export docs/ --format svg -o site/sagas      # one picture per diagram
 ariadne generate order.saga.yaml -o src/Orders       # diagram -> C#
 ariadne import src/Orders -o docs                    # C# -> diagram (files or folders)
+ariadne import src/Orders -o docs --merge            # again, keeping what a person wrote in the diagrams
 ariadne diff docs/order.saga.yaml src/Orders          # diagram against C#, exit 1 when they differ
 ariadne diff docs/order.saga.yaml src/Orders --format json  # the same for a script (or md)
 ariadne diff old.saga.yaml new.saga.yaml --format md  # two versions of a diagram, exit 1 when they differ
@@ -41,9 +42,17 @@ ariadne convert order.saga.json --to yaml --merge    # keep descriptions, colors
 Every command that reads a diagram takes `*.saga.yaml` and `*.saga.json`, and `-` for the standard input.
 `convert` never overwrites a target without `--force`; `--merge` writes over it and keeps what a person wrote
 there (the rules are in `docs/specs/diagram-merge.md`), listing the elements that are gone on the standard
-error. `import --format json` writes `*.saga.json` instead of `*.saga.yaml`. `import` and `diff` read a folder with every
-`*.cs` below it (not `bin/`, `obj/`, `*.g.cs`, `*.Designer.cs`), so base classes and extension methods in other files
-are found.
+error.
+
+`generate` writes nothing when one of its target files exists already: it names each of them on the standard error and
+exits with 1. `--force` overwrites them, also what you have filled in.
+
+`import` replaces an existing diagram. `import --merge` keeps what a person wrote in it, by the same rules as
+`convert --merge`, lists the removed elements and leaves a file that is not a diagram alone (exit 1). It looks only at
+the target in the chosen `--format`. `import --format json` writes `*.saga.json` instead of `*.saga.yaml`.
+
+`import` and `diff` read a folder with every `*.cs` below it (not `bin/`, `obj/`, `*.g.cs`, `*.Designer.cs`), so base
+classes and extension methods in other files are found.
 
 `lint`, `export` and `convert` take directories too, also mixed with files: every `*.saga.yaml`, `*.saga.yml` and
 `*.saga.json` below one, without `bin/`, `obj/`, `node_modules/` and folders starting with a dot. A file given twice

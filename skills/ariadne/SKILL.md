@@ -36,8 +36,8 @@ or a file that cannot be read or written. Treat `1` as a result to report, not a
 | Task                               | Command                                                                                    |
 | ---------------------------------- | ------------------------------------------------------------------------------------------ |
 | Check a diagram                    | `ariadne lint <file\|dir…> [--format text\|json\|github] [--max-warnings <n>]`             |
-| C# → diagram                       | `ariadne import <file.cs\|dir…> [-o <dir>] [--format yaml\|json]`                          |
-| Diagram → C#                       | `ariadne generate <file.saga.yaml> [-o <dir>]`                                             |
+| C# → diagram                       | `ariadne import <file.cs\|dir…> [-o <dir>] [--format yaml\|json] [--merge]`                |
+| Diagram → C#                       | `ariadne generate <file.saga.yaml> [-o <dir>] [--force]`                                   |
 | Do code and diagram agree?         | `ariadne diff <file.saga.yaml> <file.cs\|dir…> [--class <name>] [--format text\|json\|md]` |
 | What changed between two versions? | `ariadne diff <old> <new> [--format text\|json\|md]`                                       |
 | What changed against a branch?     | `ariadne diff --base <git ref> <file.saga.yaml> [--format text\|json\|md]`                 |
@@ -73,7 +73,10 @@ fix what it reports before you finish.
 
 Reads `MassTransitStateMachine<T>` classes from C# files and folders (a folder is read with every `*.cs` below it,
 without `bin/`, `obj/` and generated files; pass the project folder, so partial classes, base classes and extension
-methods are found) and writes one `<ClassName>.saga.yaml` per saga. What the diagram cannot show is printed on
+methods are found) and writes one `<ClassName>.saga.yaml` per saga. **An existing diagram is replaced**: when one is
+there already, pass `--merge`. It keeps what a person wrote (the fields `convert --merge` keeps, see below; a
+`saga.source` set by the VS Code extension is lost), lists removed elements on standard error (tell the user) and
+leaves a file that is not a diagram alone (exit 1). What the diagram cannot show is printed on
 standard error with file and line, for example code in `.Then(...)`, `WhenLeave`, `Switch`, or anything sent
 on the way into the final state. Those are not errors: tell the user what was left out. Exit 1 if no saga was
 found.
@@ -86,8 +89,9 @@ for 8.x; it reads the syntax of a state machine. MassTransit 9 is not checked ye
 ([Feature #741](https://github.com/GravionLabs/ariadne/issues/741)), and neither are versions before 8: tell a user
 on one of them. The code compiles,
 but it is a starting point: message properties and guards are `TODO`s, and what the diagram cannot say (a
-transition without an event, a compensation's undo action) is reported on standard error. Never overwrite the
-user's existing saga code with generated files; generate into a new folder and compare, or ask.
+transition without an event, a compensation's undo action) is reported on standard error. When one of the target
+files exists, nothing is written (each is named on standard error, exit 1). Never overwrite the user's existing saga
+code with generated files: do not pass `--force` unless the user asks for it; generate into a new folder and compare.
 
 ### convert
 
@@ -206,7 +210,7 @@ The rules that matter most:
 
 ## Typical jobs
 
-- **Document an existing saga:** `ariadne import` its C# files into the docs folder, `ariadne lint` the result,
+- **Document an existing saga:** `ariadne import --merge` its C# files into the docs folder, `ariadne lint` the result,
   report the import warnings, and `ariadne export --format md` (or `svg`) for a page. Commit the `*.saga.yaml`.
 - **Design a saga from a description:** write the YAML, lint until it is clean (no errors, warnings explained),
   look at the PNG, then `ariadne generate` into a new folder if the user wants code.
