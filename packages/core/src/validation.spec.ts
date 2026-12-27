@@ -209,6 +209,13 @@ describe('validate', () => {
       expect(codes(validate(timed))).not.toContain('external-without-source');
     });
 
+    it('does not ask for a source of a further response of a request', () => {
+      const d = clean();
+      d.nodes[1] = node('a', 'state', { requests: [{ name: 'CheckStock' }] });
+      d.edges[1] = edge('e2', 'a', 'end', { event: 'CheckStock.Completed2' });
+      expect(codes(validate(d))).not.toContain('external-without-source');
+    });
+
     it('does not ask for a source of an event the saga publishes itself', () => {
       const d = clean();
       d.nodes[1] = node('a', 'state', { activities: [{ kind: 'event', name: 'OrderShipped' }] });

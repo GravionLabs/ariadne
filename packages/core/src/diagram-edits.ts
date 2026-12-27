@@ -9,6 +9,7 @@ import {
   NodeType,
   hasInput,
   hasOutput,
+  FURTHER_RESPONSES,
   REQUEST_OUTCOMES,
   SLIP_OUTCOMES,
   nextId,
@@ -413,8 +414,8 @@ export function pasteElements(d: Diagram, fragment: Fragment): Pasted | null {
         renamed.set(request.name, free);
         requests.add(free);
         if (free === request.name) return request;
-        for (const o of REQUEST_OUTCOMES) {
-          events.set(requestEvent(request.name, o), requestEvent(free, o));
+        for (const o of [...REQUEST_OUTCOMES, ...FURTHER_RESPONSES]) {
+          events.set(`${request.name}.${o}`, `${free}.${o}`);
         }
         return { ...request, name: free };
       });

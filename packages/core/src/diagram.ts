@@ -67,7 +67,8 @@ export interface Timer {
 /**
  * A request a state makes when the saga enters it (MassTransit's `Request`). The reply comes
  * back as one of three events: `<name>.Completed`, `<name>.Faulted` or `<name>.TimeoutExpired`;
- * transitions on those events are the paths out of the request.
+ * transitions on those events are the paths out of the request. A request with several response types
+ * also has `<name>.Completed2` and `<name>.Completed3` (`FURTHER_RESPONSES`).
  */
 export interface Request {
   /** The request, e.g. `ValidateAddress`. */
@@ -79,6 +80,12 @@ export interface Request {
 /** How a request ends: the reply, a fault, or no answer in time. */
 export const REQUEST_OUTCOMES = ['Completed', 'Faulted', 'TimeoutExpired'] as const;
 export type RequestOutcome = (typeof REQUEST_OUTCOMES)[number];
+
+/**
+ * The second and third response of a request with several response types. They are read from code and
+ * count as replies, but the diagram has no response types: they are neither offered nor generated.
+ */
+export const FURTHER_RESPONSES = ['Completed2', 'Completed3'] as const;
 
 /** The event raised when request `name` ends as `outcome`, e.g. `ValidateAddress.Completed`. */
 export const requestEvent = (name: string, outcome: RequestOutcome): string => `${name}.${outcome}`;
@@ -338,6 +345,7 @@ export function eventKindOf(
         [requestEvent(r.name, 'Completed'), 'reply'],
         [requestEvent(r.name, 'Faulted'), 'fault'],
         [requestEvent(r.name, 'TimeoutExpired'), 'timeout'],
+        ...FURTHER_RESPONSES.map((o): [string, EventKind] => [`${r.name}.${o}`, 'reply']),
       ]),
     ),
   );

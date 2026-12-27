@@ -4,6 +4,7 @@ import {
   DiagramEdge,
   DiagramNode,
   DEFAULT_CORRELATION,
+  FURTHER_RESPONSES,
   RoutingSlip,
   SLIP_OUTCOMES,
 } from '@ariadne/core';
@@ -168,6 +169,15 @@ export function generateSaga(diagram: Diagram): GenerateResult {
     const found = /^(.+)\.(Completed|Faulted|TimeoutExpired)$/.exec(event);
     return found && !slipOutcomeOf(event) ? { request: found[1], outcome: found[2] } : undefined;
   };
+  // The diagram has no response types, so a further response of a request cannot be written.
+  const furtherResponses = new Set<string>();
+  const isFurtherResponse = (event: string): boolean => {
+    const further = FURTHER_RESPONSES.some((o) => event.endsWith(`.${o}`));
+    if (further) furtherResponses.add(event);
+    return further;
+  };
+  const ignoresOf = (state: DiagramNode): string[] =>
+    (state.ignores ?? []).filter((e) => !isFurtherResponse(e));
   // C# has one RoutingSlipCompleted and one RoutingSlipFaulted: a state can wait for the outcome of
   // one slip only, since its state is what tells the slips apart.
   const slipsAwaited = (source: string): Set<string> =>
@@ -183,6 +193,7 @@ export function generateSaga(diagram: Diagram): GenerateResult {
   const joinSources = new Map<string, string[]>();
   const validIntoJoin = (edge: DiagramEdge): boolean =>
     !!edge.event &&
+    !isFurtherResponse(edge.event) &&
     nodes.get(edge.target)?.type === 'join' &&
     nodes.has(edge.source) &&
     nodes.get(edge.source)!.type !== 'join' &&
@@ -212,6 +223,8 @@ export function generateSaga(diagram: Diagram): GenerateResult {
       }
     } else if (!edge.event) {
       warnings.push(`The transition ${source.name} → ${target.name} has no event: not generated.`);
+    } else if (isFurtherResponse(edge.event)) {
+      continue;
     } else if (
       answerOf(edge.event) &&
       !requestList.some((r) => r.name === answerOf(edge.event!)!.request)
@@ -248,11 +261,17 @@ export function generateSaga(diagram: Diagram): GenerateResult {
     }
   }
 
+  // Every transition and ignored event has been looked at by now: each name is warned about once.
+  states.forEach(ignoresOf);
+  for (const event of furtherResponses) {
+    warnings.push(`${event} is a further response of a request: it is not generated.`);
+  }
+
   const stateName = new Map<string, string>();
   for (const n of states) stateName.set(n.id, names.of(n.id, 'State', n.name, 'State'));
 
   const eventNames: string[] = [];
-  for (const e of [...usable.map((x) => x.event!), ...states.flatMap((s) => s.ignores ?? [])]) {
+  for (const e of [...usable.map((x) => x.event!), ...states.flatMap(ignoresOf)]) {
     if (
       !eventNames.includes(e) &&
       !answerOf(e) &&
@@ -273,7 +292,7 @@ export function generateSaga(diagram: Diagram): GenerateResult {
     joinList.map((n) => [n.name, names.of(`join:${n.id}`, 'Event', n.name, 'Event')]),
   );
   const slipOutcomes = SLIP_OUTCOMES.filter((o) =>
-    [...usable.map((x) => x.event!), ...states.flatMap((s) => s.ignores ?? [])].some(
+    [...usable.map((x) => x.event!), ...states.flatMap(ignoresOf)].some(
       (e) => slipOutcomeOf(e)?.outcome === o,
     ),
   );
@@ -446,7 +465,7 @@ export function generateSaga(diagram: Diagram): GenerateResult {
   }
   for (const state of states) {
     const edges = edgesFrom(state);
-    const ignores = state.ignores ?? [];
+    const ignores = ignoresOf(state);
     if (!edges.length && !ignores.length) continue;
     const head = `During(${stateName.get(state.id)}`;
     const items = [
