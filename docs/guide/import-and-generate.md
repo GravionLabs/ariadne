@@ -23,7 +23,8 @@ one way out, since the saga passes through the branch's state; what a branch sen
 unschedules or starts as a routing slip is shown on the state the branch leads into, and what a branch without a
 transition of its own does before such a `TransitionTo` is shown as always, with a warning); `TransitionTo`, `Finalize` and
 `Ignore`; `Send` and `Publish` (shown as activities of the target state); `Request` with its answers
-`Name.Completed`, `.Faulted` and `.TimeoutExpired`; `Schedule` and `Unschedule` with `Name.Received`;
+`Name.Completed`, `.Faulted` and `.TimeoutExpired`, and `Name.Completed2` and `.Completed3` of a request with
+several response types; `Schedule` and `Unschedule` with `Name.Received` or `Name.AnyReceived`;
 `CompositeEvent` (a join); a routing slip built with `RoutingSlipBuilder` in `Then`/`ThenAsync`, with Courier's
 `RoutingSlipCompleted` and `RoutingSlipFaulted` shown as `Name.Completed` and `Name.Faulted` of the slip the state
 started (the name is a `// Routing slip: Name` comment, else the builder's variable; an activity compensates when its
@@ -89,6 +90,9 @@ The generated code is a starting point:
 - a routing slip is built and executed when its state is entered, with the saga's `CorrelationId` as tracking
   number, one `AddActivity` per activity (the `queue:<name>_execute` addresses are guesses to check) and a
   `// compensates` comment where it applies; a state that waits for the outcomes of two slips is not generated;
+- the further responses of a request, `Name.Completed2` and `Name.Completed3`, are not written back: their
+  transitions and ignored events are left out, and the dialog says so;
+- a timeout is written as `Name.Received`, also one read from `Name.AnyReceived`;
 - names are turned into C# identifiers (`Charging payment` → `ChargingPayment`), and a clash gets a number.
 
 Save generated files where you want them; Ariadne never overwrites a project.

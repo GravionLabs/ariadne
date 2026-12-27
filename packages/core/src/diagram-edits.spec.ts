@@ -558,6 +558,13 @@ describe('copy and paste', () => {
           kind: 'forward',
           event: 'Check.Completed',
         },
+        {
+          id: 'edge-2',
+          source: 'state-1',
+          target: 'state-2',
+          kind: 'forward',
+          event: 'Check.Completed3',
+        },
       ],
     };
     const into: Diagram = {
@@ -574,6 +581,7 @@ describe('copy and paste', () => {
     const { diagram } = paste(into, ['state-1', 'state-2'], from);
     expect(diagram.nodes[1].requests).toEqual([{ name: 'Check2' }]);
     expect(diagram.edges[0].event).toBe('Check2.Completed');
+    expect(diagram.edges[1].event).toBe('Check2.Completed3');
     // The same request twice is the same message: it keeps its name.
     expect(paste(from, ['state-1'], from).diagram.nodes[2].requests).toEqual([{ name: 'Check' }]);
   });

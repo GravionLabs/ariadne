@@ -581,18 +581,25 @@ function guardText(lambda: SyntaxNode): string {
   return (text === 'true' ? todoNote(body, 'guard') : undefined) ?? text;
 }
 
-const REQUEST_OUTCOMES: readonly string[] = ['Completed', 'Faulted', 'TimeoutExpired'];
+/** The events of a request: its outcomes, and the further responses of one with several. */
+const REQUEST_EVENTS: readonly string[] = [
+  'Completed',
+  'Completed2',
+  'Completed3',
+  'Faulted',
+  'TimeoutExpired',
+];
 
 /**
- * The event a `When(…)` waits for: `Ask.Completed` keeps the request it belongs to, and the
- * timeout `Reminder.Received` is the event `Reminder`.
+ * The event a `When(…)` waits for: `Ask.Completed` (or `.Completed2`) keeps the request it belongs
+ * to, and the timeout `Reminder.Received` (or `.AnyReceived`) is the event `Reminder`.
  */
 function eventName(node: SyntaxNode | null): string | null {
   const name = lastName(node);
   if (node?.type === 'member_access_expression' && name) {
     const owner = lastName(node.childForFieldName('expression'));
-    if (owner && REQUEST_OUTCOMES.includes(name)) return `${owner}.${name}`;
-    if (owner && name === 'Received') return owner;
+    if (owner && REQUEST_EVENTS.includes(name)) return `${owner}.${name}`;
+    if (owner && (name === 'Received' || name === 'AnyReceived')) return owner;
   }
   return name;
 }
@@ -1019,7 +1026,7 @@ class SagaReader {
       }
       const first = chain.calls[0];
       if (first.name === 'Ignore') {
-        const event = lastName(first.args[0] ?? null);
+        const event = eventName(first.args[0] ?? null);
         if (event && first.args.length > 1) {
           this.warn(
             this.place(first, at.path),

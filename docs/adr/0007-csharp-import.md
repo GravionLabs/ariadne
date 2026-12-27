@@ -52,7 +52,8 @@ and in the VS Code extension.
      followed by `TransitionTo(S)` or `Finalize()`; a handler without either is a transition to itself.
      `Ignore(E)` becomes an ignored event of the state.
    - `If`/`IfElse`: a transition per branch, each with its guard. `Request` with its answers
-     `Name.Completed`, `.Faulted` and `.TimeoutExpired`; `Schedule`/`Unschedule` with `Name.Received`
+     `Name.Completed`, `.Faulted` and `.TimeoutExpired` (and `.Completed2`/`.Completed3` of a request with
+     several response types, #763); `Schedule`/`Unschedule` with `Name.Received` or `Name.AnyReceived`
      (timers); `CompositeEvent` (a join, #141); a routing slip built with `RoutingSlipBuilder` in
      `Then`/`ThenAsync` and Courier's `RoutingSlipCompleted`/`RoutingSlipFaulted` (ADR 0023).
    - `Send`/`SendAsync` become `command:` and `Publish`/`PublishAsync` `event:` activities of the state the

@@ -806,6 +806,33 @@ describe('importSagas on small sagas', () => {
     ]);
   });
 
+  it('keeps the request of a further response, so two requests give two event names', () => {
+    const result = importSagas(
+      saga(
+        `Request(() => CheckStock);
+        Request(() => Ship);
+        Initially(When(Start).Request(CheckStock, ctx => new CheckIt()).Request(Ship, ctx => new ShipIt()).TransitionTo(Working));
+        During(Working,
+          When(CheckStock.Completed2).TransitionTo(Waiting),
+          When(CheckStock.Completed3).Finalize(),
+          When(Ship.Completed2).TransitionTo(Waiting));
+        During(Waiting, Ignore(CheckStock.Completed2));`,
+        `public Request<DemoState, CheckIt, InStock, Out, Later> CheckStock { get; private set; }
+        public Request<DemoState, ShipIt, Shipped, Held> Ship { get; private set; }`,
+      ),
+      parser,
+    );
+    const d = only(result);
+    expect(messages(result)).toEqual([]);
+    expect(edgesOf(d)).toEqual([
+      'Initial -Start-> Working',
+      'Working -CheckStock.Completed2-> Waiting',
+      'Working -CheckStock.Completed3-> Final',
+      'Working -Ship.Completed2-> Waiting',
+    ]);
+    expect(d.nodes.find((n) => n.name === 'Waiting')?.ignores).toEqual(['CheckStock.Completed2']);
+  });
+
   it('reads a request made in WhenEnter, keeps an odd timeout as written, and a request without one', () => {
     const d = only(
       importSagas(
@@ -856,6 +883,18 @@ describe('importSagas on small sagas', () => {
       'Working -Reminder-> Waiting',
       'Working -Next-> Waiting',
     ]);
+  });
+
+  it('reads AnyReceived of a schedule as its timeout, like Received', () => {
+    const d = only(
+      importSagas(
+        saga(`Schedule(() => Reminder, x => x.TimeoutId, s => s.Delay = TimeSpan.FromMinutes(5));
+          Initially(When(Start).Schedule(Reminder, ctx => new Remind()).TransitionTo(Working));
+          During(Working, When(Reminder.AnyReceived).TransitionTo(Waiting));`),
+        parser,
+      ),
+    );
+    expect(edgesOf(d)).toEqual(['Initial -Start-> Working', 'Working -Reminder-> Waiting']);
   });
 
   it('reads a timeout set in WhenEnter, with a delay that is not a plain duration', () => {
