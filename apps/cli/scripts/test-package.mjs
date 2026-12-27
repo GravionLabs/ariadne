@@ -1,6 +1,6 @@
 // Installs the packed tarball into an empty project, as a user would, and runs the command: the
-// version, a lint, an import (the WebAssembly parser next to the script) and a PNG export (the native
-// renderer). Also checks that the manifest does not refer to the workspace.
+// version, a lint, an import (the WebAssembly parser next to the script), a generate and a PNG export
+// (the native renderer). The command runs on the Node.js that runs this script. Also checks that the manifest does not refer to the workspace.
 //
 //   pnpm --filter @ariadne/cli test:package
 import { execFileSync } from 'node:child_process';
@@ -14,6 +14,8 @@ const repo = resolve(root, '../..');
 const tarball = readdirSync(resolve(root, 'npm')).find((f) => /^ariadne-cli-.+\.tgz$/.test(f));
 if (!tarball) throw new Error('No tarball in npm/: run `pnpm package` first.');
 const version = /^ariadne-cli-(.+)\.tgz$/.exec(tarball)[1];
+
+const isCSharp = (file) => file.endsWith('.cs');
 
 const project = mkdtempSync(join(tmpdir(), 'ariadne-cli-'));
 const run = (command, args) =>
@@ -60,6 +62,10 @@ try {
   ariadne('import', resolve(repo, 'samples/sagas/order/OrderStateMachine.cs'), '-o', project);
   if (!existsSync(join(project, 'OrderStateMachine.saga.yaml')))
     throw new Error('import wrote no diagram');
+  const generated = join(project, 'generated');
+  ariadne('generate', resolve(repo, 'docs/examples/order.saga.yaml'), '-o', generated);
+  if (!existsSync(generated) || !readdirSync(generated, { recursive: true }).some(isCSharp))
+    throw new Error('generate wrote no C#');
   ariadne(
     'export',
     resolve(repo, 'docs/examples/order.saga.yaml'),
