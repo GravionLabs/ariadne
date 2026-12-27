@@ -78,8 +78,11 @@ docker build -t ariadne .
 ```
 
 The image is published when a change is merged to `main` and the checks pass (see
-[releases](../docs/adr/0015-versioning-and-releases.md)); a pull request that changes the image or what goes into it
-builds the image and checks `/health`.
+[releases](../docs/adr/0015-versioning-and-releases.md)); the release builds the image and
+checks `/health` before it publishes. A pull request does so only when it changes the `Dockerfile`, `.dockerignore`,
+`compose.yaml`, a `package.json`, the lockfile or another file of the workspace that the image installs from. For any
+other pull request, the label `build:containers` builds it once, for the present head; to repeat it after a push,
+remove the label and set it again.
 
 ## Static hosting
 

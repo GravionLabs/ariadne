@@ -23,6 +23,12 @@ describe('ci.yml aggregate job', () => {
     expect(aggregate.needs.toSorted()).toEqual(onPullRequest.toSorted());
   });
 
+  it('builds and starts the image before a release is published', () => {
+    expect(pushOnly(jobs.image)).toBe(true);
+    expect(jobs.image.uses).toBe('./.github/workflows/container.yml');
+    expect(jobs.release.needs).toContain('image');
+  });
+
   it('runs even when a needed job failed, and reads the results of all of them', () => {
     expect(aggregate.if).toBe('always()');
     expect(aggregate.steps[0].env.RESULTS).toBe("${{ join(needs.*.result, ' ') }}");

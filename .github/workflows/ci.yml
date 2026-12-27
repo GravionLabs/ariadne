@@ -203,9 +203,29 @@ jobs:
   # Every merge to main that passes the checks is a release (GravionLabs/ci docker-package):
   # GitVersion gives the version, the image is published to GHCR with the tags latest, 1, 1.0 and
   # 1.0.0, and a GitHub release v1.0.0 is created with notes from the Conventional Commits.
+  # A pull request builds the image only when it changes what the image is made of, so the release proves that it
+  # builds and starts before anything is published.
+  image:
+    name: Image
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/container.yml # zizmor: ignore[self-repository] actionlint 1.7 does not know $/ yet
+
   release:
     name: Release
-    needs: [ci, format, generated-csharp, perf, vscode-extension, vsix, viewer-package, cli-package]
+    needs:
+      [
+        ci,
+        format,
+        generated-csharp,
+        perf,
+        vscode-extension,
+        vsix,
+        viewer-package,
+        cli-package,
+        image,
+      ]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     uses: GravionLabs/ci/.github/workflows/docker-package.yml@v1
     with:
