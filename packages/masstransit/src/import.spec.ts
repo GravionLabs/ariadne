@@ -619,6 +619,47 @@ describe('importSagas on small sagas', () => {
     ]);
   });
 
+  it('warns at each place about a transition in WhenEnter, which is not drawn', () => {
+    const result = importSagas(
+      saga(`Initially(When(Start).TransitionTo(Working));
+        WhenEnter(Working, b => b.Publish(ctx => new B())
+          .TransitionTo(Waiting)
+          .Finalize()
+          .Send(ctx => new A()));
+        WhenEnter(Waiting, b => b.TransitionTo(Working));`),
+      parser,
+    );
+    expect(result.warnings.map((w) => [w.path, w.line, w.message])).toEqual(
+      [
+        [16, 'Working moves on to Waiting'],
+        [17, 'Working moves on to Final'],
+        [19, 'Waiting moves on to Working'],
+      ].map(([line, move]) => [
+        'Demo.cs',
+        line,
+        `DemoStateMachine: ${move} when it is entered (WhenEnter); a transition without an event is not drawn.`,
+      ]),
+    );
+    const d = only(result);
+    expect(edgesOf(d)).toEqual(['Initial -Start-> Working']);
+    expect(d.nodes.map((n) => n.name)).toEqual(['Initial', 'Working', 'Waiting']);
+    expect(d.nodes.find((n) => n.name === 'Working')?.activities).toEqual([
+      { kind: 'event', name: 'B' },
+      { kind: 'command', name: 'A' },
+    ]);
+  });
+
+  it('warns about a TransitionTo in WhenEnter whose state cannot be read', () => {
+    const result = importSagas(
+      saga(`Initially(When(Start).TransitionTo(Working));
+        WhenEnter(Working, b => b.TransitionTo());`),
+      parser,
+    );
+    expect(messages(result)).toEqual([
+      'DemoStateMachine: TransitionTo(…) names no state that could be read.',
+    ]);
+  });
+
   it('warns, with the line, about what is not shown yet, and about code that is left out', () => {
     const result = importSagas(
       saga(`Initially(When(Start)
