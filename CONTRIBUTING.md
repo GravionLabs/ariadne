@@ -67,7 +67,8 @@ One package: `pnpm --filter <name> <script>`, e.g. `pnpm --filter @ariadne/core 
 
 ## Tests
 
-Every change comes with tests, and the suite is green before every commit.
+Every change comes with tests, and the tests of what you changed are green before every commit. CI runs
+the whole suite on the pull request.
 
 - **Unit tests:** Vitest in the packages, the server, the CLI and the extension; the Angular apps
   (`apps/web`, `apps/viewer-demo`) run `ng test`. `pnpm test` runs them all.

@@ -13,7 +13,7 @@ Saga/flow diagram editor: Angular + Foblex f-flow, a web app, a container and a 
 
 ## Verify
 
-Run these from the root before a commit; all of them must pass before a pull request.
+Before a commit, run the tests of what you changed (`pnpm --filter <name> test`) and format, lint and type check of the changed files. The checks of the pull request run the full set below; all of them must pass before a merge. Run it here only when the change is about these checks themselves or a person asks for it, once and never two at the same time. When a check of the pull request fails, run that test or step here before you push the fix.
 
 ```sh
 pnpm install --frozen-lockfile
