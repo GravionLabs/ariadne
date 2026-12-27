@@ -2,7 +2,7 @@
 
 - Status: accepted
 - Date: 2026-10-04
-- Issues: #285, #310, #311, #312, #362, #522, #697
+- Issues: #285, #310, #311, #312, #362, #522, #697, #744
 - Amended: 2026-12-18 (#697): two grouped pull requests from the shared preset instead of the groups below, and the GitHub App "GravionLabs CI" instead of `RENOVATE_TOKEN`
 - Builds on: [ADR 0006](0006-typescript-monorepo.md), [ADR 0015](0015-versioning-and-releases.md)
 
@@ -75,6 +75,12 @@ Renovate rules in `.github/renovate.json5` keep one update out until its reason 
 
 The Node.js holds of #521 (`@types/node` `<25`, the `node` Docker image `<23`) ended with the move to Node.js 26 (#476):
 `.nvmrc`, CI, both Dockerfiles, `@types/node` and `engines` are on 26.
+
+**The exception is the CLI (#744).** The `ariadne` command is installed on users' machines, so `engines.node` of
+`apps/cli/package.json` (and of the packed tarball) is `>=22`, the `target` of its esbuild bundle and the version the
+pages name. The job `cli-package` also installs and runs the tarball on Node 22: the types are those of Node 26, so only
+that run finds a newer API. `apps/cli/src/skill.spec.ts` fails when the versions differ. Developing the repository
+stays on Node 26.
 
 Node.js 26 images (`node:26-alpine`, `javascript-node:5-26-trixie`) do not bundle corepack, so `RUN corepack enable`
 failed (#531). Corepack stays the way pnpm is provided: both Dockerfiles run `npm install -g corepack@<exact version>`

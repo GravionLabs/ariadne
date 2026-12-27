@@ -8,10 +8,8 @@ import { describe, expect, it } from 'vitest';
 import { Io, USAGE, run } from './cli';
 import { testFonts } from './test-fonts';
 
-const skill = readFileSync(
-  resolve(import.meta.dirname, '../../../skills/ariadne/SKILL.md'),
-  'utf8',
-);
+const read = (path: string) => readFileSync(resolve(import.meta.dirname, path), 'utf8');
+const skill = read('../../../skills/ariadne/SKILL.md');
 
 /** The options of each command as the usage lists them, and the values of `--format`. */
 function usage(): Map<string, { options: Set<string>; formats: Set<string> }> {
@@ -120,5 +118,28 @@ describe('the agent skill', () => {
     expect(skill).toContain(
       'https://github.com/GravionLabs/ariadne/releases/latest/download/ariadne-cli.tgz',
     );
+  });
+});
+
+describe('the Node.js version of the command', () => {
+  const engines = (JSON.parse(read('../package.json')) as { engines: { node: string } }).engines
+    .node;
+  const lowest = /^>=(\d+)$/.exec(engines)?.[1];
+
+  it('is a lowest major version in engines.node', () => {
+    expect(lowest, engines).toBeDefined();
+  });
+
+  it.each([
+    ['skills/ariadne/SKILL.md', skill],
+    ['apps/cli/README.md', read('../README.md')],
+  ])('is the one %s names', (_file, text) => {
+    const named = [...text.matchAll(/\bNode(?:\.js)?\s+(?:>=\s*|v)?(\d+)/g)].map((m) => m[1]);
+    expect(named.length).toBeGreaterThan(0);
+    expect(named).toEqual(named.map(() => lowest));
+  });
+
+  it('is the one the bundle is built for', () => {
+    expect(/target: 'node(\d+)'/.exec(read('../build.mjs'))?.[1]).toBe(lowest);
   });
 });
