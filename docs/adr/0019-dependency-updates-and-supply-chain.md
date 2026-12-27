@@ -36,10 +36,13 @@ tooling, types, github-actions) opened up to ten pull requests; packages that mu
 pull request, because there are only two.
 
 The configuration sets no `groupName` of its own: a later rule would split the preset's groups again. A version the
-repository must not take is held with `allowedVersions`:
+repository must not take is held with `allowedVersions`, or with `enabled: false` when no newer version at all may
+come in:
 
 - `@types/vscode <1.97.0`: never newer than `engines.vscode` (`^1.96.0`) of the `.vsix`; raise both by hand.
 - `typescript <6.1.0`: the peer range of Angular 22 (#521, below).
+- `node` 22 of the CLI (#744, below): no update of `engines.node` in `apps/cli/package.json`, nor of the
+  `node-version` of `actions/setup-node` in `ci.yml` (job `cli-package`); raise both by hand.
 
 `tree-sitter-c-sharp` and `web-tree-sitter` must stay compatible (the `.vsix` test checks their WebAssembly); the
 oxc tools are pinned exactly and the lint probe of `pnpm lint` shows a rule the Angular JS plugin no longer reports.

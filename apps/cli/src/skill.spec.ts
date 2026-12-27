@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { createNodeParser } from '@ariadne/masstransit/node';
 import { describe, expect, it } from 'vitest';
+import { parse } from 'yaml';
 import { Io, USAGE, run } from './cli';
 import { testFonts } from './test-fonts';
 
@@ -137,6 +138,16 @@ describe('the Node.js version of the command', () => {
     const named = [...text.matchAll(/\bNode(?:\.js)?\s+(?:>=\s*|v)?(\d+)/g)].map((m) => m[1]);
     expect(named.length).toBeGreaterThan(0);
     expect(named).toEqual(named.map(() => lowest));
+  });
+
+  it('is the one CI runs the packed command on', () => {
+    const ci = parse(read('../../../.github/workflows/ci.yml')) as {
+      jobs: Record<string, { steps: { uses?: string; with?: Record<string, unknown> }[] }>;
+    };
+    const versions = ci.jobs['cli-package'].steps
+      .filter((step) => step.uses?.startsWith('actions/setup-node@'))
+      .map((step) => String(step.with?.['node-version']));
+    expect(versions).toEqual([lowest]);
   });
 
   it('is the one the bundle is built for', () => {
