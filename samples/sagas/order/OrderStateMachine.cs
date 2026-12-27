@@ -62,3 +62,16 @@ public class OrderStateMachine : MassTransitStateMachine<OrderState>
     public Event<PaymentFailed> PaymentFailed { get; private set; } = null!;
     public Event<OrderShipped> OrderShipped { get; private set; } = null!;
 }
+
+// The messages. After the classes, so that the lines the importer names in its warnings stay.
+public record OrderSubmitted(Guid OrderId);
+public record StockReserved(Guid CorrelationId);
+public record StockUnavailable(Guid CorrelationId);
+public record PaymentCharged(Guid CorrelationId);
+public record PaymentFailed(Guid CorrelationId);
+public record OrderShipped(Guid CorrelationId);
+public record ReserveStock(Guid CorrelationId);
+public record ChargePayment(Guid CorrelationId);
+public record ShipOrder(Guid CorrelationId);
+public record OrderRejected(Guid CorrelationId);
+public record OrderCompleted(Guid CorrelationId);

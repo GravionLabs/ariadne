@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Generates C# from every sample diagram and compiles it against MassTransit, so the generator
-# cannot emit code that does not build. The library samples (samples/library) are compiled too, the
-# hand-written C# of each and the C# generated for it, each on its own because they share a
-# namespace. Needs the .NET 10 SDK (CI installs it; it is not needed to develop Ariadne).
+# cannot emit code that does not build. The hand-written C# the importer is tested with is compiled
+# too: that of every folder of samples/sagas, and that of every library sample (samples/library) next
+# to the C# generated for it, each folder on its own because folders may declare the same types. Needs the .NET 10 SDK (CI installs it; it is not needed to develop Ariadne).
 # Usage: scripts/compile-generated.sh [work-dir]
 set -euo pipefail
 
@@ -39,9 +39,9 @@ done
 echo "Generated C# for $count diagrams; compiling…"
 dotnet build "$work/Generated.csproj" --nologo -v q
 
-# The library: every sample's hand-written C# and its generated C#, one project run for each folder.
-mkdir -p "$work/library"
-cat > "$work/library/Library.csproj" <<XML
+# The hand-written C#: one project, run for each folder.
+mkdir -p "$work/samples"
+cat > "$work/samples/Samples.csproj" <<XML
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>$framework</TargetFramework>
@@ -56,15 +56,25 @@ cat > "$work/library/Library.csproj" <<XML
   </ItemGroup>
 </Project>
 XML
-built=0
+
+# Compiles the *.cs files of one folder; a folder without any is left out (returns 1).
+compile_folder() {
+  ls "$1"/*.cs >/dev/null 2>&1 || return 1
+  echo "Compiling ${1#"$root"/}…"
+  # `exit`, not the status: `set -e` does not apply in a function that is called in a condition.
+  dotnet build "$work/samples/Samples.csproj" --nologo -v q -p:SampleDir="$1" || exit 1
+}
+
+sagas=0
+for sample in "$root"/samples/sagas/*/; do
+  if compile_folder "${sample%/}"; then sagas=$((sagas + 1)); fi
+done
+echo "Compiled $sagas saga sample folders."
+
+library=0
 for sample in "$root"/samples/library/*/; do
-  name="$(basename "$sample")"
-  for dir in "$sample" "$sample/generated"; do
-    [ -d "$dir" ] || continue
-    ls "$dir"/*.cs >/dev/null 2>&1 || continue
-    echo "Compiling ${dir#"$root"/}…"
-    dotnet build "$work/library/Library.csproj" --nologo -v q -p:SampleDir="$dir"
-    built=$((built + 1))
+  for dir in "${sample%/}" "${sample}generated"; do
+    if compile_folder "$dir"; then library=$((library + 1)); fi
   done
 done
-echo "Compiled $built library folders."
+echo "Compiled $library library folders."

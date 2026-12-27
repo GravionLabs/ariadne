@@ -76,10 +76,11 @@ Every change comes with tests, and the suite is green before every commit.
   never for time; see "Flaky tests" in `apps/vscode/DEVELOPING.md`.
 - **Viewer package test:** `pnpm --filter @ariadne/viewer test:package` packs the viewer and uses it
   from a clean project.
-- **Generated C# compiles:** `pnpm --filter @ariadne/cli build && scripts/compile-generated.sh`
-  needs the .NET 10 SDK (the `generated-csharp` job in
+- **C# compiles:** `pnpm --filter @ariadne/cli build && scripts/compile-generated.sh` compiles the
+  generated C# and the hand-written sample sagas (`samples/sagas`, `samples/library`) against
+  MassTransit. It needs the .NET 10 SDK (the `generated-csharp` job in
   [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs it; you only need it when you change
-  the generator).
+  the generator or a sample).
 
 ## The images of the user guide
 
