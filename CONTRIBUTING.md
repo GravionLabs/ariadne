@@ -124,6 +124,10 @@ Every issue and pull request is also an item of the project board; set its **Lev
   `release/next`, merged with a merge commit by a maintainer, or a hotfix
   ([ADR 0027](docs/adr/0027-release-branch.md)). The issue closes when its pull request is merged
   into `release/next`.
+- After a hotfix, and after any other merge into `main` such as a Renovate pull request, merge
+  `main` back into `release/next` with a merge commit. The job `main-ahead` of the `Release branch`
+  workflow checks it (`scripts/main-ahead.mjs`): it lists the commits `release/next` lacks in one
+  comment on the release pull request, and fails no check.
 - Do not stack PRs on other feature branches. A PR merged into a branch that is then squash-merged
   is lost (this happened to #332 and #336). Wait for the parent to merge, then open the next PR from
   `release/next`. The `PR base` check fails otherwise.
