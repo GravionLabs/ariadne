@@ -2,7 +2,9 @@
 
 Ariadne is a saga diagram editor (Angular + Foblex f-flow), a VS Code extension and a command line,
 all working on `*.saga.yaml` files. It documents sagas; it never runs them. [`AGENTS.md`](AGENTS.md)
-is the short version of the rules below, for coding agents.
+is the short version of the rules below, for coding agents;
+what only some tasks need is in `docs/agents-md-refs/`, and `scripts/agents-md.spec.mjs` keeps each of
+these files within 8,000 characters.
 
 ## Setup
 
