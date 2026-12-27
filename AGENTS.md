@@ -10,7 +10,7 @@ Ariadne documents sagas and flows and never runs them: the viewer offers events,
 - Templates live in `.html` files, not inline (specs excepted).
 - A disabled lint rule or an `oxlint-disable-next-line` names its reason.
 - Add or update an ADR in `docs/adr/` for an architectural change.
-- **Work goes into `release/next`, never straight into `main`.** Cut the branch `<type>/<nr>-<slug>` from `release/next` and open the PR into `release/next`. `main` is released code: every push to it is a release, and it only receives the release PR from `release/next` (merged by a person) or a hotfix. See `docs/adr/0027-release-branch.md`.
+- **Work goes into `release/next`, never straight into `main`.** Cut the branch `<type>/<nr>-<slug>` from `release/next` and open the PR into `release/next` (squash). `main` is released code: every push to it is a release, and it only receives the release PR from `release/next` (merge commit, merged by a person) or a hotfix. See `docs/adr/0027-release-branch.md`.
 
 ## Verify
 
