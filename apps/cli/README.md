@@ -23,6 +23,7 @@ A given version: `…/releases/download/v<version>/ariadne-cli-<version>.tgz`.
 ```sh
 ariadne lint docs/                                   # every diagram below docs/, exit 1 on errors
 ariadne lint --format json --max-warnings 0 order.saga.yaml
+ariadne lint --format github docs/                   # annotations in GitHub Actions
 ariadne export order.saga.yaml --format svg -o order.svg   # mermaid | svg | png | md
 ariadne export docs/ --format svg -o site/sagas      # one picture per diagram
 ariadne generate order.saga.yaml -o src/Orders       # diagram -> C#
@@ -77,6 +78,25 @@ order.saga.yaml: error: The saga has no initial state. (no-initial-state)
 
 With `--format json` such a finding has `line` and `column` next to `severity`, `code`, `message`, `elementId`
 and `element`.
+
+With `--format github` each finding is a GitHub Actions
+[workflow command](https://docs.github.com/actions/reference/workflows-and-actions/workflow-commands), so a pull
+request shows it as an annotation on the file and line. An error is `::error`, a warning `::warning`, a hint
+`::notice`, with the code of the finding as its title; a file that is not a diagram is one `::error` without a title,
+with its position when it is known. The summary line follows as plain text, and the exit codes and `--max-warnings`
+work as with the other formats. GitHub finds the file by its path from the root of the repository, so run the command
+there; the standard input has no file, so its findings carry none. As a step of a workflow:
+
+```yaml
+- name: Lint the saga diagrams
+  run: |
+    npm install -g https://github.com/GravionLabs/ariadne/releases/latest/download/ariadne-cli.tgz
+    ariadne lint --format github docs/
+```
+
+```text
+::error file=docs/order.saga.yaml,line=12,col=11,title=unreachable-state::“Orphan” cannot be reached from the initial state.
+```
 
 `ariadne --help` lists every option. Exit codes: 0 all good, 1 findings, 2 wrong usage or a file that cannot be
 read or written.

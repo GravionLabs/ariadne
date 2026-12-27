@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { basename, dirname, relative, resolve } from 'node:path';
+import { basename, dirname, normalize, relative, resolve, sep } from 'node:path';
 import { parseArgs } from 'node:util';
 import {
   DiagramFormatError,
@@ -74,7 +74,7 @@ export const VERSION: string = JSON.parse(
 export const USAGE = `ariadne ${VERSION}: check, export and convert saga diagrams to and from C#
 
 Usage:
-  ariadne lint <file|dir…> [--format text|json] [--max-warnings <n>]
+  ariadne lint <file|dir…> [--format text|json|github] [--max-warnings <n>]
   ariadne export <file|dir…> --format mermaid|svg|png|md [-o <file|dir>]
   ariadne generate <file> [-o <dir>]
   ariadne import <file.cs|dir…> [-o <dir>] [--format yaml|json]
@@ -90,7 +90,9 @@ handled once. A directory without a diagram is reported in one line (exit 1).
 
 Commands:
   lint      Report modelling mistakes. Exits with 1 when there are errors (or more warnings
-            than --max-warnings), so it can fail a CI build.
+            than --max-warnings), so it can fail a CI build. --format github writes a GitHub
+            Actions workflow command per finding, so it shows as an annotation on its file and
+            line; run it from the root of the repository.
   export    Write the diagram as Mermaid text, SVG, PNG or a Markdown documentation page.
             Text formats go to the standard output unless -o is given; PNG needs -o.
             With a directory or several files, -o is required and names a directory: one file
@@ -295,8 +297,8 @@ async function lint(args: readonly string[], io: Io): Promise<number> {
   });
   if (positionals.length === 0) throw new UsageError('lint needs at least one file or directory.');
   const format = values.format ?? 'text';
-  if (format !== 'text' && format !== 'json') {
-    throw new UsageError(`Unknown lint format “${format}”: use text or json.`);
+  if (format !== 'text' && format !== 'json' && format !== 'github') {
+    throw new UsageError(`Unknown lint format “${format}”: use text, json or github.`);
   }
   const maxWarnings =
     values['max-warnings'] === undefined ? Infinity : Number(values['max-warnings']);
@@ -359,7 +361,8 @@ async function lint(args: readonly string[], io: Io): Promise<number> {
       )}\n`,
     );
   } else if (reports.length > 0) {
-    io.stdout(formatText(reports, { errors, warnings, hints: count('info') }));
+    const print = format === 'github' ? formatGithub : formatText;
+    io.stdout(print(reports, { errors, warnings, hints: count('info') }));
   }
   return errors > 0 || warnings > maxWarnings || empty.length > 0 ? 1 : 0;
 }
@@ -372,31 +375,98 @@ function nameOf(diagram: Diagram, id: string): string {
   return `${name(edge.source)} → ${name(edge.target)}`;
 }
 
-function formatText(
-  reports: readonly LintReport[],
-  total: { errors: number; warnings: number; hints: number },
-): string {
+interface LintTotal {
+  errors: number;
+  warnings: number;
+  hints: number;
+}
+
+/** The findings of a report: errors first, then warnings, then hints. */
+function bySeverity(report: LintReport) {
+  return [...report.findings].sort(
+    (a, b) => SEVERITY_ORDER.indexOf(a.severity) - SEVERITY_ORDER.indexOf(b.severity),
+  );
+}
+
+function summary(reports: readonly LintReport[], total: LintTotal): string {
+  const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+  return total.errors + total.warnings + total.hints === 0
+    ? `No problems in ${plural(reports.length, 'file')}.`
+    : `${plural(total.errors, 'error')}, ${plural(total.warnings, 'warning')}, ${plural(total.hints, 'hint')} in ${plural(reports.length, 'file')}.`;
+}
+
+function formatText(reports: readonly LintReport[], total: LintTotal): string {
   const lines: string[] = [];
   for (const report of reports) {
     if (report.invalid) {
       lines.push(`${report.file}: error: not a valid saga diagram: ${report.invalid}`);
       continue;
     }
-    const sorted = [...report.findings].sort(
-      (a, b) => SEVERITY_ORDER.indexOf(a.severity) - SEVERITY_ORDER.indexOf(b.severity),
-    );
-    for (const f of sorted) {
+    for (const f of bySeverity(report)) {
       const where = f.element ? ` [${f.element}]` : '';
       const file = f.line ? `${report.file}:${f.line}:${f.column}` : report.file;
       lines.push(`${file}: ${f.severity}: ${f.message}${where} (${f.code})`);
     }
   }
-  const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
-  lines.push(
-    total.errors + total.warnings + total.hints === 0
-      ? `No problems in ${plural(reports.length, 'file')}.`
-      : `${plural(total.errors, 'error')}, ${plural(total.warnings, 'warning')}, ${plural(total.hints, 'hint')} in ${plural(reports.length, 'file')}.`,
-  );
+  lines.push(summary(reports, total));
+  return `${lines.join('\n')}\n`;
+}
+
+/** The workflow command of GitHub Actions for each severity. */
+const GITHUB_COMMANDS: Record<Severity, string> = {
+  error: 'error',
+  warning: 'warning',
+  info: 'notice',
+};
+
+/** The escaping of the message of a workflow command. */
+function escapeData(text: string): string {
+  return text.replaceAll('%', '%25').replaceAll('\r', '%0D').replaceAll('\n', '%0A');
+}
+
+/** The escaping of a property value of a workflow command. */
+function escapeProperty(text: string): string {
+  return escapeData(text).replaceAll(':', '%3A').replaceAll(',', '%2C');
+}
+
+/**
+ * One workflow command. The standard input has no file to annotate, so it gets neither a file nor
+ * a position. The path is written as GitHub knows it: relative, without `./`, with `/`.
+ */
+function workflowCommand(
+  command: string,
+  file: string,
+  at: { line?: number; column?: number } | null | undefined,
+  title: string | undefined,
+  message: string,
+): string {
+  const properties: [string, string | number | undefined][] = [];
+  if (file !== STDIN) {
+    properties.push(['file', normalize(file).split(sep).join('/')]);
+    properties.push(['line', at?.line], ['col', at?.column]);
+  }
+  properties.push(['title', title]);
+  const written = properties
+    .filter(([, value]) => value !== undefined)
+    .map(([key, value]) => `${key}=${escapeProperty(String(value))}`)
+    .join(',');
+  return `::${command}${written ? ` ${written}` : ''}::${escapeData(message)}`;
+}
+
+function formatGithub(reports: readonly LintReport[], total: LintTotal): string {
+  const lines: string[] = [];
+  for (const report of reports) {
+    if (report.invalid) {
+      const message = `not a valid saga diagram: ${report.invalid}`;
+      lines.push(workflowCommand('error', report.file, report.location, undefined, message));
+      continue;
+    }
+    for (const f of bySeverity(report)) {
+      const command = GITHUB_COMMANDS[f.severity];
+      lines.push(workflowCommand(command, report.file, f, f.code, f.message));
+    }
+  }
+  lines.push(summary(reports, total));
   return `${lines.join('\n')}\n`;
 }
 

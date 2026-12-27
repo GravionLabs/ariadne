@@ -228,10 +228,101 @@ nodes:
     expect(reports[1].invalid).toContain('nodes must be a list');
   });
 
+  describe('--format github', () => {
+    const github = async (files: Record<string, string>, ...args: string[]) => {
+      const t = setup(files);
+      const code = await t.run('lint', '--format', 'github', ...args);
+      return { code, lines: t.stdout().trimEnd().split('\n') };
+    };
+
+    it('writes a workflow command per finding, errors first, and the summary', async () => {
+      const { code, lines } = await github({ 'bad.saga.yaml': bad }, 'bad.saga.yaml');
+      expect(code).toBe(1);
+      expect(lines[0]).toBe(
+        '::error file=bad.saga.yaml,line=5,col=36,title=unreachable-state::“Orphan” cannot be reached from the initial state.',
+      );
+      expect(lines).toContain(
+        '::warning file=bad.saga.yaml,line=9,col=11,title=missing-event::The transition from “Working” to “Done” has no event.',
+      );
+      expect(lines.slice(0, -1).every((l) => /^::(error|warning) /.test(l))).toBe(true);
+      expect(lines.at(-1)).toBe('1 error, 2 warnings, 0 hints in 1 file.');
+    });
+
+    it('writes a hint as a notice', async () => {
+      const { code, lines } = await github({ 'o.saga.yaml': orderSaga }, 'o.saga.yaml');
+      expect(code).toBe(0);
+      expect(lines[0]).toMatch(/^::notice file=o\.saga\.yaml,line=\d+,col=\d+,title=[a-z-]+::./);
+      expect(lines.at(-1)).toMatch(/^0 errors, 0 warnings, \d+ hints? in 1 file\.$/);
+    });
+
+    it('leaves out the position of a finding about the whole diagram', async () => {
+      const noStart = 'version: 3\nnodes:\n  - { id: e, type: end, name: Done }\n';
+      const { lines } = await github({ 'a.saga.yaml': noStart }, 'a.saga.yaml');
+      expect(lines[0]).toBe(
+        '::error file=a.saga.yaml,title=no-initial-state::The saga has no initial state.',
+      );
+    });
+
+    it('writes a file that is not a diagram as one error, with its position if known', async () => {
+      const { code, lines } = await github(
+        { 'broken.saga.yaml': 'version: 3\nnodes: 3\n', 'old.saga.yaml': '[\n' },
+        'broken.saga.yaml',
+        'old.saga.yaml',
+      );
+      expect(code).toBe(1);
+      expect(lines).toHaveLength(3);
+      expect(lines[0]).toMatch(
+        /^::error file=broken\.saga\.yaml,line=2,col=\d+::not a valid saga diagram: .*nodes must be a list/,
+      );
+      expect(lines[1]).toMatch(/^::error file=old\.saga\.yaml,line=\d+,col=\d+::not a valid/);
+      expect(lines.at(-1)).toBe('2 errors, 0 warnings, 0 hints in 2 files.');
+    });
+
+    it('writes no position when none is known', async () => {
+      const huge = `version: 3\nname: ${'x'.repeat(5_000_000)}\n`;
+      const { lines } = await github({ 'huge.saga.yaml': huge }, 'huge.saga.yaml');
+      expect(lines[0]).toBe(
+        '::error file=huge.saga.yaml::not a valid saga diagram: The file is 5 MB; Ariadne reads diagrams up to 5 MB.',
+      );
+    });
+
+    it('escapes the message and the properties', async () => {
+      const odd = bad.replace('name: Orphan', 'name: "50%, a:b\\r\\nc"');
+      const file = 'a:b,c%\r\n.saga.yaml';
+      const { lines } = await github({ [file]: odd }, file);
+      expect(lines[0]).toBe(
+        '::error file=a%3Ab%2Cc%25%0D%0A.saga.yaml,line=5,col=36,title=unreachable-state::“50%25, a:b%0D%0Ac” cannot be reached from the initial state.',
+      );
+    });
+
+    it('writes the path without ./', async () => {
+      const { lines } = await github({ './d/bad.saga.yaml': bad }, './d/bad.saga.yaml');
+      expect(lines[0]).toMatch(/^::error file=d\/bad\.saga\.yaml,/);
+    });
+
+    it('gives the standard input neither a file nor a position', async () => {
+      const t = setup({}, {}, bad);
+      expect(await t.run('lint', '--format', 'github', '-')).toBe(1);
+      expect(t.stdout().split('\n')[0]).toBe(
+        '::error title=unreachable-state::“Orphan” cannot be reached from the initial state.',
+      );
+    });
+
+    it('fails on warnings only above --max-warnings', async () => {
+      const warned = bad.replace('  - { id: lost, type: state, name: Orphan }\n', '');
+      const files = { 'w.saga.yaml': warned };
+      expect((await github(files, 'w.saga.yaml')).code).toBe(0);
+      expect((await github(files, 'w.saga.yaml', '--max-warnings', '1')).code).toBe(0);
+      expect((await github(files, 'w.saga.yaml', '--max-warnings', '0')).code).toBe(1);
+      expect((await github({}, 'missing.saga.yaml')).code).toBe(2);
+    });
+  });
+
   it('needs files, and a known format and a number', async () => {
     const t = setup({ 'order.saga.yaml': orderSaga });
     expect(await t.run('lint')).toBe(2);
     expect(await t.run('lint', '--format', 'xml', 'order.saga.yaml')).toBe(2);
+    expect(t.stderr()).toContain('use text, json or github.');
     expect(await t.run('lint', '--max-warnings', 'many', 'order.saga.yaml')).toBe(2);
   });
 
