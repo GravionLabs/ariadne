@@ -1,13 +1,16 @@
 # Pushes to a release branch, handled by the reusable workflow release-branch.yml of GravionLabs/ci: keeps the
 # release PR into main open and current, closes the issues whose PR was merged into the branch ("ships with
 # <milestone>") and syncs the project field Needs. `Closes #n` alone only fires on the default branch.
+# A push to main runs only the job main-ahead, which also follows each push to a release branch: it reports the
+# commits of main that the release branch does not contain in a comment on the release PR
+# (scripts/main-ahead.mjs, ADR 0027).
 # CI_APP_ID / CI_APP_PRIVATE_KEY: the GitHub App "GravionLabs CI" (a PR created with the GITHUB_TOKEN triggers
 # no required checks); GH_PAT is the deprecated fallback.
 name: Release branch
 
 on:
   push:
-    branches: ['release/**']
+    branches: [main, 'release/**']
   workflow_dispatch:
     inputs:
       dry-run:
@@ -19,6 +22,7 @@ permissions: {}
 
 jobs:
   release-branch:
+    if: github.event_name != 'push' || github.ref != 'refs/heads/main'
     permissions:
       contents: read
       issues: write
@@ -31,3 +35,29 @@ jobs:
       CI_APP_ID: ${{ secrets.CI_APP_ID }}
       CI_APP_PRIVATE_KEY: ${{ secrets.CI_APP_PRIVATE_KEY }}
       GH_PAT: ${{ secrets.GH_PAT }}
+
+  main-ahead:
+    needs: release-branch
+    # Also when the job above was skipped (push to main) or failed; it runs first to open the release PR.
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    # One run per release branch at a time, so two pushes cannot both add the comment.
+    concurrency:
+      group: main-ahead-${{ github.ref_name == 'main' && 'release/next' || github.ref_name }}
+    steps:
+      # Neither step fails the run: the finding is no red check.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        continue-on-error: true
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Compare with main
+        env:
+          BRANCH: ${{ github.ref_name == 'main' && 'release/next' || github.ref_name }}
+          DRY_RUN: ${{ inputs.dry-run == true }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node scripts/main-ahead.mjs || echo "::warning::main-ahead: the check could not run"
