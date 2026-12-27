@@ -97,7 +97,8 @@ The generated code is a starting point:
 - a timeout is written as `Name.Received`, also one read from `Name.AnyReceived`;
 - names are turned into C# identifiers (`Charging payment` → `ChargingPayment`), and a clash gets a number.
 
-Save generated files where you want them; Ariadne never overwrites a project.
+Save generated files where you want them; Ariadne does not overwrite a project unless you tell it to
+(`generate --force` on the command line).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../images/guide/generate-dialog-dark.png">
@@ -126,8 +127,21 @@ The [extension](vscode.md) does the same next to the code:
 ```sh
 ariadne generate order.saga.yaml -o src/Orders       # diagram -> C#
 ariadne import src/Orders -o docs                    # C# -> diagram
+ariadne import src/Orders -o docs --merge            # again, keeping what a person wrote
 ariadne diff docs/order.saga.yaml src/Orders          # exit code 1 when they differ
 ```
+
+`generate` writes nothing when one of its target files exists already, for example a state machine in which you have
+filled in a `TODO`: it names each existing file on the standard error and exits with 1. `--force` overwrites them.
+
+`import` without `--merge` replaces an existing diagram, with everything a person added to it. `import --merge` writes
+a missing file as usual and merges into an existing one by the [merge rules](../specs/diagram-merge.md): the structure
+comes from the code; the diagram's name and description, direction, spacing, per state description, color, retry,
+timeout and compensation, and per transition `eventSource` and `kind` stay as they are in the file. Removed states and
+transitions are listed on the standard error. The `saga` block comes from the code, so a `saga.source` that the VS Code
+extension has set is lost, and so are YAML comments. An existing file that is not a diagram is left alone and named on
+the standard error; the other sagas are still written, and the exit code is 1. Only the file in the chosen `--format`
+is looked at: an `Order.saga.yaml` is not merged into an `Order.saga.json`.
 
 Both take files and folders. A folder is read with every `*.cs` below it, except `bin/`, `obj/`, `node_modules/`,
 folders starting with a dot, `*.g.cs` and `*.Designer.cs`, so base classes and extension methods in other files are

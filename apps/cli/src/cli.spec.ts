@@ -455,6 +455,31 @@ describe('ariadne generate', () => {
     expect(t.disk.get(names[0])).toContain('MassTransitStateMachine<');
   });
 
+  it('writes nothing when a target exists, and names each one', async () => {
+    const t = setup({
+      'order.saga.yaml': orderSaga,
+      'out/OrderState.cs': 'mine',
+      'out/Contracts.cs': 'mine too',
+    });
+    expect(await t.run('generate', 'order.saga.yaml', '-o', 'out')).toBe(1);
+    expect(t.disk.get('out/OrderState.cs')).toBe('mine');
+    expect(t.disk.get('out/Contracts.cs')).toBe('mine too');
+    expect(t.disk.size).toBe(3);
+    expect(t.stdout()).toBe('');
+    for (const name of ['OrderState.cs', 'Contracts.cs']) {
+      expect(t.stderr()).toContain(`out/${name}: already exists; nothing written`);
+    }
+    expect(t.stderr().match(/already exists/g)).toHaveLength(2);
+  });
+
+  it('overwrites the existing files with --force', async () => {
+    const t = setup({ 'order.saga.yaml': orderSaga, 'out/OrderState.cs': 'mine' });
+    expect(await t.run('generate', 'order.saga.yaml', '-o', 'out', '--force')).toBe(0);
+    expect(t.disk.get('out/OrderState.cs')).not.toBe('mine');
+    expect(t.disk.size).toBe(4);
+    expect(t.stdout().trim().split('\n')).toHaveLength(3);
+  });
+
   it('needs one file', async () => {
     const t = setup();
     expect(await t.run('generate')).toBe(2);
@@ -516,6 +541,56 @@ describe('ariadne import', () => {
       'out/OrderStateMachine.saga.yaml',
       'out/BookingStateMachine.saga.yaml',
     ]);
+  });
+});
+
+describe('ariadne import over an existing diagram', () => {
+  const target = 'out/OrderStateMachine.saga.yaml';
+  /** The imported order diagram after a person has worked on it. */
+  const edited = () => {
+    const diagram = parseDiagram(orderGolden);
+    diagram.description = 'By hand';
+    diagram.nodes.push({ id: 'gone', type: 'state', name: 'Gone', color: 'red' });
+    return serializeDiagram(diagram);
+  };
+
+  it('replaces it without --merge', async () => {
+    const t = setup({ 'Order.cs': orderCode, [target]: edited() });
+    expect(await t.run('import', 'Order.cs', '-o', 'out')).toBe(0);
+    expect(t.disk.get(target)).toBe(orderGolden);
+  });
+
+  it('--merge keeps what a person wrote and reports what was removed', async () => {
+    const t = setup({ 'Order.cs': orderCode, [target]: edited() });
+    expect(await t.run('import', 'Order.cs', '-o', 'out', '--merge')).toBe(0);
+    const merged = parseDiagram(t.disk.get(target) as string);
+    expect(merged.description).toBe('By hand');
+    expect(merged.nodes.some((n) => n.id === 'gone')).toBe(false);
+    expect(t.stderr()).toContain(`${target}: “Gone” removed, its color is lost`);
+    expect(t.stdout()).toBe(`${target}\n`);
+  });
+
+  it('--merge writes a missing target as without it', async () => {
+    const t = setup({ 'Order.cs': orderCode });
+    expect(await t.run('import', 'Order.cs', '-o', 'out', '--merge')).toBe(0);
+    expect(t.disk.get(target)).toBe(orderGolden);
+  });
+
+  it('--merge looks only at the target in the chosen --format', async () => {
+    const t = setup({ 'Order.cs': orderCode, [target]: edited() });
+    expect(await t.run('import', 'Order.cs', '-o', 'out', '--format', 'json', '--merge')).toBe(0);
+    expect(t.disk.get(target)).toBe(edited());
+    const json = parseDiagram(t.disk.get('out/OrderStateMachine.saga.json') as string);
+    expect(json.description).toBeUndefined();
+  });
+
+  it('--merge leaves an invalid target alone and writes the other sagas', async () => {
+    const t = setup({ 'Order.cs': orderCode, 'Booking.cs': bookingCode, [target]: 'version: 9\n' });
+    expect(await t.run('import', 'Order.cs', 'Booking.cs', '-o', 'out', '--merge')).toBe(1);
+    expect(t.disk.get(target)).toBe('version: 9\n');
+    expect(t.disk.has('out/BookingStateMachine.saga.yaml')).toBe(true);
+    expect(t.stderr()).toContain(`${target}: not a valid saga diagram`);
+    expect(t.stdout()).toBe('out/BookingStateMachine.saga.yaml\n');
   });
 });
 

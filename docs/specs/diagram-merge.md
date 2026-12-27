@@ -2,7 +2,7 @@
 
 After the first export people add descriptions, colors, the source of an external event, retry and
 timeout notes. Writing a diagram that comes from code over the file must not delete them. The same
-rules are used by `ariadne convert --merge` (`mergeDiagram` in `@ariadne/core`). The test cases are in
+rules are used by `ariadne convert --merge` and `ariadne import --merge` (`mergeDiagram` in `@ariadne/core`). The test cases are in
 [`diagram-merge.cases.json`](diagram-merge.cases.json): each has `existing`, `incoming`, `expected`
 (all diagram files as JSON) and `removed` (the messages, in order).
 
