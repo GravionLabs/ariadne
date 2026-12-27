@@ -1250,6 +1250,15 @@ class SagaReader {
         const request = this.requestIn(inner, place);
         if (request)
           this.enterRequests.set(state, [...(this.enterRequests.get(state) ?? []), request]);
+      } else if (inner.name === 'TransitionTo' || inner.name === 'Finalize') {
+        // A transition needs an event, so this one is only reported, at each place.
+        const target = inner.name === 'Finalize' ? FINAL : lastName(inner.args[0] ?? null);
+        this.warn(
+          place,
+          target
+            ? `${state} moves on to ${target} when it is entered (WhenEnter); a transition without an event is not drawn.`
+            : 'TransitionTo(…) names no state that could be read.',
+        );
       } else {
         this.runsCode(inner, place);
       }

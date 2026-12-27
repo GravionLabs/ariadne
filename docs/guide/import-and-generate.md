@@ -52,6 +52,8 @@ What is not drawn is listed as a **warning with file and line**:
   that change nothing in the diagram, such as `SetCompletedWhenFinalized`, stay silent);
 - `Fault`, `OnUnhandledEvent`, `Switch`, and `WhenLeave`, `WhenEnterAny`, `WhenLeaveAny`, `BeforeEnter`, `AfterLeave`
   and `Finally`;
+- `TransitionTo` and `Finalize` in `WhenEnter`: a transition without an event is not drawn, so `ariadne lint` may then
+  report the target as unreachable;
 - anything sent, published, requested or scheduled on the way into the final state, because nothing happens in a
   final state;
 - transitions into one state that do different things, because the diagram shows what happens on the state;
