@@ -1,5 +1,13 @@
-import { Diagram, TimelineEntry } from '@ariadne/core';
-import { replaceLineBreaks } from './text';
+import {
+  ACTIVITY_VERBS,
+  compensationOrder,
+  Diagram,
+  DiagramEdge,
+  DiagramNode,
+  eventLabel,
+  TimelineEntry,
+} from '@ariadne/core';
+import { replaceLineBreaks, trimChar } from './text';
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
@@ -77,4 +85,87 @@ export function describeTimeline(entries: readonly TimelineEntry[]): string {
     sentences.splice(problem >= 0 ? problem : sentences.length, 0, moved);
   }
   return sentences.join(' ') || 'No path.';
+}
+
+/** Words the state diagram grammar treats as keywords; an id must not be one of them. */
+const RESERVED = new Set([
+  'state',
+  'end',
+  'note',
+  'class',
+  'classdef',
+  'direction',
+  'style',
+  'click',
+  'as',
+  'left',
+  'right',
+  'of',
+  'title',
+  'default',
+  'hide',
+  'scale',
+  'accdescr',
+  'acctitle',
+]);
+
+/**
+ * State ids of a text diagram (Mermaid, PlantUML) cannot contain spaces or punctuation: the name
+ * with every other character replaced by `_`, made unique. A state whose name differs from its id
+ * is declared with the name and the id as its alias.
+ */
+export function stateIds(nodes: readonly DiagramNode[]): Map<string, string> {
+  const used = new Set<string>();
+  const ids = new Map<string, string>();
+  for (const node of nodes) {
+    let base = trimChar(node.name.replace(/[^\p{L}\p{N}_]+/gu, '_'), '_') || node.type;
+    if (/^\d/.test(base) || RESERVED.has(base.toLowerCase())) base = `s_${base}`;
+    let id = base;
+    for (let i = 2; used.has(id.toLowerCase()); i++) id = `${base}_${i}`;
+    used.add(id.toLowerCase());
+    ids.set(node.id, id);
+  }
+  return ids;
+}
+
+/**
+ * `Event / Send A, Publish B`: the event that triggers the transition, then what the saga does on
+ * entering the target state. An event from outside the saga is marked `(from Shop API)`. Not
+ * escaped: that is the matter of the format.
+ */
+export function transitionLabel(edge: DiagramEdge, target: DiagramNode): string {
+  const event =
+    edge.event && `${eventLabel(edge)}${edge.eventSource ? ` (from ${edge.eventSource})` : ''}`;
+  const activities = (target.activities ?? [])
+    .map((a) => `${ACTIVITY_VERBS[a.kind]} ${a.name}`)
+    .join(', ');
+  const body = [event, activities && (event ? `/ ${activities}` : activities)].filter(Boolean);
+  const label = body.join(' ');
+  return edge.kind === 'compensation' ? `compensate${label ? `: ${label}` : ''}` : label;
+}
+
+/**
+ * What the note of a state says, one entry each: requests, routing slips, timers, the events a
+ * join waits for (`joins`: `joinEventsOf` the diagram) and ignored events. Not escaped.
+ */
+export function stateNotes(node: DiagramNode, joins: ReadonlyMap<string, string[]>): string[] {
+  return [
+    ...(node.requests ?? []).map(
+      (r) => `Requests ${r.name}${r.timeout ? ` (timeout ${r.timeout})` : ''}`,
+    ),
+    ...(node.routingSlips ?? []).map((s) => {
+      const undo = compensationOrder(s).map((a) => a.name);
+      return `Routing slip ${s.name}: ${s.activities.map((a) => a.name).join(' → ') || 'no activities'}${undo.length ? ` (undo: ${undo.join(', ')})` : ''}`;
+    }),
+    ...(node.timers ?? []).map(
+      (t) =>
+        `${t.action === 'schedule' ? 'Schedules' : 'Unschedules'} ${t.name}${t.delay ? ` in ${t.delay}` : ''}`,
+    ),
+    ...(node.type === 'join'
+      ? [
+          `${node.name} when ${(joins.get(node.id) ?? []).join(' + ') || 'its events'} have all arrived`,
+        ]
+      : []),
+    ...(node.ignores?.length ? [`Ignores ${node.ignores.join(', ')}`] : []),
+  ];
 }

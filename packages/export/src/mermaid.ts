@@ -1,54 +1,12 @@
-import { diagramAlternative, diagramTitle } from './describe';
-import { replaceLineBreaks, trimChar } from './text';
 import {
-  ACTIVITY_VERBS,
-  Diagram,
-  DiagramEdge,
-  DiagramNode,
-  eventLabel,
-  joinEventsOf,
-  compensationOrder,
-} from '@ariadne/core';
-
-/** Words Mermaid's state diagram grammar treats as keywords; an id must not be one of them. */
-const RESERVED = new Set([
-  'state',
-  'end',
-  'note',
-  'class',
-  'classdef',
-  'direction',
-  'style',
-  'click',
-  'as',
-  'left',
-  'right',
-  'of',
-  'title',
-  'default',
-  'hide',
-  'scale',
-  'accdescr',
-  'acctitle',
-]);
-
-/**
- * Mermaid ids cannot contain spaces or punctuation: the name with every other character replaced
- * by `_`, made unique. States whose name differs from their id are declared `state "Name" as id`.
- */
-function stateIds(nodes: readonly DiagramNode[]): Map<string, string> {
-  const used = new Set<string>();
-  const ids = new Map<string, string>();
-  for (const node of nodes) {
-    let base = trimChar(node.name.replace(/[^\p{L}\p{N}_]+/gu, '_'), '_') || node.type;
-    if (/^\d/.test(base) || RESERVED.has(base.toLowerCase())) base = `s_${base}`;
-    let id = base;
-    for (let i = 2; used.has(id.toLowerCase()); i++) id = `${base}_${i}`;
-    used.add(id.toLowerCase());
-    ids.set(node.id, id);
-  }
-  return ids;
-}
+  diagramAlternative,
+  diagramTitle,
+  stateIds,
+  stateNotes,
+  transitionLabel,
+} from './describe';
+import { replaceLineBreaks } from './text';
+import { Diagram, joinEventsOf } from '@ariadne/core';
 
 /**
  * Text in a label, a note or a quoted name: `"` and `;` would end it, a note ends at a colon (#759),
@@ -64,20 +22,13 @@ const text = (s: string): string =>
 /** Text for `accTitle` and `accDescr`, which run to the end of the line: no line breaks, and `%%` would start a comment. */
 const accessible = (s: string): string => replaceLineBreaks(s, ' ').replace(/%%/g, '% %').trim();
 
-/**
- * `Event / Send A, Publish B`: the event that triggers the transition, then what the saga does on
- * entering the target state. An event from outside the saga is marked `(from Shop API)`.
- */
-function transitionLabel(edge: DiagramEdge, target: DiagramNode): string {
-  const event =
-    edge.event && `${eventLabel(edge)}${edge.eventSource ? ` (from ${edge.eventSource})` : ''}`;
-  const activities = (target.activities ?? [])
-    .map((a) => `${ACTIVITY_VERBS[a.kind]} ${a.name}`)
-    .join(', ');
-  const body = [event, activities && (event ? `/ ${activities}` : activities)].filter(Boolean);
-  const label = body.join(' ');
-  return edge.kind === 'compensation' ? `compensate${label ? `: ${label}` : ''}` : label;
-}
+/** Mermaid's `direction` for each of the diagram's (#113). */
+const MERMAID_DIRECTION: Readonly<Record<string, 'TB' | 'BT' | 'LR' | 'RL'>> = {
+  'top-bottom': 'TB',
+  'bottom-top': 'BT',
+  'left-right': 'LR',
+  'right-left': 'RL',
+};
 
 /**
  * The diagram as Mermaid `stateDiagram-v2` text. A named diagram starts with `title` front matter.
@@ -89,14 +40,6 @@ function transitionLabel(edge: DiagramEdge, target: DiagramNode): string {
  * - A compensation transition is labelled `compensate`, and states that have a compensation are
  *   in the `compensation` class (amber, like the editor).
  */
-/** Mermaid's `direction` for each of the diagram's (#113). */
-const MERMAID_DIRECTION: Readonly<Record<string, 'TB' | 'BT' | 'LR' | 'RL'>> = {
-  'top-bottom': 'TB',
-  'bottom-top': 'BT',
-  'left-right': 'LR',
-  'right-left': 'RL',
-};
-
 export function diagramToMermaid(diagram: Diagram): string {
   const ids = stateIds(diagram.nodes.filter((n) => n.type !== 'start'));
   const nodes = new Map(diagram.nodes.map((n) => [n.id, n]));
@@ -130,25 +73,7 @@ export function diagramToMermaid(diagram: Diagram): string {
     if (node.type === 'end') lines.push(`  ${ids.get(node.id)} --> [*]`);
   }
   for (const node of diagram.nodes) {
-    const notes = [
-      ...(node.requests ?? []).map(
-        (r) => `Requests ${r.name}${r.timeout ? ` (timeout ${r.timeout})` : ''}`,
-      ),
-      ...(node.routingSlips ?? []).map((s) => {
-        const undo = compensationOrder(s).map((a) => a.name);
-        return `Routing slip ${s.name}: ${s.activities.map((a) => a.name).join(' → ') || 'no activities'}${undo.length ? ` (undo: ${undo.join(', ')})` : ''}`;
-      }),
-      ...(node.timers ?? []).map(
-        (t) =>
-          `${t.action === 'schedule' ? 'Schedules' : 'Unschedules'} ${t.name}${t.delay ? ` in ${t.delay}` : ''}`,
-      ),
-      ...(node.type === 'join'
-        ? [
-            `${node.name} when ${(joins.get(node.id) ?? []).join(' + ') || 'its events'} have all arrived`,
-          ]
-        : []),
-      ...(node.ignores?.length ? [`Ignores ${node.ignores.join(', ')}`] : []),
-    ];
+    const notes = stateNotes(node, joins);
     if (notes.length)
       lines.push(`  note right of ${ids.get(node.id)} : ${text(notes.join(' · '))}`);
   }

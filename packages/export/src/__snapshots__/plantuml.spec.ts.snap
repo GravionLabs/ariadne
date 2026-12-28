@@ -1,0 +1,24 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`diagramToPlantUml > renders the order sample 1`] = `
+"@startuml
+title OrderSaga
+top to bottom direction
+hide empty description
+state "Reserving stock" as Reserving_stock #fef3c7;line:f59e0b;text:92400e
+state "Charging payment" as Charging_payment #fef3c7;line:f59e0b;text:92400e
+[*] --> Reserving_stock : OrderReceived (from Shop API) / Send ReserveStock
+Reserving_stock --> Charging_payment : StockReserved (from Warehouse service) / Send ChargePayment
+Reserving_stock --> Cancelled : StockUnavailable (from Warehouse service)
+Charging_payment --> Shipping : PaymentCharged (from Payment service) / Send ShipOrder, Publish OrderAccepted
+Charging_payment --> Cancelled : PaymentFailed [attempts >= 3] (from Payment service)
+Shipping --> Completed : OrderShipped (from Warehouse service)
+Charging_payment --> Charging_payment : PaymentFailed [attempts <U+003C> 3] (from Payment service) / Send ChargePayment
+Charging_payment --> Cancelled : PaymentTimeout
+Completed --> [*]
+Cancelled --> [*]
+note right of Charging_payment : Schedules PaymentTimeout in 30s
+note right of Shipping : Ignores PaymentCharged
+@enduml
+"
+`;

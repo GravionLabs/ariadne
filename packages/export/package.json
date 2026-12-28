@@ -2,7 +2,7 @@
   "name": "@ariadne/export",
   "version": "0.0.0",
   "private": true,
-  "description": "Diagram exports that run anywhere: SVG, Mermaid and a Markdown documentation page.",
+  "description": "Diagram exports that run anywhere: SVG, Mermaid, PlantUML and a Markdown documentation page.",
   "type": "module",
   "exports": {
     ".": "./src/index.ts"
