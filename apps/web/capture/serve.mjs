@@ -1,4 +1,4 @@
-// A static server for the production build, for the capture run: `ng build` first, then this.
+// A static server for the production build, for the captures and the smoke test: `ng build` first.
 // No dependency, no routes (the app has none), and nothing outside the build folder is served.
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';

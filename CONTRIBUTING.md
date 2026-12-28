@@ -74,6 +74,9 @@ the whole suite on the pull request.
 
 - **Unit tests:** Vitest in the packages, the server, the CLI and the extension; the Angular apps
   (`apps/web`, `apps/viewer-demo`) run `ng test`. `pnpm test` runs them all.
+- **Web smoke test:** `pnpm --filter @ariadne/web smoke` builds the web app, serves it and takes it through
+  its main path in Chromium (`apps/web/capture/app.smoke.ts`; once before: `capture:install`). CI runs it on
+  every pull request and keeps the Playwright trace of a failure as the artifact `smoke-trace`.
 - **VS Code integration tests:** `pnpm --filter ariadne-vscode test:integration` opens a real VS
   Code; on Linux without a display use `test:integration:ci` (xvfb). Tests wait for conditions,
   never for time; see "Flaky tests" in `apps/vscode/DEVELOPING.md`.
