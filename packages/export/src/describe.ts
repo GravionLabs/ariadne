@@ -87,7 +87,10 @@ export function describeTimeline(entries: readonly TimelineEntry[]): string {
   return sentences.join(' ') || 'No path.';
 }
 
-/** Words the state diagram grammar treats as keywords; an id must not be one of them. */
+/**
+ * Words the state diagram grammar treats as keywords; an id must not be one of them. PlantUML reads
+ * a line that starts with `remove` or `restore` as a command and drops the transition it was.
+ */
 const RESERVED = new Set([
   'state',
   'end',
@@ -107,6 +110,8 @@ const RESERVED = new Set([
   'scale',
   'accdescr',
   'acctitle',
+  'remove',
+  'restore',
 ]);
 
 /**

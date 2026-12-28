@@ -150,6 +150,26 @@ describe('diagramToPlantUml', () => {
     expect(out).toContain('\nnote right of A : Ignores <U+0022>x<U+0022>: <U+0025>y\\nz\n');
   });
 
+  it.each(['Remove', 'restore', 'REMOVE'])(
+    'does not start a transition with %s, which PlantUML reads as a command',
+    (name) => {
+      const out = diagramToPlantUml({
+        direction: 'top-bottom',
+        nodes: [
+          { id: 'a', type: 'state', name },
+          { id: 'b', type: 'state', name: 'Done' },
+        ],
+        edges: [
+          { id: '1', source: 'a', target: 'b', kind: 'forward', event: 'Fin' },
+          { id: '2', source: 'a', target: 'a', kind: 'forward', event: 'Again' },
+        ],
+      });
+      expect(out).toContain(`\nstate "${name}" as s_${name}\n`);
+      expect(out).toContain(`\ns_${name} --> Done : Fin\n`);
+      expect(out).toContain(`\ns_${name} --> s_${name} : Again\n`);
+    },
+  );
+
   it.each([
     ['top-bottom', 'top to bottom direction', '-->'],
     ['left-right', 'left to right direction', '-->'],
