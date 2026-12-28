@@ -1,9 +1,10 @@
 // Installs the packed tarball into an empty project, as a user would, and runs the command: the
-// version, a lint, an import (the WebAssembly parser next to the script), a generate and a PNG export
-// (the native renderer). The command runs on the Node.js that runs this script. Also checks that the manifest does not refer to the workspace.
+// version, a lint, an import of a folder (the WebAssembly parser next to the script), a generate into a
+// folder and an SVG and a PNG export (the native renderer). The command runs on the Node.js that runs
+// this script, on Linux, Windows and macOS. Also checks that the manifest does not refer to the workspace.
 //
 //   pnpm --filter @ariadne/cli test:package
-import { execFileSync } from 'node:child_process';
+import { execFileSync, execSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -18,22 +19,16 @@ const version = /^ariadne-cli-(.+)\.tgz$/.exec(tarball)[1];
 const isCSharp = (file) => file.endsWith('.cs');
 
 const project = mkdtempSync(join(tmpdir(), 'ariadne-cli-'));
-const run = (command, args) =>
-  execFileSync(command, args, {
-    cwd: project,
-    encoding: 'utf8',
-    shell: process.platform === 'win32',
-  });
+const options = { cwd: project, encoding: 'utf8' };
 try {
   writeFileSync(join(project, 'package.json'), JSON.stringify({ name: 'user', private: true }));
   // `--ignore-workspace`: the project is outside the repository's workspace. The native renderer
   // has an install script; it is allowed here as a user's npm would.
-  run('pnpm', [
-    'add',
-    '--ignore-workspace',
-    '--config.strict-dep-builds=false',
-    resolve(root, 'npm', tarball),
-  ]);
+  // Through a shell: on Windows `pnpm` can be a `.cmd` file.
+  execSync(
+    `pnpm add --ignore-workspace --config.strict-dep-builds=false "${resolve(root, 'npm', tarball)}"`,
+    options,
+  );
 
   const installed = join(project, 'node_modules/@ariadne/cli');
   const manifest = JSON.parse(readFileSync(join(installed, 'package.json'), 'utf8'));
@@ -54,18 +49,22 @@ try {
   }
   if (problems.length) throw new Error(problems.join('; '));
 
+  // Without a shell: the path of Node.js has a space on Windows.
   const ariadne = (...args) =>
-    run(process.execPath, [join(installed, 'dist/ariadne.mjs'), ...args]);
+    execFileSync(process.execPath, [join(installed, 'dist/ariadne.mjs'), ...args], options);
   const shown = ariadne('--version').trim();
   if (shown !== version) throw new Error(`--version says "${shown}", the package is ${version}`);
   ariadne('lint', resolve(repo, 'docs/examples/order.saga.yaml'));
-  ariadne('import', resolve(repo, 'samples/sagas/order/OrderStateMachine.cs'), '-o', project);
+  ariadne('import', resolve(repo, 'samples/sagas/order'), '-o', project);
   if (!existsSync(join(project, 'OrderStateMachine.saga.yaml')))
     throw new Error('import wrote no diagram');
   const generated = join(project, 'generated');
   ariadne('generate', resolve(repo, 'docs/examples/order.saga.yaml'), '-o', generated);
   if (!existsSync(generated) || !readdirSync(generated, { recursive: true }).some(isCSharp))
     throw new Error('generate wrote no C#');
+  const svg = join(project, 'order.svg');
+  ariadne('export', resolve(repo, 'docs/examples/order.saga.yaml'), '--format', 'svg', '-o', svg);
+  if (!readFileSync(svg, 'utf8').includes('<svg')) throw new Error('export wrote no SVG');
   ariadne(
     'export',
     resolve(repo, 'docs/examples/order.saga.yaml'),

@@ -82,7 +82,8 @@ The Node.js holds of #521 (`@types/node` `<25`, the `node` Docker image `<23`) e
 **The exception is the CLI (#744).** The `ariadne` command is installed on users' machines, so `engines.node` of
 `apps/cli/package.json` (and of the packed tarball) is `>=22`, the `target` of its esbuild bundle and the version the
 pages name. The job `cli-package` also installs and runs the tarball on Node 22: the types are those of Node 26, so only
-that run finds a newer API. `apps/cli/src/skill.spec.ts` fails when the versions differ. Developing the repository
+that run finds a newer API. The job `cli-package-platforms` installs and runs the same tarball on Windows and macOS,
+on the Node.js of the repository (#774). `apps/cli/src/skill.spec.ts` fails when the versions differ. Developing the repository
 stays on Node 26.
 
 Node.js 26 images (`node:26-alpine`, `javascript-node:5-26-trixie`) do not bundle corepack, so `RUN corepack enable`
