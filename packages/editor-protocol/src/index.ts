@@ -3,6 +3,8 @@
  * (docs/specs/vscode-protocol.md). Every message is a plain object with `v` (the protocol version)
  * and `type`; anything else is ignored, so a stray message from another script cannot do harm.
  */
+import { FORMAT_VERSION, serializeDiagramJson, validateDiagram, type edits } from '@ariadne/core';
+
 export const PROTOCOL_VERSION = 1;
 
 /** VS Code's theme kinds, as the editor's themes know them. */
@@ -34,7 +36,9 @@ export type HostMessage =
   | { v: 1; type: 'init'; text: string; theme: ThemeKind; settings: EditorSettings }
   /** The document text changed outside the editor (text editor, git, undo, revert). */
   | { v: 1; type: 'documentChanged'; text: string }
-  | { v: 1; type: 'theme'; kind: ThemeKind };
+  | { v: 1; type: 'theme'; kind: ThemeKind }
+  /** States copied in another editor (`content`: see {@link writeCopy}); they can be pasted here. */
+  | { v: 1; type: 'clipboard'; content: string };
 
 /** Editor → host. */
 export type EditorMessage =
@@ -47,7 +51,9 @@ export type EditorMessage =
   /** The user wants to see the document as text ("Open as text"). */
   | { v: 1; type: 'showAsText' }
   /** The user wants to see a state or transition in the C# the diagram names (`saga.source`). */
-  | { v: 1; type: 'goToCode'; target: CodeTarget };
+  | { v: 1; type: 'goToCode'; target: CodeTarget }
+  /** The user copied states (`content`: see {@link writeCopy}), for the other editors. */
+  | { v: 1; type: 'copy'; content: string };
 
 export type Message = HostMessage | EditorMessage;
 
@@ -56,6 +62,27 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 
 const isTheme = (value: unknown): value is ThemeKind =>
   typeof value === 'string' && (THEME_KINDS as readonly string[]).includes(value);
+
+/** Copied states as the `content` of a `copy` or `clipboard` message: a diagram file in JSON. */
+export function writeCopy({ nodes, edges }: edits.Fragment): string {
+  return serializeDiagramJson({ direction: 'top-bottom', nodes, edges });
+}
+
+/**
+ * The copied states in `content`, or `null` if it is not a copy: not a diagram of this format
+ * version, or one without a state.
+ */
+export function readCopy(content: unknown): edits.Fragment | null {
+  if (typeof content !== 'string') return null;
+  try {
+    const file: unknown = JSON.parse(content);
+    if (!isObject(file) || file['version'] !== FORMAT_VERSION) return null;
+    const { nodes, edges } = validateDiagram(file);
+    return nodes.length ? { nodes, edges } : null;
+  } catch {
+    return null;
+  }
+}
 
 function readSettings(value: unknown): EditorSettings {
   const settings = isObject(value) ? value : {};
@@ -87,6 +114,10 @@ export function parseHostMessage(data: unknown): HostMessage | null {
         : null;
     case 'theme':
       return isTheme(data['kind']) ? { v: 1, type: 'theme', kind: data['kind'] } : null;
+    case 'clipboard':
+      return typeof data['content'] === 'string' && readCopy(data['content'])
+        ? { v: 1, type: 'clipboard', content: data['content'] }
+        : null;
     default:
       return null;
   }
@@ -113,6 +144,10 @@ export function parseEditorMessage(data: unknown): EditorMessage | null {
     case 'error':
       return typeof data['message'] === 'string'
         ? { v: 1, type: 'error', message: data['message'] }
+        : null;
+    case 'copy':
+      return typeof data['content'] === 'string' && readCopy(data['content'])
+        ? { v: 1, type: 'copy', content: data['content'] }
         : null;
     default:
       return null;

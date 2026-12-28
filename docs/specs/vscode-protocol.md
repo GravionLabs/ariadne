@@ -21,6 +21,7 @@ messages are in `@ariadne/editor-protocol`; both sides use that package, so ther
 | `init`            | `text`, `theme`, `settings` | The answer to `ready`. The editor shows `text` and resets its state.              |
 | `documentChanged` | `text`                      | The text changed outside the editor: a text editor, `git checkout`, undo, revert. |
 | `theme`           | `kind`                      | The VS Code colour theme changed.                                                 |
+| `clipboard`       | `content`                   | States were copied in another editor, or before this one was ready.               |
 
 `theme` and `kind` are `light`, `dark`, `high-contrast` or `high-contrast-light` (VS Code's theme
 kinds). `settings` holds the `ariadne.editor.*` settings the editor needs: `autoLayout` (boolean).
@@ -38,6 +39,7 @@ the editor being open.
 | `error`      | `message`                                          | Something the user should know, e.g. the document cannot be read.                                                  |
 | `showAsText` |                                                    | "Open as text" in the error state: the host opens the file in the text editor.                                     |
 | `goToCode`   | `target` (`{ kind: 'state' \| 'transition', id }`) | "Go to code" in the inspector: the host opens the C# the diagram names (`saga.source`) at the state or transition. |
+| `copy`       | `content`                                          | `Ctrl+C` on states: the host keeps the copy and sends it to the other editors.                                     |
 
 ## Sequence
 
@@ -51,6 +53,22 @@ editor ◀── documentChanged ─── host        (only when the text diffe
 
 The host answers an `edit` it applied itself with no `documentChanged`; the editor ignores a
 `documentChanged` whose text equals the last text it sent.
+
+## Copy and paste
+
+`content` is a string: a diagram file as JSON (ADR 0028) with the copied states and the transitions
+between them. A receiver ignores a message whose `content` is not such a file of the current format
+version with at least one state. The extension keeps the last copy of any editor in memory, never in
+a file, a setting or the system clipboard, so it is gone when the window closes. It sends it on as it
+is to the other open editors, and to a new one right after `init`. A `clipboard` message changes no
+document: the editor changes its diagram only when the user pastes.
+
+```
+editor A ── copy {content} ──────▶ host
+editor B ◀── clipboard {content} ── host        (every other editor)
+editor C ── ready ───────────────▶ host
+editor C ◀── init, clipboard ────── host
+```
 
 ## Theme
 

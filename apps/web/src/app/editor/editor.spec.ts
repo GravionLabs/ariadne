@@ -31,6 +31,7 @@ import { EFConnectableSide } from '@foblex/flow';
 import { DocumentView } from './document-view';
 import { EditorStore } from './editor-store';
 import { WalkthroughStore } from './walkthrough-store';
+import { readCopy } from '@ariadne/editor-protocol';
 import { EditorHost } from '../host/editor-host';
 import './native-dialog.testing';
 import { labelId, parseDiagram, serializeDiagram } from '@ariadne/core';
@@ -81,6 +82,7 @@ describe('Editor', () => {
       openFiles: vi.fn(async (): Promise<TextFile[] | null> => null),
       saveFiles: vi.fn(async () => true),
     };
+    const post = vi.fn();
     await TestBed.configureTestingModule({
       imports: [Editor],
       providers: [
@@ -91,7 +93,7 @@ describe('Editor', () => {
           ? [
               {
                 provide: EditorHost,
-                useValue: { embedded: true, post: () => {}, listen: () => () => {} },
+                useValue: { embedded: true, post, listen: () => () => {} },
               },
             ]
           : []),
@@ -184,6 +186,7 @@ describe('Editor', () => {
       store,
       behave,
       storage,
+      post,
       editors,
       settle,
       draggable,
@@ -1245,8 +1248,11 @@ describe('Editor', () => {
     });
 
     it('works inside VS Code too', async () => {
-      const { press, names } = await clipboard({ embedded: true });
+      const { press, names, post } = await clipboard({ embedded: true });
       await press('c');
+      // The host hears of the copy, for its other editors.
+      const posted = post.mock.calls.map(([m]) => m).find((m) => m.type === 'copy');
+      expect(readCopy(posted.content)?.nodes.map((n) => n.name)).toEqual(['Paid', 'Done']);
       await press('v');
       expect(names()).toHaveLength(5);
     });
