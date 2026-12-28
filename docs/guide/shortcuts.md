@@ -29,7 +29,7 @@ The **?** button at the end of the toolbox, or the `?` key, shows this list in t
 | `E`                          | With a transition selected: edit its event                                                         |
 | `Delete`                     | Remove the selection                                                                               |
 | `Ctrl+C`                     | Copy the selected states and the transitions between them                                          |
-| `Ctrl+V`                     | Paste the copied states, also into the diagram of another tab                                      |
+| `Ctrl+V`                     | Paste the copied states, also into the diagram of another tab or editor                            |
 | `Ctrl+D`                     | Duplicate the selected states and the transitions between them                                     |
 | `+`, `-`, `0`                | Zoom in, out, reset                                                                                |
 | `Enter` on a "+" button      | Open the add prompt                                                                                |
@@ -45,8 +45,9 @@ whose two ends are both selected. A paste or a duplicate is one undo step and se
 Ids are new, and a state name that exists gets a number (`Paid 2`), as does a routing slip (`FulfilOrder2`, with the
 transitions on its outcomes). The initial state and the Any node are not added a second time: the pasted transitions
 lead out of the ones that are there. Paste and duplicate do nothing while walking through the saga or viewing a path.
-The copy is kept in the editor, not on the system clipboard: it reaches the other tabs of this window, not another
-browser window, and in VS Code only the same editor.
+The copy is kept in the editor, not on the system clipboard: in the web app it reaches the other tabs of this page, not
+another browser window; in VS Code it reaches the other diagram editors of the same window, also ones opened after the
+copy, not another window.
 
 The search finds, regardless of case, states by name, transitions by event and guard, and activities (the commands and
 events a state sends or publishes), requests, timers and routing slips by name; it shows the number of hits. The search

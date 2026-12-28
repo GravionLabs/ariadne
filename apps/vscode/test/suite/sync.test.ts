@@ -133,6 +133,27 @@ describe('Document sync', () => {
     assert.ok(!first.posted.some((m) => m.type === 'documentChanged'), 'not echoed to the sender');
   });
 
+  it('hands a copy of one editor to the others, also to one opened later', async () => {
+    const first = await openReady(vscode.ViewColumn.One);
+    const second = await openReady(vscode.ViewColumn.Two);
+    const content = JSON.stringify({
+      version: 3,
+      nodes: [{ id: 'state-1', type: 'state', name: 'Paid' }],
+      edges: [],
+    });
+
+    first.session.receive({ v: 1, type: 'copy', content });
+    const seen = await until('the copy in the second editor', () =>
+      second.posted.find((m) => m.type === 'clipboard'),
+    );
+    assert.strictEqual(seen.content, content);
+    assert.ok(!first.posted.some((m) => m.type === 'clipboard'), 'not echoed to the sender');
+
+    const third = await openReady(vscode.ViewColumn.Three);
+    assert.strictEqual(third.posted.find((m) => m.type === 'clipboard')?.content, content);
+    assert.strictEqual(fs.readFileSync(file.fsPath, 'utf8'), sample('Order'));
+  });
+
   it('opens the file as text on request, and never changes an invalid file', async () => {
     const editor = await openAndFind();
     fs.writeFileSync(file.fsPath, 'nodes: [unclosed');

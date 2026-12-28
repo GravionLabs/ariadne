@@ -28,6 +28,8 @@ export class SagaEditorProvider implements vscode.CustomTextEditorProvider {
   private readonly webviewRoot: vscode.Uri;
   /** The editors that are open now. */
   readonly open = new Set<OpenEditor>();
+  /** The last copy of any editor: in memory only, so it is gone with the window. */
+  private lastCopy: string | undefined;
 
   constructor(
     extensionUri: vscode.Uri,
@@ -74,6 +76,13 @@ export class SagaEditorProvider implements vscode.CustomTextEditorProvider {
         goToCode: (target) =>
           reporting('The code could not be shown', this.goToCode(document.uri, target)),
         showError: (message) => void vscode.window.showErrorMessage(message),
+        lastCopy: () => this.lastCopy,
+        copy: (content) => {
+          this.lastCopy = content;
+          for (const other of this.open) {
+            if (other.session !== session) other.session.copiedElsewhere(content);
+          }
+        },
         editFailed: async (message) => {
           const choice = await vscode.window.showErrorMessage(message, 'Open as text', 'Revert');
           if (choice === 'Open as text') {

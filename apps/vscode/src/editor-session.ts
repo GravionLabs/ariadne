@@ -23,6 +23,10 @@ export interface SessionView {
   /** Opens the C# of the diagram at a state or transition. */
   goToCode(target: CodeTarget): void;
   showError(message: string): void;
+  /** The last copy of any editor, if states were copied. */
+  lastCopy(): string | undefined;
+  /** States were copied in this editor: keeps them and hands them to the other editors. */
+  copy(content: string): void;
   /**
    * Tells the user a change of the webview could not be written into the document, and offers a way
    * out (open the text, or revert the webview to the document). Resolves once they answered or
@@ -62,9 +66,16 @@ export class EditorSession {
           theme: this.view.theme(),
           settings: this.view.settings(),
         });
+        {
+          const copy = this.view.lastCopy();
+          if (copy !== undefined) this.copiedElsewhere(copy);
+        }
         break;
       case 'edit':
         this.write(message.text);
+        break;
+      case 'copy':
+        this.view.copy(message.content);
         break;
       case 'showAsText':
         this.view.showAsText();
@@ -87,6 +98,11 @@ export class EditorSession {
       return;
     }
     this.view.post({ v: 1, type: 'documentChanged', text });
+  }
+
+  /** States were copied in another editor. */
+  copiedElsewhere(content: string): void {
+    this.view.post({ v: 1, type: 'clipboard', content });
   }
 
   themeChanged(): void {

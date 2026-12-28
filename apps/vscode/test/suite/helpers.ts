@@ -4,7 +4,7 @@ import * as vscode from 'vscode';
 export interface OpenEditor {
   uri: vscode.Uri;
   session: { receive(data: unknown): void; idle(): PromiseLike<unknown> };
-  posted: { type: string; text?: string; kind?: string }[];
+  posted: { type: string; text?: string; kind?: string; content?: string }[];
 }
 
 /** The part of the extension's exports the tests use. */
