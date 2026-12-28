@@ -28,31 +28,36 @@ const STYLE = `
 /**
  * Makes a page capturable: a clean browser storage on every load (no draft, no remembered panel),
  * one font, no caret, no animation. The app asks for reduced motion through the configuration.
+ * With `keepStorage` the storage survives a reload, as the draft of the smoke test has to.
  */
-export async function prepare(page: Page): Promise<void> {
-  await page.addInitScript((css) => {
-    try {
-      localStorage.clear();
-    } catch {
-      // No storage: nothing to clear.
-    }
-    // No native file pickers: the app then reads files from an input and saves by download, which
-    // a script can drive (a native dialog cannot be reached from the page).
-    for (const name of ['showOpenFilePicker', 'showSaveFilePicker', 'showDirectoryPicker']) {
-      Object.defineProperty(window, name, { value: undefined, configurable: true });
-    }
-    document.addEventListener('DOMContentLoaded', () => {
-      const style = document.createElement('style');
-      style.textContent = css;
-      document.head.append(style);
-    });
-  }, STYLE);
+export async function prepare(page: Page, { keepStorage = false } = {}): Promise<void> {
+  await page.addInitScript(
+    ({ css, keep }) => {
+      try {
+        if (!keep) localStorage.clear();
+      } catch {
+        // No storage: nothing to clear.
+      }
+      // No native file pickers: the app then reads files from an input and saves by download, which
+      // a script can drive (a native dialog cannot be reached from the page).
+      for (const name of ['showOpenFilePicker', 'showSaveFilePicker', 'showDirectoryPicker']) {
+        Object.defineProperty(window, name, { value: undefined, configurable: true });
+      }
+      document.addEventListener('DOMContentLoaded', () => {
+        const style = document.createElement('style');
+        style.textContent = css;
+        document.head.append(style);
+      });
+    },
+    { css: STYLE, keep: keepStorage },
+  );
 }
 
-/** A test whose page is prepared, for every capture. */
-export const test = base.extend({
-  page: async ({ page }, use) => {
-    await prepare(page);
+/** A test whose page is prepared, for every capture and the smoke test. */
+export const test = base.extend<{ keepStorage: boolean }>({
+  keepStorage: [false, { option: true }],
+  page: async ({ page, keepStorage }, use) => {
+    await prepare(page, { keepStorage });
     await use(page);
   },
 });

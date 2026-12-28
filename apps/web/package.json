@@ -11,6 +11,7 @@
     "perf": "ng test --no-watch --configuration=perf",
     "build:embedded": "ng build --configuration production,embedded",
     "capture": "ng build && playwright test --config capture/playwright.config.ts",
+    "smoke": "ng build && playwright test --config capture/smoke.config.ts",
     "capture:install": "playwright install --with-deps chromium",
     "test:ci": "ng test --no-watch --configuration=ci",
     "typecheck": "tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.spec.json"
