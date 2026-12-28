@@ -42,7 +42,7 @@ or a file that cannot be read or written. Treat `1` as a result to report, not a
 | What changed between two versions? | `ariadne diff <old> <new> [--format text\|json\|md]`                                       |
 | What changed against a branch?     | `ariadne diff --base <git ref> <file.saga.yaml> [--format text\|json\|md]`                 |
 | YAML ↔ JSON                        | `ariadne convert <file\|dir…> --to json\|yaml [-o <file\|dir>] [--force] [--merge]`        |
-| Draw it                            | `ariadne export <file\|dir…> --format mermaid\|svg\|png\|md [-o <file\|dir>]`              |
+| Draw it                            | `ariadne export <file\|dir…> --format mermaid\|plantuml\|svg\|png\|md [-o <file\|dir>]`    |
 
 Every command that reads a diagram accepts `*.saga.yaml` and `*.saga.json`, and `-` for the standard input.
 `ariadne --help` shows the same, with details.
@@ -140,10 +140,10 @@ ariadne diff --base origin/main docs/order.saga.yaml --format md
 
 ### export
 
-`mermaid`, `svg` and `md` (a documentation page with the diagram, the states and the messages) of one file go to
+`mermaid`, `plantuml`, `svg` and `md` (a documentation page with the diagram, the states and the messages) of one file go to
 standard output unless `-o` is given; `png` needs `-o`.
 With a directory or several files, `-o <dir>` is required: one file per diagram, named after the diagram file
-(`order.saga.yaml` → `order.svg`, `.png`, `.md`, `.mmd`), in the same subfolder as below the given directory. Two
+(`order.saga.yaml` → `order.svg`, `.png`, `.md`, `.mmd`, `.puml`), in the same subfolder as below the given directory. Two
 diagrams that would get the same file are reported and the second is not written (exit 1). To **look at a diagram yourself** (if you can read images),
 export a PNG and open it:
 

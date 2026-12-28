@@ -35,7 +35,7 @@ From the command line, for CI and docs builds (install it from a release: `npm i
 https://github.com/GravionLabs/ariadne/releases/latest/download/ariadne-cli.tgz`, Node 22 or later):
 
 ```sh
-ariadne export order.saga.yaml --format svg -o order.svg     # mermaid | svg | png | md
+ariadne export order.saga.yaml --format svg -o order.svg     # mermaid | plantuml | svg | png | md
 ariadne export docs/ --format svg -o site/sagas              # one picture per diagram below docs/
 ariadne lint docs/ --max-warnings 0                          # exit code 1 on errors
 ariadne convert docs/ --to json                              # every diagram below docs/
@@ -46,7 +46,7 @@ ariadne convert docs/ --to json                              # every diagram bel
 file given twice is handled once, and a directory without a diagram is reported in one line with exit code 1.
 
 `export` of a directory or of several files needs `-o <outdir>` and writes one file per diagram, named after the
-diagram file (`order.saga.yaml` → `order.svg`, `.png`, `.md` or `.mmd`), in the same subfolder as below the given
+diagram file (`order.saga.yaml` → `order.svg`, `.png`, `.md`, `.mmd` or `.puml`), in the same subfolder as below the given
 directory. `convert` writes next to each diagram, or into `-o <outdir>` with the same subfolders; `--force` and
 `--merge` work as for files. When two diagrams would get the same file (`a.saga.yaml` and `a.saga.json`), the second
 is reported and not written, and the exit code is 1.
@@ -71,6 +71,10 @@ from there. A workflow step:
     npm install -g https://github.com/GravionLabs/ariadne/releases/latest/download/ariadne-cli.tgz
     ariadne lint --format github docs/
 ```
+
+`--format plantuml` writes a PlantUML state diagram (`.puml`) with the same content as the Mermaid text, for Confluence,
+AsciiDoc and other documentation that is built with PlantUML; it is a format of the command line only. PlantUML has no
+keyword for a diagram that runs upwards or to the left, so there each transition says its direction.
 
 An image export shows the diagram as it is drawn; the title and description come from the saga's details.
 
