@@ -8,11 +8,14 @@ packages:
 # See CONTRIBUTING.md and docs/adr/0019-dependency-updates-and-supply-chain.md.
 strictDepBuilds: true
 
-# glob 15.0.3 and minimatch 11.0.13 (both via mocha 12.0.3, vscode extension tests) are affected by Dependabot
-# alerts #39/#40 (fixed in glob 14.0.2 / minimatch 11.0.1). mocha 12.0.3 still declares glob ^13.0.0 and
-# minimatch ^10.2.2, so both overrides are still needed for it. eslint 10.17.0 declares minimatch ^11.0.5 itself,
-# so eslint does not need the minimatch override. Both are dev tooling only; the APIs used (glob(), Minimatch) are
-# unchanged in the new majors (Node >=18). Remove once mocha depends on them. Issue #545.
+# The overrides lift glob to 15.0.3 and minimatch to 11.0.13 (vscode extension tests). Dependabot alerts #39/#40
+# affect the older versions they replace (glob 13 and minimatch 10.2.6, per ADR 0030), not these; the alerts are
+# fixed from glob 14.0.2 and minimatch 11.0.1. mocha 12.0.3 still declares glob ^13.0.0 and minimatch ^10.2.2, and
+# @vscode/vsce 4.1.1 declares minimatch ^10.2.6, so both overrides are needed for them. eslint 10.17.0 declares
+# minimatch ^11.0.5 itself, so eslint does not need the minimatch override. Both are dev tooling only; the APIs used
+# (glob(), Minimatch) are unchanged in the new majors (Node >=18). Remove the glob override once mocha depends on
+# glob 15. Remove the minimatch override only once mocha and @vscode/vsce both declare minimatch >= 11.0.1, else a
+# minimatch below the fixed 11.0.1 is locked again. Issue #545.
 overrides:
   glob: '^15.0.3'
   minimatch: '^11.0.10'
