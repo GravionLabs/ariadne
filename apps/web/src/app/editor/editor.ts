@@ -646,6 +646,7 @@ ull for a first show (fit). */
       const fragment = window.getSelection()?.toString() ? null : selected();
       if (!fragment) return false;
       this.clipboard.content = fragment;
+      this.sync.copied(fragment);
       return true;
     }
     if (this.walking()) return false;

@@ -343,6 +343,18 @@ describe('ariadne export', () => {
     expect(t.stdout().endsWith('\n')).toBe(true);
   });
 
+  it('writes PlantUML text to the standard output or to the file of -o', async () => {
+    const toOut = setup(files);
+    expect(await toOut.run('export', 'sagas/order.saga.yaml', '--format', 'plantuml')).toBe(0);
+    expect(toOut.stdout()).toMatch(/^@startuml\ntitle OrderSaga\n[\s\S]*\n@enduml\n$/);
+    const toFile = setup(files);
+    expect(
+      await toFile.run('export', 'sagas/order.saga.yaml', '-f', 'plantuml', '-o', 'o.puml'),
+    ).toBe(0);
+    expect(toFile.stdout()).toBe('');
+    expect(String(toFile.disk.get('o.puml'))).toBe(toOut.stdout());
+  });
+
   it('writes a Markdown page, titled with the saga’s name or else the file name', async () => {
     const named = setup(files);
     expect(
@@ -1333,6 +1345,7 @@ describe('ariadne, directories', () => {
     ['png', 'png'],
     ['md', 'md'],
     ['mermaid', 'mmd'],
+    ['plantuml', 'puml'],
   ])('export --format %s writes one file per diagram, named after it', async (format, ext) => {
     const t = setup(tree);
     expect(await t.run('export', 'docs', '--format', format, '-o', 'out/')).toBe(0);

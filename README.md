@@ -110,7 +110,7 @@ npm install -g https://github.com/GravionLabs/ariadne/releases/latest/download/a
 
 ariadne lint docs/examples/*.saga.yaml      # exit 1 on errors
 ariadne lint --max-warnings 0 --format json order.saga.yaml
-ariadne export order.saga.yaml --format svg -o order.svg   # mermaid | svg | png | md
+ariadne export order.saga.yaml --format svg -o order.svg   # mermaid | plantuml | svg | png | md
 ariadne generate order.saga.yaml -o src/Orders    # diagram -> C#
 ariadne import src/Orders -o docs                 # C# -> diagram (files or folders)
 ariadne diff docs/order.saga.yaml src/Orders       # diagram against C#, exit 1 when they differ
@@ -162,10 +162,10 @@ apps/
       model/      the diagram store with undo/redo (NgRx SignalStore)
       editor/     the canvas, state cards, transition labels, inspector, auto-layout, source panel
       storage/    FileStorage (open/save behind an interface) and the document service
-      export/     SVG, PNG, Mermaid and Markdown
+      export/     SVG, PNG, Mermaid, PlantUML and Markdown
 packages/
   core/       @ariadne/core: model, YAML format, validation, layout, catalog, walkthrough (no framework)
-  export/     @ariadne/export: SVG, Mermaid and Markdown exports (no browser needed)
+  export/     @ariadne/export: SVG, Mermaid, PlantUML and Markdown exports (no browser needed)
   masstransit/ @ariadne/masstransit: import saga state machines from C# (tree-sitter), generate C#, diff
   editor-protocol/ @ariadne/editor-protocol: the messages between the extension and the editor in its webview
   viewer/     @ariadne/viewer: the embeddable <ariadne-saga> viewer and its Angular wrapper (published to npm)

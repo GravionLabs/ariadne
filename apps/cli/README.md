@@ -24,7 +24,7 @@ A given version: `…/releases/download/v<version>/ariadne-cli-<version>.tgz`.
 ariadne lint docs/                                   # every diagram below docs/, exit 1 on errors
 ariadne lint --format json --max-warnings 0 order.saga.yaml
 ariadne lint --format github docs/                   # annotations in GitHub Actions
-ariadne export order.saga.yaml --format svg -o order.svg   # mermaid | svg | png | md
+ariadne export order.saga.yaml --format svg -o order.svg   # mermaid | plantuml | svg | png | md
 ariadne export docs/ --format svg -o site/sagas      # one picture per diagram
 ariadne generate order.saga.yaml -o src/Orders       # diagram -> C#
 ariadne import src/Orders -o docs                    # C# -> diagram (files or folders)

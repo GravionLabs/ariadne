@@ -20,8 +20,12 @@ function setup(initial = 'a') {
       return ok;
     },
   };
+  const copies: string[] = [];
+  let lastCopy: string | undefined;
   const view: SessionView = {
     post: (m) => posted.push(m),
+    lastCopy: () => lastCopy,
+    copy: (content) => copies.push(content),
     theme: () => 'dark',
     settings: () => ({ autoLayout: true }),
     showAsText: vi.fn(),
@@ -38,6 +42,8 @@ function setup(initial = 'a') {
     posted,
     shown,
     failures,
+    copies,
+    setCopy: (content: string) => (lastCopy = content),
     answerFailure: () => answers.shift()?.(),
     view,
     text: () => text,
@@ -53,6 +59,43 @@ describe('EditorSession', () => {
     expect(posted).toEqual([
       { v: 1, type: 'init', text: 'x: 1', theme: 'dark', settings: { autoLayout: true } },
     ]);
+  });
+
+  describe('copy and paste between editors', () => {
+    const content = JSON.stringify({
+      version: 3,
+      nodes: [{ id: 'state-1', type: 'state', name: 'Paid' }],
+      edges: [],
+    });
+
+    it('hands a copy of the webview on, without touching the document', () => {
+      const { session, copies, posted, text } = setup();
+      session.receive({ v: 1, type: 'copy', content });
+      expect(copies).toEqual([content]);
+      expect(posted).toEqual([]);
+      expect(text()).toBe('a');
+    });
+
+    it('ignores a copy that is not one', () => {
+      const { session, copies } = setup();
+      session.receive({ v: 1, type: 'copy', content: 'hello' });
+      expect(copies).toEqual([]);
+    });
+
+    it('sends a copy of another editor to the webview, without touching the document', () => {
+      const { session, posted, text } = setup();
+      session.copiedElsewhere(content);
+      expect(posted).toEqual([{ v: 1, type: 'clipboard', content }]);
+      expect(text()).toBe('a');
+    });
+
+    it('sends the copy made before the webview was ready, after init', () => {
+      const { session, posted, setCopy } = setup();
+      setCopy(content);
+      session.receive({ v: 1, type: 'ready' });
+      expect(posted.map((m) => m.type)).toEqual(['init', 'clipboard']);
+      expect(posted[1]).toEqual({ v: 1, type: 'clipboard', content });
+    });
   });
 
   it('writes an edit of the webview into the document, without echoing it back', async () => {

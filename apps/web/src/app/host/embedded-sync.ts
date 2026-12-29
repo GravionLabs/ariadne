@@ -1,7 +1,8 @@
 import { DOCUMENT } from '@angular/common';
 import { computed, effect, inject, Injectable, signal, untracked } from '@angular/core';
-import { Diagram, parseDiagramWithNotes, serializeDiagram } from '@ariadne/core';
-import type { CodeTarget, HostMessage } from '@ariadne/editor-protocol';
+import { Diagram, edits, parseDiagramWithNotes, serializeDiagram } from '@ariadne/core';
+import { readCopy, writeCopy, type CodeTarget, type HostMessage } from '@ariadne/editor-protocol';
+import { DiagramClipboard } from '../editor/diagram-clipboard';
 import { DiagramStore } from '../model/diagram-store';
 import { Theme } from '../theme';
 import { EditorHost } from './editor-host';
@@ -18,6 +19,7 @@ export class EmbeddedSync {
   private readonly store = inject(DiagramStore);
   private readonly theme = inject(Theme);
   private readonly document = inject(DOCUMENT);
+  private readonly clipboard = inject(DiagramClipboard);
 
   /** Why the document cannot be shown, while it cannot; the diagram is not editable then. */
   readonly invalid = signal<string | null>(null);
@@ -59,6 +61,11 @@ export class EmbeddedSync {
     this.host.post({ v: 1, type: 'goToCode', target });
   }
 
+  /** Tells the host what was copied, so it can be pasted into its other editors. */
+  copied(fragment: edits.Fragment): void {
+    if (this.host.embedded) this.host.post({ v: 1, type: 'copy', content: writeCopy(fragment) });
+  }
+
   private receive(message: HostMessage): void {
     switch (message.type) {
       case 'init':
@@ -73,6 +80,10 @@ export class EmbeddedSync {
         break;
       case 'theme':
         this.theme.setHost(message.kind);
+        break;
+      case 'clipboard':
+        // Only the clipboard: the diagram changes when the user pastes.
+        this.clipboard.content = readCopy(message.content) ?? this.clipboard.content;
         break;
     }
   }

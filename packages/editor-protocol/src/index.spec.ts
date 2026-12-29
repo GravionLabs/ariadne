@@ -1,4 +1,46 @@
-import { parseEditorMessage, parseHostMessage } from './index';
+import { parseEditorMessage, parseHostMessage, readCopy, writeCopy } from './index';
+
+const file = (over: object = {}) =>
+  JSON.stringify({
+    version: 3,
+    nodes: [{ id: 'state-1', type: 'state', name: 'Paid' }],
+    edges: [],
+    ...over,
+  });
+
+const notCopies: unknown[] = [
+  undefined,
+  42,
+  '',
+  'hello',
+  'null',
+  '[]',
+  file({ version: 2 }),
+  file({ version: 4 }),
+  file({ nodes: [] }),
+  file({ nodes: 'all' }),
+  file({ edges: [{ id: 'e', source: 'state-1', target: 'gone' }] }),
+];
+
+describe('writeCopy and readCopy', () => {
+  it('keeps the states with everything they carry, and their transitions', () => {
+    const fragment = {
+      nodes: [
+        {
+          id: 'state-1',
+          type: 'state' as const,
+          name: 'Paid',
+          activities: [{ kind: 'command' as const, name: 'ShipOrder' }],
+        },
+        { id: 'end-1', type: 'end' as const, name: 'Done' },
+      ],
+      edges: [
+        { id: 'edge-1', source: 'state-1', target: 'end-1', kind: 'forward' as const, event: 'Go' },
+      ],
+    };
+    expect(readCopy(writeCopy(fragment))).toEqual(fragment);
+  });
+});
 
 describe('parseHostMessage', () => {
   it('reads init with its settings', () => {
@@ -31,6 +73,23 @@ describe('parseHostMessage', () => {
     });
   });
 
+  it('reads a clipboard', () => {
+    const content = file();
+    expect(parseHostMessage({ v: 1, type: 'clipboard', content })).toEqual({
+      v: 1,
+      type: 'clipboard',
+      content,
+    });
+  });
+
+  it.each(notCopies)('rejects a clipboard with the content %j', (content) => {
+    expect(parseHostMessage({ v: 1, type: 'clipboard', content })).toBeNull();
+  });
+
+  it('rejects a clipboard of another protocol version', () => {
+    expect(parseHostMessage({ v: 2, type: 'clipboard', content: file() })).toBeNull();
+  });
+
   it.each([
     null,
     'init',
@@ -49,6 +108,23 @@ describe('parseHostMessage', () => {
 });
 
 describe('parseEditorMessage', () => {
+  it('reads a copy', () => {
+    const content = file();
+    expect(parseEditorMessage({ v: 1, type: 'copy', content })).toEqual({
+      v: 1,
+      type: 'copy',
+      content,
+    });
+  });
+
+  it.each(notCopies)('rejects a copy with the content %j', (content) => {
+    expect(parseEditorMessage({ v: 1, type: 'copy', content })).toBeNull();
+  });
+
+  it('rejects a copy of another protocol version', () => {
+    expect(parseEditorMessage({ v: 2, type: 'copy', content: file() })).toBeNull();
+  });
+
   it('reads ready, showAsText, edit and error', () => {
     expect(parseEditorMessage({ v: 1, type: 'ready' })).toEqual({ v: 1, type: 'ready' });
     expect(parseEditorMessage({ v: 1, type: 'showAsText' })).toEqual({ v: 1, type: 'showAsText' });

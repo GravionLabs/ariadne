@@ -32,7 +32,13 @@ import {
   generateSaga,
   importSagas,
 } from '@ariadne/masstransit';
-import { diagramToMarkdown, diagramToMermaid, pngScale, renderDiagramSvg } from '@ariadne/export';
+import {
+  diagramToMarkdown,
+  diagramToMermaid,
+  diagramToPlantUml,
+  pngScale,
+  renderDiagramSvg,
+} from '@ariadne/export';
 
 /** Everything the command line touches, so it can be run and tested without a process. */
 export interface Io {
@@ -75,7 +81,7 @@ export const USAGE = `ariadne ${VERSION}: check, export and convert saga diagram
 
 Usage:
   ariadne lint <file|dir…> [--format text|json|github] [--max-warnings <n>]
-  ariadne export <file|dir…> --format mermaid|svg|png|md [-o <file|dir>]
+  ariadne export <file|dir…> --format mermaid|plantuml|svg|png|md [-o <file|dir>]
   ariadne generate <file> [-o <dir>] [--force]
   ariadne import <file.cs|dir…> [-o <dir>] [--format yaml|json] [--merge]
   ariadne diff <file> <file.cs|dir…> [--class <name>] [--format text|json|md]
@@ -93,11 +99,11 @@ Commands:
             than --max-warnings), so it can fail a CI build. --format github writes a GitHub
             Actions workflow command per finding, so it shows as an annotation on its file and
             line; run it from the root of the repository.
-  export    Write the diagram as Mermaid text, SVG, PNG or a Markdown documentation page.
+  export    Write the diagram as Mermaid text, PlantUML text, SVG, PNG or a Markdown documentation page.
             Text formats go to the standard output unless -o is given; PNG needs -o.
             With a directory or several files, -o is required and names a directory: one file
             per diagram, named after the diagram file (order.saga.yaml becomes order.svg, md
-            .md, mermaid .mmd), in the same subfolder as below the given directory. Two diagrams
+            .md, mermaid .mmd, plantuml .puml), in the same subfolder as below the given directory. Two diagrams
             that would get the same file: the second is reported and not written (exit 1).
   generate  Write the MassTransit state machine, saga instance and message contracts as C# files
             into the directory given with -o (default: the current one). What could not be
@@ -476,10 +482,11 @@ function formatGithub(reports: readonly LintReport[], total: LintTotal): string 
 
 // ---- export
 
-const FORMATS = ['mermaid', 'svg', 'png', 'md'] as const;
+const FORMATS = ['mermaid', 'plantuml', 'svg', 'png', 'md'] as const;
 type ExportFormat = (typeof FORMATS)[number];
 const EXPORT_EXTENSIONS: Record<ExportFormat, string> = {
   mermaid: 'mmd',
+  plantuml: 'puml',
   svg: 'svg',
   png: 'png',
   md: 'md',
@@ -540,6 +547,8 @@ async function render(
   switch (format) {
     case 'mermaid':
       return diagramToMermaid(diagram);
+    case 'plantuml':
+      return diagramToPlantUml(diagram);
     case 'md':
       return diagramToMarkdown(diagram, { title: diagram.name ?? baseName(file) });
     case 'svg':

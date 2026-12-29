@@ -1,8 +1,9 @@
 import { TestBed } from '@angular/core/testing';
 import { parseDiagram, serializeDiagram } from '@ariadne/core';
-import type { EditorMessage, HostMessage } from '@ariadne/editor-protocol';
+import { writeCopy, type EditorMessage, type HostMessage } from '@ariadne/editor-protocol';
 import orderYaml from '../../../../../docs/examples/order.saga.yaml';
 import { DocumentRegistry } from '../document-registry';
+import { DiagramClipboard } from '../editor/diagram-clipboard';
 import { DiagramStore } from '../model/diagram-store';
 import { FileStorage } from '../storage/file-storage';
 import { NoFileStorage } from '../storage/no-file-storage';
@@ -202,6 +203,35 @@ describe('EmbeddedSync', () => {
         { v: 1, type: 'goToCode', target: { kind: 'state', id: 'state-1' } },
         { v: 1, type: 'goToCode', target: { kind: 'transition', id: 'edge-1' } },
       ]);
+    });
+  });
+
+  describe('copy and paste between editors', () => {
+    const fragment = {
+      nodes: [{ id: 'state-1', type: 'state' as const, name: 'Paid' }],
+      edges: [],
+    };
+
+    it('takes a copy of another editor into the clipboard, changing nothing', () => {
+      const { init, send, store, edits } = setup();
+      init(orderYaml);
+      const before = store.diagram();
+      send({ v: 1, type: 'clipboard', content: writeCopy(fragment) });
+      expect(TestBed.inject(DiagramClipboard).content).toEqual(fragment);
+      expect(store.diagram()).toBe(before);
+      expect(edits()).toEqual([]);
+    });
+
+    it('tells the host about a copy', () => {
+      const { sync, posted } = setup();
+      sync.copied(fragment);
+      expect(posted.at(-1)).toEqual({ v: 1, type: 'copy', content: writeCopy(fragment) });
+    });
+
+    it('tells nobody without a host', () => {
+      const { sync, posted } = setup(false);
+      sync.copied(fragment);
+      expect(posted).toEqual([]);
     });
   });
 
