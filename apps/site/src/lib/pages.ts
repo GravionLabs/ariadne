@@ -84,6 +84,14 @@ export function descriptionOf(markdown: string): string | undefined {
   return undefined;
 }
 
+/**
+ * The description of the page with the id `id`: the one of its front matter, else the one of its
+ * first paragraph. The home page gets none from its text, so that it keeps the one of the site.
+ */
+export function pageDescription(id: string, frontMatter: unknown, markdown: string): unknown {
+  return frontMatter ?? (id === 'index' ? undefined : descriptionOf(markdown));
+}
+
 /** The title of a page without one in its front matter: its first `# ` heading. */
 export function titleOf(markdown: string): string | undefined {
   return /^#\s+(.+?)\s*$/m.exec(markdown)?.[1]?.replaceAll('`', '');

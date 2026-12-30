@@ -6,7 +6,14 @@ import { promisify } from 'node:util';
 import { gunzipSync } from 'node:zlib';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { publishedHead } from '../src/lib/head';
-import { descriptionOf, pageId, publishedUrl, routeOf, titleOf } from '../src/lib/pages';
+import {
+  descriptionOf,
+  pageDescription,
+  pageId,
+  publishedUrl,
+  routeOf,
+  titleOf,
+} from '../src/lib/pages';
 
 const site = resolve(import.meta.dirname, '..');
 const astro = join(
@@ -112,6 +119,18 @@ describe('the description of a page', () => {
   it('is shortened at a word boundary', () => {
     expect(descriptionOf('word '.repeat(50))).toBe(`${'word '.repeat(31)}word…`);
     expect(descriptionOf('x'.repeat(200))).toBe(`${'x'.repeat(159)}…`);
+  });
+
+  it('is the one of the front matter before the first paragraph', () => {
+    expect(pageDescription('guide/viewer', 'Of its own.', '# T\n\nThe text.')).toBe('Of its own.');
+  });
+
+  it('is the first paragraph without one in the front matter', () => {
+    expect(pageDescription('guide/viewer', undefined, '# T\n\nThe text.')).toBe('The text.');
+  });
+
+  it('is not taken from the text of the home page', () => {
+    expect(pageDescription('index', undefined, '# T\n\nThe text.')).toBeUndefined();
   });
 
   it('is none without a paragraph', () => {
