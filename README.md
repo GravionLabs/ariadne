@@ -82,9 +82,9 @@ normal text document, so save, undo, git diff and "Open with Text Editor" work a
 - **Edit the YAML** with a JSON Schema (completion and validation with the Red Hat YAML extension) and problems with
   line positions.
 
-Every release carries the extension as `ariadne-vscode-<version>.vsix`: download it from the
-[latest release](https://github.com/GravionLabs/ariadne/releases/latest) and run
-`code --install-extension ariadne-vscode-<version>.vsix`. See [Ariadne in VS Code](docs/guide/vscode.md) and the
+Install [Ariadne from the Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=gravionlabs.ariadne-vscode), or run
+`code --install-extension gravionlabs.ariadne-vscode`. Every release also carries it as
+`ariadne-vscode-<version>.vsix` on the [latest release](https://github.com/GravionLabs/ariadne/releases/latest). See [Ariadne in VS Code](docs/guide/vscode.md) and the
 [extension's README](apps/vscode/README.md). To try it from source: `pnpm --filter ariadne-vscode dev`.
 
 ## Self-hosting
