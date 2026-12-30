@@ -404,29 +404,28 @@ export function generateSaga(diagram: Diagram): GenerateResult {
   }
   if (joinList.length) body.push('');
 
-  const endOf = (edge: DiagramEdge): string => {
+  /** The calls ending a transition; a final state sends and publishes before it finalizes. */
+  const endOf = (edge: DiagramEdge): string[] => {
     const target = nodes.get(edge.target)!;
-    return target.type === 'end'
-      ? '.Finalize()'
-      : target.type === 'state'
-        ? `.TransitionTo(${stateName.get(target.id)})`
-        : '';
+    if (target.type === 'end')
+      return [...(target.activities ?? []).map(activityCode), '.Finalize()'];
+    return target.type === 'state' ? [`.TransitionTo(${stateName.get(target.id)})`] : [];
   };
   const todoGuard = (guard: string): string => `true /* TODO guard: ${comment(guard)} */`;
   const transition = (edge: DiagramEdge, depth: number): string => {
     const when = edge.guard
       ? `When(${eventRef(edge.event!)}, context => ${todoGuard(edge.guard)})`
       : `When(${eventRef(edge.event!)})`;
-    const end = endOf(edge);
-    return `${indent(depth)}${when}${end ? `\n${indent(depth + 1)}${end}` : ''}`;
+    const calls = endOf(edge).map((call) => `\n${indent(depth + 1)}${call}`);
+    return `${indent(depth)}${when}${calls.join('')}`;
   };
   /** Two edges on one event, the first guarded and the second its opposite: one `IfElse`. */
   const ifElse = (first: DiagramEdge, second: DiagramEdge, depth: number): string =>
     [
       `${indent(depth)}When(${eventRef(first.event!)})`,
       `${indent(depth + 1)}.IfElse(context => ${todoGuard(first.guard!)},`,
-      `${indent(depth + 2)}then => then${endOf(first)},`,
-      `${indent(depth + 2)}otherwise => otherwise${endOf(second)})`,
+      `${indent(depth + 2)}then => then${endOf(first).join('')},`,
+      `${indent(depth + 2)}otherwise => otherwise${endOf(second).join('')})`,
     ].join('\n');
   const transitions = (edges: DiagramEdge[], depth: number): string[] => {
     const items: string[] = [];
@@ -459,6 +458,19 @@ export function generateSaga(diagram: Diagram): GenerateResult {
   };
   const edgesFrom = (node: DiagramNode): DiagramEdge[] =>
     usable.filter((e) => e.source === node.id && nodes.get(e.target)!.type !== 'start');
+
+  // The final states a written transition leads into; the messages of the others have no place.
+  const written = diagram.nodes
+    .filter((n) => n.type === 'start' || n.type === 'state' || n.type === 'any')
+    .flatMap(edgesFrom);
+  const ends = diagram.nodes.filter((n) => n.type === 'end');
+  const reachedEnds = ends.filter((end) => written.some((e) => e.target === end.id));
+  for (const end of ends) {
+    if (!end.activities?.length || reachedEnds.includes(end)) continue;
+    warnings.push(
+      `The messages of the final state "${end.name}" (${end.activities.map((a) => a.name).join(', ')}) are not generated: no generated transition leads into it.`,
+    );
+  }
 
   for (const start of diagram.nodes.filter((n) => n.type === 'start')) {
     block('Initially', edgesFrom(start));
@@ -599,7 +611,7 @@ export function generateSaga(diagram: Diagram): GenerateResult {
   const contractNames: string[] = [];
   for (const m of [
     ...eventNames.map(messageType),
-    ...states.flatMap((s) => (s.activities ?? []).map(messageOf)),
+    ...[...states, ...reachedEnds].flatMap((n) => (n.activities ?? []).map(messageOf)),
     ...requestList.flatMap((r) => [requestMessage(r.name), requestResponse(r.name)]),
     ...timerList.filter((t) => t.scheduled).map((t) => timerMessage(t.name)),
   ]) {
