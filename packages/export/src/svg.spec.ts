@@ -50,6 +50,72 @@ describe('renderDiagramSvg', () => {
     expect(renderDiagramSvg(orderSaga).svg).toMatchSnapshot();
   });
 
+  describe('a final state', () => {
+    const final = (activities?: Diagram['nodes'][number]['activities']): Diagram => ({
+      direction: 'top-bottom',
+      nodes: [{ id: 'end-1', type: 'end', name: 'Completed', activities }],
+      edges: [],
+    });
+    const draw = (diagram: Diagram) => {
+      const { svg } = renderDiagramSvg(diagram, { addressable: true });
+      const rects = [
+        ...svg.matchAll(
+          /<rect x="([^"]+)" y="([^"]+)" width="([^"]+)" height="([^"]+)" rx="([^"]+)" fill="([^"]+)"(?: stroke="([^"]+)")?(?: stroke-width="([^"]+)")?/g,
+        ),
+      ].map(([, x, y, width, height, rx, fill, stroke, strokeWidth]) => ({
+        x: +x,
+        y: +y,
+        width: +width,
+        height: +height,
+        rx: +rx,
+        fill,
+        stroke,
+        strokeWidth,
+      }));
+      return { svg, rects };
+    };
+
+    it('is a pill with a double ring without messages', () => {
+      const { svg, rects } = draw(final([]));
+      const [outer, inner] = rects;
+      expect(outer).toMatchObject({ width: 180, height: 48, rx: 24, stroke: COLORS.end });
+      expect(inner).toMatchObject({ width: 172, height: 40, fill: 'none' });
+      expect(svg).not.toContain('FINAL');
+    });
+
+    it('is a card with a double ring and a chip per message inside it', () => {
+      const { svg, rects } = draw(
+        final([
+          { kind: 'command', name: 'ReleaseStock' },
+          { kind: 'event', name: 'OrderCompleted' },
+        ]),
+      );
+      const [outer, inner, ...rest] = rects;
+      expect(outer).toMatchObject({
+        width: 260,
+        height: 112,
+        rx: 8,
+        stroke: COLORS.end,
+        strokeWidth: '2',
+      });
+      expect(inner).toMatchObject({ x: outer.x + 4, y: outer.y + 4, width: 252, fill: 'none' });
+      const chips = rest.filter((r) => r.height === 20);
+      expect(chips).toHaveLength(2);
+      for (const chip of chips) {
+        expect(chip.x).toBeGreaterThan(inner.x);
+        expect(chip.x + chip.width).toBeLessThan(inner.x + inner.width);
+        expect(chip.y).toBeGreaterThan(inner.y);
+        expect(chip.y + chip.height).toBeLessThan(inner.y + inner.height);
+      }
+      expect(svg).toContain('>FINAL</text>');
+      expect(svg).toContain('>Completed</text>');
+      expect(svg).toContain('</tspan> ReleaseStock');
+      expect(svg).toContain('</tspan> OrderCompleted');
+      // The ring stands in for the accent bar of a state's card.
+      expect(svg).not.toContain('z" fill="' + COLORS.end);
+    });
+  });
+
   it('is deterministic', () => {
     expect(renderDiagramSvg(orderSaga).svg).toBe(renderDiagramSvg(orderSaga).svg);
   });

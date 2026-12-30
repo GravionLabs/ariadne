@@ -44,6 +44,20 @@ const orderSaga: Diagram = {
   ],
 };
 
+const finished: Diagram = {
+  direction: 'top-bottom',
+  nodes: [
+    { id: 's', type: 'state', name: 'Shipping' },
+    {
+      id: 'e',
+      type: 'end',
+      name: 'Completed',
+      activities: [{ kind: 'event', name: 'OrderCompleted' }],
+    },
+  ],
+  edges: [{ id: '1', source: 's', target: 'e', kind: 'forward', event: 'Event' }],
+};
+
 describe('diagramToMarkdown', () => {
   it('renders the order saga', () => {
     expect(
@@ -319,5 +333,26 @@ describe('diagramToMarkdown and routing slips', () => {
       edges: [],
     });
     expect(md).not.toContain('Routing slip');
+  });
+});
+
+describe('a final state with messages', () => {
+  it('lists them in the row of the state and with the state as their origin', () => {
+    const md = diagramToMarkdown({
+      ...finished,
+      nodes: [
+        finished.nodes[0],
+        {
+          ...finished.nodes[1],
+          activities: [
+            { kind: 'command', name: 'ReleaseStock' },
+            { kind: 'event', name: 'OrderCompleted' },
+          ],
+        },
+      ],
+    });
+    expect(md).toContain('| Completed | Final |  | Send ReleaseStock<br>Publish OrderCompleted |');
+    expect(md).toContain('| ReleaseStock | Completed |');
+    expect(md).toContain('| OrderCompleted | Internal | Completed |');
   });
 });

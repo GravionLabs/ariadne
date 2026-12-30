@@ -610,22 +610,22 @@ function stateSvg(
   const compact = isCompact(node);
   const parts: string[] = [];
   const r = compact ? size.height / 2 : 8;
-  if (compact) {
-    const end = node.type === 'end';
-    // The "any" node is drawn dashed: it is not a state the saga is in.
-    const dash = node.type === 'any' ? ' stroke-dasharray="5 4"' : '';
+  // The final state has a double ring, as a pill and as a card (UML's final state).
+  const end = node.type === 'end';
+  // The "any" node is drawn dashed: it is not a state the saga is in.
+  const dash = node.type === 'any' ? ' stroke-dasharray="5 4"' : '';
+  const stroke = end ? color : node.type === 'any' ? paint.any : paint.border;
+  const strokeWidth = compact || end ? ` stroke-width="${end ? 2 : 1}"` : '';
+  parts.push(
+    `<rect x="${n(x)}" y="${n(y)}" width="${size.width}" height="${size.height}" rx="${r}" fill="${paint.surface}" stroke="${stroke}"${strokeWidth}${dash}/>`,
+  );
+  if (end) {
     parts.push(
-      `<rect x="${n(x)}" y="${n(y)}" width="${size.width}" height="${size.height}" rx="${r}" fill="${paint.surface}" stroke="${end ? color : node.type === 'any' ? paint.any : paint.border}" stroke-width="${end ? 2 : 1}"${dash}/>`,
+      `<rect x="${n(x + 4)}" y="${n(y + 4)}" width="${size.width - 8}" height="${size.height - 8}" rx="${r - 4}" fill="none" stroke="${mix(color, paint.surface, 0.55)}"/>`,
     );
-    if (end) {
-      parts.push(
-        `<rect x="${n(x + 4)}" y="${n(y + 4)}" width="${size.width - 8}" height="${size.height - 8}" rx="${r - 4}" fill="none" stroke="${mix(color, paint.surface, 0.55)}"/>`,
-      );
-    }
-  } else {
+  } else if (!compact) {
+    // Accent bar along the top edge, clipped to the card's rounded corners.
     parts.push(
-      `<rect x="${n(x)}" y="${n(y)}" width="${size.width}" height="${size.height}" rx="8" fill="${paint.surface}" stroke="${paint.border}"/>`,
-      // Accent bar along the top edge, clipped to the card's rounded corners.
       `<path d="M${n(x)} ${n(y + 8)}Q${n(x)} ${n(y)} ${n(x + 8)} ${n(y)}H${n(x + size.width - 8)}Q${n(x + size.width)} ${n(y)} ${n(x + size.width)} ${n(y + 8)}V${n(y + 3)}H${n(x)}z" fill="${color}"/>`,
     );
   }
