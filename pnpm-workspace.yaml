@@ -36,3 +36,6 @@ allowBuilds:
 
 # 7 days, in minutes: a younger release reaches neither the lockfile nor an install (GravionLabs/ci#239).
 minimumReleaseAge: 10080
+minimumReleaseAgeExclude:
+  # Own design system: every Helix version installs at once, as in the preset github>GravionLabs/ci.
+  - '@gravionlabs/helix-*'

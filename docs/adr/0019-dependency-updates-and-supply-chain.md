@@ -4,6 +4,7 @@
 - Date: 2026-10-04
 - Issues: #285, #310, #311, #312, #362, #522, #697, #744
 - Amended: 2026-12-18 (#697): two grouped pull requests from the shared preset instead of the groups below, and the GitHub App "GravionLabs CI" instead of `RENOVATE_TOKEN`
+- Amended: 2026-12-30 (#838): pnpm exempts `@gravionlabs/helix-*` from the release age, as the shared preset does
 - Builds on: [ADR 0006](0006-typescript-monorepo.md), [ADR 0015](0015-versioning-and-releases.md)
 
 ## Context
@@ -107,7 +108,7 @@ Since #592 the minimum release age is 7 days on both sides (owner decision after
 `internalChecksFilter: 'strict'`, actions pinned to commit SHAs) and sets no age of its own, so Renovate opens no pull
 request for a younger release; security fixes from `vulnerabilityAlerts` are exempt, so a fix is not delayed.
 `pnpm-workspace.yaml` sets `minimumReleaseAge: 10080` (minutes), so an install takes no younger release either; a
-version that must come in earlier is named under `minimumReleaseAgeExclude`, with the date to remove it.
+version that must come in earlier is named under `minimumReleaseAgeExclude`, with the date to remove it. Helix (`@gravionlabs/helix-*`), our own design system, is exempt in every version.
 
 ### Code scanning (#312)
 
