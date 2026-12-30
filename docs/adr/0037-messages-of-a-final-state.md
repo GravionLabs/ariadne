@@ -18,8 +18,8 @@ ends the saga and still sends `ReleaseStock`. ADR 0005 made the final state a st
 activities that a version 2 file put on a transition into it. The importer then reported the case as a warning, and
 the diagram lost a message the code sends.
 
-Before this ADR the final state has no activities, so `WhenEnter(Final, …)` is the only way to say what it does, and
-MassTransit does not have that. The generator must write the messages where the code runs them.
+Before this ADR the final state has no activities, so a message sent on the way into it has no node to belong to. The
+generator must write the messages where the code runs them.
 
 ## Decision
 
@@ -43,7 +43,8 @@ MassTransit does not have that. The generator must write the messages where the 
        .Finalize();
    ```
 
-   It does not write them as `WhenEnter(Final, …)`, which MassTransit does not offer for a final state.
+   It does not write them as `WhenEnter(Final, …)`: that runs on every way into the final state, so it cannot tell
+   apart final nodes whose message lists differ, while messages on the transition before `Finalize()` can.
 
 6. **Import.** The importer draws one final node per distinct ordered list of messages. All of them are named `Final`.
    The node without messages has the id `end-1`; a node with messages has `end-<first message in kebab case>`. Messages
