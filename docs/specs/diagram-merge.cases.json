@@ -747,5 +747,254 @@
       ]
     },
     "removed": ["Transition A → B on Paid removed, its eventSource is lost"]
+  },
+  {
+    "name": "a transition that moves to another final state keeps its notes",
+    "existing": {
+      "version": 3,
+      "nodes": [
+        {
+          "id": "s",
+          "type": "start",
+          "name": "Initial"
+        },
+        {
+          "id": "a",
+          "type": "state",
+          "name": "A"
+        },
+        {
+          "id": "end-1",
+          "type": "end",
+          "name": "Final"
+        }
+      ],
+      "edges": [
+        {
+          "id": "edge-1",
+          "source": "s",
+          "target": "a",
+          "event": "Submitted"
+        },
+        {
+          "id": "e-done",
+          "source": "a",
+          "target": "end-1",
+          "event": "Done",
+          "eventSource": "Shop API",
+          "kind": "compensation"
+        }
+      ]
+    },
+    "incoming": {
+      "version": 3,
+      "nodes": [
+        {
+          "id": "s",
+          "type": "start",
+          "name": "Initial"
+        },
+        {
+          "id": "a",
+          "type": "state",
+          "name": "A"
+        },
+        {
+          "id": "end-1",
+          "type": "end",
+          "name": "Final"
+        },
+        {
+          "id": "end-ship",
+          "type": "end",
+          "name": "Final"
+        }
+      ],
+      "edges": [
+        {
+          "id": "edge-1",
+          "source": "s",
+          "target": "a",
+          "event": "Submitted"
+        },
+        {
+          "id": "edge-2",
+          "source": "a",
+          "target": "end-ship",
+          "event": "Done"
+        }
+      ]
+    },
+    "expected": {
+      "version": 3,
+      "nodes": [
+        {
+          "id": "s",
+          "type": "start",
+          "name": "Initial"
+        },
+        {
+          "id": "a",
+          "type": "state",
+          "name": "A"
+        },
+        {
+          "id": "end-1",
+          "type": "end",
+          "name": "Final"
+        },
+        {
+          "id": "end-ship",
+          "type": "end",
+          "name": "Final"
+        }
+      ],
+      "edges": [
+        {
+          "id": "edge-1",
+          "source": "s",
+          "target": "a",
+          "event": "Submitted"
+        },
+        {
+          "id": "e-done",
+          "source": "a",
+          "target": "end-ship",
+          "event": "Done",
+          "eventSource": "Shop API",
+          "kind": "compensation"
+        }
+      ]
+    },
+    "removed": []
+  },
+  {
+    "name": "two candidates into a final state stay unmatched",
+    "existing": {
+      "version": 3,
+      "nodes": [
+        {
+          "id": "s",
+          "type": "start",
+          "name": "Initial"
+        },
+        {
+          "id": "a",
+          "type": "state",
+          "name": "A"
+        },
+        {
+          "id": "end-1",
+          "type": "end",
+          "name": "Final"
+        }
+      ],
+      "edges": [
+        {
+          "id": "edge-1",
+          "source": "s",
+          "target": "a",
+          "event": "Submitted"
+        },
+        {
+          "id": "e-done",
+          "source": "a",
+          "target": "end-1",
+          "event": "Done",
+          "eventSource": "Shop API"
+        }
+      ]
+    },
+    "incoming": {
+      "version": 3,
+      "nodes": [
+        {
+          "id": "s",
+          "type": "start",
+          "name": "Initial"
+        },
+        {
+          "id": "a",
+          "type": "state",
+          "name": "A"
+        },
+        {
+          "id": "end-ship",
+          "type": "end",
+          "name": "Final"
+        },
+        {
+          "id": "end-bill",
+          "type": "end",
+          "name": "Final"
+        }
+      ],
+      "edges": [
+        {
+          "id": "edge-1",
+          "source": "s",
+          "target": "a",
+          "event": "Submitted"
+        },
+        {
+          "id": "edge-2",
+          "source": "a",
+          "target": "end-ship",
+          "event": "Done"
+        },
+        {
+          "id": "edge-3",
+          "source": "a",
+          "target": "end-bill",
+          "event": "Done"
+        }
+      ]
+    },
+    "expected": {
+      "version": 3,
+      "nodes": [
+        {
+          "id": "s",
+          "type": "start",
+          "name": "Initial"
+        },
+        {
+          "id": "a",
+          "type": "state",
+          "name": "A"
+        },
+        {
+          "id": "end-ship",
+          "type": "end",
+          "name": "Final"
+        },
+        {
+          "id": "end-bill",
+          "type": "end",
+          "name": "Final"
+        }
+      ],
+      "edges": [
+        {
+          "id": "edge-1",
+          "source": "s",
+          "target": "a",
+          "event": "Submitted"
+        },
+        {
+          "id": "edge-2",
+          "source": "a",
+          "target": "end-ship",
+          "event": "Done"
+        },
+        {
+          "id": "edge-3",
+          "source": "a",
+          "target": "end-bill",
+          "event": "Done"
+        }
+      ]
+    },
+    "removed": ["“Final” removed", "Transition A → Final on Done removed, its eventSource is lost"]
   }
 ]

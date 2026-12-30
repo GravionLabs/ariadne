@@ -1,6 +1,6 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { Diagram, parseDiagram, validate } from '@ariadne/core';
+import { Activity, Diagram, parseDiagram, validate } from '@ariadne/core';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { diffDiagrams } from './diff';
 import { generateSaga } from './generate';
@@ -460,6 +460,68 @@ describe('diffDiagrams', () => {
         message:
           'Event Started is Started, correlated by CorrelationId in the diagram, StartRequested, correlated by CorrelateById(m => m.Message.Id) in the code.',
       },
+    ]);
+  });
+
+  /** `Shipping` ends on two events; each entry of `finals` is one final node and its messages. */
+  const ending = (finals: Activity[][], targets: [number, number]): Diagram => ({
+    direction: 'top-bottom',
+    nodes: [
+      { id: 'b', type: 'state', name: 'Shipping' },
+      ...finals.map((activities, i) => ({
+        id: `end-${i}`,
+        type: 'end' as const,
+        name: 'Final',
+        activities,
+      })),
+    ],
+    edges: ['OrderShipped', 'OrderCollected'].map((event, i) => ({
+      id: String(i),
+      source: 'b',
+      target: `end-${targets[i]}`,
+      kind: 'forward' as const,
+      event,
+    })),
+  });
+  const completed: Activity = { kind: 'event', name: 'OrderCompleted' };
+
+  it('names the transition into a final state that lacks a message', () => {
+    const invoice: Activity = { kind: 'command', name: 'SendInvoice' };
+    const diagram = ending([[completed, invoice], []], [0, 1]);
+    const code = ending([[], [completed, invoice]], [0, 1]);
+    const said = (change: string, event: string, what: string, where: string) => ({
+      kind: 'activity',
+      change,
+      message: `Transition Shipping → Final on ${event} ${what} is ${where}.`,
+    });
+    const gone = 'in the diagram, not in the code';
+    const added = 'in the code, not in the diagram';
+    expect(diffDiagrams(diagram, code)).toEqual([
+      said('missing', 'OrderShipped', 'publishes OrderCompleted', gone),
+      said('missing', 'OrderShipped', 'sends SendInvoice', gone),
+      said('extra', 'OrderCollected', 'publishes OrderCompleted', added),
+      said('extra', 'OrderCollected', 'sends SendInvoice', added),
+    ]);
+  });
+
+  it('finds nothing between one final state and two with the same message', () => {
+    const one = ending([[completed]], [0, 0]);
+    const two = ending([[completed], [completed]], [0, 1]);
+    expect(diffDiagrams(one, two)).toEqual([]);
+    expect(diffDiagrams(two, one)).toEqual([]);
+  });
+
+  it('compares the messages of a transition from a join into a final state', () => {
+    const joined = (activities: Activity[]): Diagram => ({
+      direction: 'top-bottom',
+      nodes: [
+        { id: 'j', type: 'join', name: 'Ready' },
+        { id: 'z', type: 'end', name: 'Final', activities },
+      ],
+      edges: [{ id: '1', source: 'j', target: 'z', kind: 'forward' }],
+    });
+    expect(diffDiagrams(joined([completed]), joined([])).map((d) => d.message)).toEqual([
+      'Transition Ready → Final on Ready publishes OrderCompleted is in the diagram, not in the code.',
     ]);
   });
 });

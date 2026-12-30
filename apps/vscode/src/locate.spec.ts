@@ -78,6 +78,21 @@ describe('locateInCode', () => {
     expect(locateInCode(diagram, code, { kind: 'transition', id: 't2' })?.line).toBe(13);
   });
 
+  it('finds a transition when the code has two final states and the diagram one', async () => {
+    const { diagram, code } = await setup();
+    // The importer draws one final node: split it by hand.
+    code.diagram.nodes.push({ id: 'end-2', type: 'end', name: 'Final' });
+    code.diagram.edges.find((e) => e.event === 'OrderShipped')!.target = 'end-2';
+    expect(locateInCode(diagram, code, { kind: 'transition', id: 't2' })?.line).toBe(13);
+  });
+
+  it('finds a transition when the diagram has two final states and the code one', async () => {
+    const { diagram, code } = await setup();
+    diagram.nodes.push({ id: 'd', type: 'end', name: 'Done too' });
+    diagram.edges.find((e) => e.id === 't2')!.target = 'd';
+    expect(locateInCode(diagram, code, { kind: 'transition', id: 't2' })?.line).toBe(13);
+  });
+
   it('finds nothing for a transition the code does not have', async () => {
     const { diagram, code } = await setup();
     expect(locateInCode(diagram, code, { kind: 'transition', id: 't3' })).toBeUndefined();
