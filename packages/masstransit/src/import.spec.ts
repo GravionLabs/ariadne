@@ -948,6 +948,125 @@ describe('importSagas on small sagas', () => {
       expect(endings(d)).toEqual(['Working Next: end-1-1, event _1', 'Working Stop: end-1']);
     });
 
+    it.each(['Finally(', 'WhenEnter(Final, '])(
+      '%s…) adds its messages to every transition into the final state, after their own',
+      (call) => {
+        const result = importSagas(
+          saga(`During(Working,
+              When(Next).Publish(ctx => new A()).Finalize(),
+              When(Stop).Finalize());
+            ${call}x => x.Publish(ctx => new B()));`),
+          parser,
+        );
+        expect(endings(only(result))).toEqual([
+          'Working Next: end-a, event A, event B',
+          'Working Stop: end-b, event B',
+        ]);
+        expect(result.warnings).toEqual([]);
+      },
+    );
+
+    it('adds the messages of several calls in the order of the source, also through a helper', () => {
+      const result = importSagas(
+        saga(
+          `During(Working, When(Stop).Finalize());
+          Finally(x => x.Publish(ctx => new B()).Send(ctx => new C()));
+          WhenEnter(Final, x => x.Publish(ctx => new D()));
+          Closing();
+          Finally(x => x.Publish(ctx => new B()));`,
+          'void Closing() { Finally(x => x.Send(ctx => new E())); }',
+        ),
+        parser,
+      );
+      expect(endings(only(result))).toEqual([
+        'Working Stop: end-b, event B, command C, event D, command E, event B',
+      ]);
+      expect(result.warnings).toEqual([]);
+    });
+
+    it('warns at each line about what a final state cannot show, and keeps the messages', () => {
+      const result = importSagas(
+        saga(`During(Working, When(Stop).Finalize());
+          Finally(x => x
+            .Request(Ask, ctx => new AskIt())
+            .Schedule(Reminder, ctx => new Remind())
+            .Then(ctx => Log(ctx))
+            .Publish(ctx => new B()));
+          WhenEnter(Final, x => x
+            .Unschedule(Reminder)
+            .ThenAsync(async context =>
+            {
+              var builder = new RoutingSlipBuilder(NewId.NextGuid());
+              builder.AddActivity("Ship", new Uri("queue:ship_execute"));
+            })
+            .TransitionTo(Working));`),
+        parser,
+      );
+      const cannot = (thing: string) =>
+        `DemoStateMachine: ${thing} on the way into the final state cannot be shown: a final state only sends and publishes messages.`;
+      expect(result.warnings.map((w) => [w.path, w.line, w.message])).toEqual([
+        ['Demo.cs', 16, cannot('Ask')],
+        ['Demo.cs', 17, cannot('schedule Reminder')],
+        ['Demo.cs', 18, 'DemoStateMachine: Then(…) runs code; it is left out of the diagram.'],
+        ['Demo.cs', 21, cannot('unschedule Reminder')],
+        ['Demo.cs', 22, cannot('routing slip RoutingSlip')],
+        [
+          'Demo.cs',
+          27,
+          'DemoStateMachine: Final moves on to Working when it is entered (WhenEnter); a transition without an event is not drawn.',
+        ],
+      ]);
+      expect(endings(only(result))).toEqual(['Working Stop: end-b, event B']);
+    });
+
+    it('warns about a Finally or WhenEnter(Final, …) whose code cannot be read', () => {
+      const result = importSagas(
+        saga(`During(Working, When(Stop).Finalize());
+          Finally(Closing);
+          Finally(x => { Log(x); x.Publish(ctx => new B()); });
+          WhenEnter(Final, x => { Log(x); x.Publish(ctx => new B()); });`),
+        parser,
+      );
+      expect(messages(result)).toEqual([
+        'DemoStateMachine: Finally(…) could not be read.',
+        'DemoStateMachine: Finally(…) could not be read.',
+        'DemoStateMachine: WhenEnter(…) could not be read.',
+      ]);
+    });
+
+    it('says once that the messages are not shown when no transition is drawn into the final state', () => {
+      const result = importSagas(
+        saga(`During(Working, When(Next).TransitionTo(Waiting));
+          During(Final, When(Stop).Finalize());
+          Finally(x => x.Publish(ctx => new B()));
+          WhenEnter(Final, x => x.Send(ctx => new C()));`),
+        parser,
+      );
+      expect(endIds(only(result))).toEqual([]);
+      expect(result.warnings.map((w) => [w.line, w.message])).toEqual([
+        [
+          16,
+          'DemoStateMachine: The messages of the final state (B, C) are not shown: no drawn transition leads into the final state.',
+        ],
+        [
+          15,
+          'DemoStateMachine: When(Stop) leaves the final state, which a diagram cannot show: not drawn.',
+        ],
+      ]);
+    });
+
+    it('still warns about WhenEnter(Initial, …)', () => {
+      const result = importSagas(
+        saga(`During(Working, When(Stop).Finalize());
+          WhenEnter(Initial, x => x.Publish(ctx => new B()));`),
+        parser,
+      );
+      expect(messages(result)).toEqual([
+        'DemoStateMachine: WhenEnter(Initial, …): nothing is shown in the initial state.',
+      ]);
+      expect(endings(only(result))).toEqual(['Working Stop: end-1']);
+    });
+
     it('reads TransitionTo(Final), DuringAny and a message published twice', () => {
       const d = only(
         importSagas(
