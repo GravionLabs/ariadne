@@ -320,10 +320,11 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-  # The same .vsix goes to the Visual Studio Marketplace and to Open VSX. A store whose token secret
-  # (VSCE_PAT, OVSX_PAT) is not set is skipped, so a release works before the secrets exist. A 0.x
-  # version is published to the pre-release channel (the package is packed as a pre-release, see
-  # apps/vscode/scripts/package.mjs). See docs/adr/0032-marketplace-publishing.md.
+  # The same .vsix goes to the Visual Studio Marketplace and to Open VSX. The Marketplace knows this
+  # repository and this file (trusted publishing), so it needs no token; the variable PUBLISH_MARKETPLACE
+  # switches it on. Open VSX is skipped without the secret OVSX_PAT. So a release works before the stores
+  # are set up. A 0.x version is published to the pre-release channel (the package is packed as a
+  # pre-release, see apps/vscode/scripts/package.mjs). See docs/adr/0032-marketplace-publishing.md and 0036.
   vsix-publish:
     name: Publish the extension
     needs: [vsix, vsix-release]
@@ -331,8 +332,8 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      id-token: write # trusted publishing to the Marketplace
     env:
-      VSCE_PAT: ${{ secrets.VSCE_PAT }}
       OVSX_PAT: ${{ secrets.OVSX_PAT }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -348,13 +349,13 @@ jobs:
         run: |
           echo "path=$(ls "$GITHUB_WORKSPACE"/vsix/*.vsix)" >> "$GITHUB_OUTPUT"
           if [ "${{ needs.vsix.outputs.major }}" = "0" ]; then echo "channel=--pre-release" >> "$GITHUB_OUTPUT"; fi
-      - name: Visual Studio Marketplace
-        if: env.VSCE_PAT != ''
-        run: pnpm --filter ariadne-vscode exec vsce publish --packagePath "${{ steps.package.outputs.path }}" ${{ steps.package.outputs.channel }} --skip-duplicate
-        env:
-          VSCE_PAT: ${{ secrets.VSCE_PAT }}
+      - id: marketplace
+        name: Visual Studio Marketplace
+        if: vars.PUBLISH_MARKETPLACE == 'true'
+        run: pnpm --filter ariadne-vscode exec vsce publish --oidc --packagePath "${{ steps.package.outputs.path }}" ${{ steps.package.outputs.channel }} --skip-duplicate
+      # Also after a refusal of the Marketplace: one store does not stop the other, and the job stays red.
       - name: Open VSX
-        if: env.OVSX_PAT != ''
+        if: (success() || steps.marketplace.outcome == 'failure') && env.OVSX_PAT != ''
         run: pnpm --filter ariadne-vscode exec ovsx publish "${{ steps.package.outputs.path }}" ${{ steps.package.outputs.channel }} --skip-duplicate
         env:
           OVSX_PAT: ${{ secrets.OVSX_PAT }}
