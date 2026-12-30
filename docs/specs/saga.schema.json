@@ -140,7 +140,7 @@
         },
         "activities": {
           "type": "array",
-          "description": "What the saga does on entering this state, in order. Only on `state` nodes.",
+          "description": "What the saga does on entering this state, in order. On an `end` node: the messages sent on the way into the final state. Only on `state` and `end` nodes.",
           "items": {
             "type": "object",
             "minProperties": 1,
@@ -284,23 +284,41 @@
           }
         }
       },
-      "if": {
-        "required": ["type"],
-        "properties": {
-          "type": {
-            "enum": ["start", "end", "any", "join"]
+      "allOf": [
+        {
+          "if": {
+            "required": ["type"],
+            "properties": {
+              "type": {
+                "enum": ["start", "any", "join"]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "activities": false
+            }
+          }
+        },
+        {
+          "if": {
+            "required": ["type"],
+            "properties": {
+              "type": {
+                "enum": ["start", "end", "any", "join"]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "ignores": false,
+              "requests": false,
+              "routingSlips": false,
+              "timers": false
+            }
           }
         }
-      },
-      "then": {
-        "properties": {
-          "activities": false,
-          "ignores": false,
-          "requests": false,
-          "routingSlips": false,
-          "timers": false
-        }
-      }
+      ]
     },
     "edge": {
       "type": "object",

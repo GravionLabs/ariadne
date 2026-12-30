@@ -1,5 +1,20 @@
 import { Diagram, serializeDiagram } from '@ariadne/core';
+import type * as ReadSaga from './read-saga';
 import { AriadneSagaElement, defineAriadneSaga } from './saga-element';
+
+// The reader does not accept messages on a final state yet (#781): hand those diagrams over as read.
+vi.mock('./read-saga', async (original) => {
+  const actual = await original<typeof ReadSaga>();
+  return {
+    ...actual,
+    readSagaObject: (value: unknown) => {
+      const { name } = value as Diagram;
+      return name === 'Final messages'
+        ? { diagram: value as Diagram }
+        : actual.readSagaObject(value);
+    },
+  };
+});
 
 /** A saga with a choice, a command, a published event, an orphan state (problem) and a dead end. */
 const diagram: Diagram = {
@@ -385,5 +400,43 @@ describe('emphasis', () => {
     await next(element, 'load');
     expect(group(element, 'state-2').hasAttribute('data-emphasis')).toBe(true);
     expect($$(element, '[data-emphasis]')).toHaveLength(1);
+  });
+});
+
+describe('a final state with messages', () => {
+  const finalMessages: Diagram = {
+    ...diagram,
+    name: 'Final messages',
+    nodes: diagram.nodes.map((n) =>
+      n.id === 'end-1' ? { ...n, activities: [{ kind: 'event', name: 'OrderCompleted' }] } : n,
+    ),
+  };
+  const openFinal = async (features: string) => {
+    const element = document.createElement('ariadne-saga') as AriadneSagaElement;
+    element.setAttribute('features', features);
+    element.diagram = finalMessages;
+    const loaded = next(element, 'load');
+    document.body.append(element);
+    await loaded;
+    return element;
+  };
+
+  it('shows its messages when the walkthrough reaches it', async () => {
+    const element = await openFinal('walkthrough');
+    tab(element, 'walkthrough').click();
+    $(element, '[data-option="e1"]').click();
+    $(element, '[data-option="e3"]').click();
+    expect($(element, '.current').textContent).toContain('Publish OrderCompleted');
+    expect($(element, '.panel').textContent).toContain('The saga is finished here.');
+  });
+
+  it('is highlighted for its messages', async () => {
+    const element = await openFinal('messages');
+    tab(element, 'messages').click();
+    const pick = $(element, '[data-message="event:OrderCompleted"]');
+    expect(pick.textContent).toContain('sent by Completed');
+    pick.click();
+    expect(group(element, 'end-1').hasAttribute('data-message')).toBe(true);
+    expect(group(element, 'state-2').hasAttribute('data-message')).toBe(false);
   });
 });

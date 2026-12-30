@@ -1,6 +1,6 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { Diagram, parseDiagram, validate } from '@ariadne/core';
+import { Activity, Diagram, parseDiagram, validate } from '@ariadne/core';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { diffDiagrams } from './diff';
 import { generateSaga } from './generate';
@@ -23,6 +23,16 @@ async function roundTrip(diagram: Diagram): Promise<Diagram> {
   return sagas[0].diagram;
 }
 
+/** What each transition into a final state sends and publishes, by source, event and guard. */
+const endings = (d: Diagram) =>
+  d.edges.flatMap((e) => {
+    const target = d.nodes.find((n) => n.id === e.target)!;
+    const source = d.nodes.find((n) => n.id === e.source)!;
+    return target.type === 'end'
+      ? [[source.name, e.event, e.guard, target.activities ?? []] as const]
+      : [];
+  });
+
 const goldens = readdirSync(samples).flatMap((dir) =>
   readdirSync(join(samples, dir))
     .filter((f) => f.endsWith('.saga.yaml'))
@@ -38,7 +48,131 @@ describe('generate → import', () => {
     const diagram = parseDiagram(readFileSync(path, 'utf8'));
     const again = await roundTrip(diagram);
     expect(diffDiagrams(diagram, again)).toEqual([]);
+    expect(endings(again)).toEqual(endings(diagram));
     expect(validate(again).filter((f) => f.severity === 'error')).toEqual([]);
+  });
+
+  describe('with messages of a final state (ADR 0037)', () => {
+    const rejected: Activity = { kind: 'event', name: 'OrderRejected' };
+    const refund: Activity = { kind: 'command', name: 'Refund' };
+    const completed: Activity = { kind: 'event', name: 'OrderCompleted' };
+    const state = (id: string) => ({ id, type: 'state' as const, name: id });
+    const end = (id: string, activities?: Activity[]) => ({
+      id,
+      type: 'end' as const,
+      name: 'Final',
+      ...(activities ? { activities } : {}),
+    });
+    const edge = (source: string, target: string, event: string, guard?: string) => ({
+      id: `${source}-${target}-${event}`,
+      source,
+      target,
+      kind: 'forward' as const,
+      event,
+      ...(guard ? { guard } : {}),
+    });
+    const start = { id: 'a', type: 'start' as const, name: 'Initial' };
+
+    it('gives back the diagram read from Finally(…) after generating it', async () => {
+      const content = `
+        using MassTransit;
+        public class S : MassTransitStateMachine<SState>
+        {
+            public State Working { get; private set; }
+            public Event<Start> Start { get; private set; }
+            public Event<Next> Next { get; private set; }
+            public Event<Stop> Stop { get; private set; }
+            public S()
+            {
+                Initially(When(Start).TransitionTo(Working));
+                During(Working, When(Next).Publish(ctx => new A()).Finalize(), When(Stop).Finalize());
+                Finally(x => x.Publish(ctx => new B()));
+            }
+        }`;
+      const [{ diagram }] = importSagas([{ path: 'S.cs', content }], parser).sagas;
+      const again = await roundTrip(diagram);
+      expect(diffDiagrams(diagram, again)).toEqual([]);
+      expect(endings(again)).toEqual([
+        [
+          'Working',
+          'Next',
+          undefined,
+          [
+            { kind: 'event', name: 'A' },
+            { kind: 'event', name: 'B' },
+          ],
+        ],
+        ['Working', 'Stop', undefined, [{ kind: 'event', name: 'B' }]],
+      ]);
+    });
+
+    it.each<[string, Pick<Diagram, 'nodes' | 'edges'>, number]>([
+      [
+        'one final state shared by two transitions',
+        {
+          nodes: [start, state('Paying'), state('Packing'), end('z', [rejected, refund])],
+          edges: [
+            edge('a', 'Paying', 'Placed'),
+            edge('Paying', 'Packing', 'Paid'),
+            edge('Paying', 'z', 'PaymentFailed'),
+            edge('Packing', 'z', 'StockLost'),
+          ],
+        },
+        1,
+      ],
+      [
+        'two final states behind an IfElse',
+        {
+          nodes: [start, state('Paying'), end('y', [completed]), end('z', [rejected, refund])],
+          edges: [
+            edge('a', 'Paying', 'Placed'),
+            edge('Paying', 'y', 'Checked', 'ok'),
+            edge('Paying', 'z', 'Checked', '!(ok)'),
+          ],
+        },
+        2,
+      ],
+      [
+        'a silent and a speaking transition',
+        {
+          nodes: [start, state('Paying'), end('y'), end('z', [completed, completed])],
+          edges: [
+            edge('a', 'Paying', 'Placed'),
+            edge('Paying', 'y', 'Cancelled'),
+            edge('Paying', 'z', 'Paid'),
+          ],
+        },
+        2,
+      ],
+      [
+        'a join that several states feed',
+        {
+          nodes: [
+            start,
+            state('Paying'),
+            state('Packing'),
+            { id: 'j', type: 'join', name: 'Ready' },
+            end('z', [completed]),
+          ],
+          edges: [
+            edge('a', 'Paying', 'Placed'),
+            edge('a', 'Packing', 'Picked'),
+            edge('Paying', 'j', 'Paid'),
+            edge('Packing', 'j', 'Packed'),
+            edge('j', 'z', 'Ready'),
+          ],
+        },
+        1,
+      ],
+    ])('gives back %s', async (_, parts, finals) => {
+      const diagram: Diagram = { direction: 'top-bottom', ...parts };
+      const { sagas, warnings } = importSagas(generateSaga(diagram).files, parser);
+      expect(warnings).toEqual([]);
+      const again = sagas[0].diagram;
+      expect(diffDiagrams(diagram, again)).toEqual([]);
+      expect(endings(again)).toEqual(endings(diagram));
+      expect(again.nodes.filter((n) => n.type === 'end')).toHaveLength(finals);
+    });
   });
 
   it('keeps guards: one guarded edge as When(E, filter), a pair as IfElse', async () => {
@@ -460,6 +594,68 @@ describe('diffDiagrams', () => {
         message:
           'Event Started is Started, correlated by CorrelationId in the diagram, StartRequested, correlated by CorrelateById(m => m.Message.Id) in the code.',
       },
+    ]);
+  });
+
+  /** `Shipping` ends on two events; each entry of `finals` is one final node and its messages. */
+  const ending = (finals: Activity[][], targets: [number, number]): Diagram => ({
+    direction: 'top-bottom',
+    nodes: [
+      { id: 'b', type: 'state', name: 'Shipping' },
+      ...finals.map((activities, i) => ({
+        id: `end-${i}`,
+        type: 'end' as const,
+        name: 'Final',
+        activities,
+      })),
+    ],
+    edges: ['OrderShipped', 'OrderCollected'].map((event, i) => ({
+      id: String(i),
+      source: 'b',
+      target: `end-${targets[i]}`,
+      kind: 'forward' as const,
+      event,
+    })),
+  });
+  const completed: Activity = { kind: 'event', name: 'OrderCompleted' };
+
+  it('names the transition into a final state that lacks a message', () => {
+    const invoice: Activity = { kind: 'command', name: 'SendInvoice' };
+    const diagram = ending([[completed, invoice], []], [0, 1]);
+    const code = ending([[], [completed, invoice]], [0, 1]);
+    const said = (change: string, event: string, what: string, where: string) => ({
+      kind: 'activity',
+      change,
+      message: `Transition Shipping → Final on ${event} ${what} is ${where}.`,
+    });
+    const gone = 'in the diagram, not in the code';
+    const added = 'in the code, not in the diagram';
+    expect(diffDiagrams(diagram, code)).toEqual([
+      said('missing', 'OrderShipped', 'publishes OrderCompleted', gone),
+      said('missing', 'OrderShipped', 'sends SendInvoice', gone),
+      said('extra', 'OrderCollected', 'publishes OrderCompleted', added),
+      said('extra', 'OrderCollected', 'sends SendInvoice', added),
+    ]);
+  });
+
+  it('finds nothing between one final state and two with the same message', () => {
+    const one = ending([[completed]], [0, 0]);
+    const two = ending([[completed], [completed]], [0, 1]);
+    expect(diffDiagrams(one, two)).toEqual([]);
+    expect(diffDiagrams(two, one)).toEqual([]);
+  });
+
+  it('compares the messages of a transition from a join into a final state', () => {
+    const joined = (activities: Activity[]): Diagram => ({
+      direction: 'top-bottom',
+      nodes: [
+        { id: 'j', type: 'join', name: 'Ready' },
+        { id: 'z', type: 'end', name: 'Final', activities },
+      ],
+      edges: [{ id: '1', source: 'j', target: 'z', kind: 'forward' }],
+    });
+    expect(diffDiagrams(joined([completed]), joined([])).map((d) => d.message)).toEqual([
+      'Transition Ready → Final on Ready publishes OrderCompleted is in the diagram, not in the code.',
     ]);
   });
 });

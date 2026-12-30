@@ -77,9 +77,10 @@ methods are found) and writes one `<ClassName>.saga.yaml` per saga. **An existin
 there already, pass `--merge`. It keeps what a person wrote (the fields `convert --merge` keeps, see below; a
 `saga.source` set by the VS Code extension is lost), lists removed elements on standard error (tell the user) and
 leaves a file that is not a diagram alone (exit 1). What the diagram cannot show is printed on
-standard error with file and line, for example code in `.Then(...)`, `WhenLeave`, `Switch`, or anything sent
-on the way into the final state. Those are not errors: tell the user what was left out. Exit 1 if no saga was
-found.
+standard error with file and line, for example code in `.Then(...)`, `WhenLeave`, `Switch`, or a request, timeout or
+routing slip on the way into the final state. Those are not errors: tell the user what was left out. Messages sent or
+published before `.Finalize()` are read: each different list of messages gives a final state (`end`) of its own, all
+named `Final`. Exit 1 if no saga was found.
 
 ### generate
 
@@ -200,7 +201,8 @@ The rules that matter most:
   until the events of all transitions into it have arrived; its `name` is the composite event).
 - **Activities belong to states**, never to transitions: entering a state runs them (`WhenEnter`). Each is
   `command: Name` (send, imperative: `ChargePayment`) or `event: Name` (publish, past tense: `PaymentCharged`).
-  Nothing runs in the initial or a final state.
+  A final state (`end`) can have `activities` too: the messages sent on the way out (`.Publish(…).Finalize()`).
+  The initial state, `any` and `join` have none.
 - A transition has `source`, `target`, and normally an `event`; `guard` (free text) tells apart several
   transitions on one event; `eventSource` names where an external event comes from.
 - Requests: `requests: [{ request: ValidateAddress, timeout: 30s }]` on a state; its answers are the events

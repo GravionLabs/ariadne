@@ -8,7 +8,8 @@ changed in the saga.
 A diagram is a saga **state machine**, in the sense of MassTransit sagas:
 
 - **Nodes** are states. Entering a state runs its **activities** (send commands, publish events),
-  like `WhenEnter(State, binder => binder.Send(...).Publish(...))`.
+  like `WhenEnter(State, binder => binder.Send(...).Publish(...))`. A final state can have them too: the
+  messages the saga sends as it ends.
 - **Edges** are transitions. While the saga is in the source state, the transition's event moves it on
   to the target state.
 
@@ -103,7 +104,7 @@ does as invalid.
 | `routingSlips` | list of routing slips                                                                          | no       | Routing slips the state starts on entry (`routingSlip: <Name>`, `activities: [{ activity: <Name>, compensates: true }]`, in order). The outcomes are the events `<Name>.Completed` and `<Name>.Faulted`: transitions on them are drawn with a route or a compensation icon. Only on `state` nodes. See [ADR 0023](../adr/0023-routing-slips.md).              |
 | `timers`       | list of timers                                                                                 | no       | Timeouts the state schedules (`schedule: <Name>`, optional `delay: 30s`) or cancels (`unschedule: <Name>`) on entry, in order. Only on `state` nodes. A transition whose `event` is the name of a scheduled timeout is the timeout path: drawn dotted amber with a clock.                                                                                     |
 | `ignores`      | list of strings                                                                                | no       | Events the state receives and drops (`Ignore(E)`). Only on `state` nodes.                                                                                                                                                                                                                                                                                     |
-| `activities`   | list of activities                                                                             | no       | What the saga does on entering this state, in order. Only on `state` nodes: nothing runs in the initial or the final state.                                                                                                                                                                                                                                   |
+| `activities`   | list of activities                                                                             | no       | What the saga does on entering this state, in order. Only on `state` and `end` nodes; on an `end` node they are the messages sent on the way into the final state.                                                                                                                                                                                            |
 | `color`        | `red` \| `orange` \| `amber` \| `green` \| `teal` \| `blue` \| `purple` \| `pink` \| `#rrggbb` | no       | Accent color at the top of the card: a palette name or a custom hex value. Defaults to the color of the node's type.                                                                                                                                                                                                                                          |
 | `retry`        | string                                                                                         | no       | Free text, e.g. `3 attempts`. Documentation only.                                                                                                                                                                                                                                                                                                             |
 | `timeout`      | string                                                                                         | no       | Free text, e.g. `30s`. Documentation only.                                                                                                                                                                                                                                                                                                                    |
@@ -145,6 +146,23 @@ An **activity** is a mapping with exactly one key, the kind of message, followin
 - `event: <Name>`: **publish** a fact to any number of subscribers. Named noun–verb in the past tense,
   e.g. `OrderSubmitted`, `PaymentCharged`.
 
+A **final state** takes the same entries ([ADR 0037](../adr/0037-messages-of-a-final-state.md)): the messages the saga
+sends and publishes on every transition into it, before it ends. A saga that ends with different messages has one `end`
+node for each list. `requests`, `routingSlips`, `timers` and `ignores` stay on `state` nodes only.
+
+```yaml
+- id: end-2
+  type: end
+  name: Cancelled
+  activities:
+    - command: ReleaseStock
+    - event: OrderCancelled
+```
+
+`activities` on an `end` node came after version 3 was released, without a new version number: every older version 3
+file reads as before, but an Ariadne from before this change refuses a file that uses the field
+(`nodes[2].activities is only allowed on states, not on the final state`). Update Ariadne to open it.
+
 ## MassTransit mapping
 
 How the constructs relate to a MassTransit `MassTransitStateMachine<T>`. The importer (#83) and the
@@ -152,6 +170,8 @@ generator (#93) follow this table.
 
 | Diagram                                                            | MassTransit                                                                                                                                                                                                                                                           |
 | ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `activities` of a state                                            | `WhenEnter(State, b => b.Send(..).Publish(..))`                                                                                                                                                                                                                       |
+| `activities` of a final state                                      | on every transition into it: `When(E).Publish(..).Finalize()`; read as one final state per list of messages                                                                                                                                                           |
 | `join` named `X`, reached by transitions on `A` and `B`            | `CompositeEvent(() => X, x => x.Status, A, B)`; the transition leaving the join is `When(X)`                                                                                                                                                                          |
 | `requests` `request: R`, `timeout: D`                              | `Request(() => R, x => x.RequestId, r => r.Timeout = D)`, then `.Request(R, ctx => new RMsg(..))` on entry                                                                                                                                                            |
 | transition on `R.Completed` / `R.Faulted` / `R.TimeoutExpired`     | `When(R.Completed)` / `When(R.Faulted)` / `When(R.TimeoutExpired)`                                                                                                                                                                                                    |
@@ -182,8 +202,9 @@ Version 2 wrote activities on transitions. They are read and **moved onto the st
 leads into** (see [ADR 0005](../adr/0005-activities-on-states.md)):
 
 - in edge order, appended after the state's own activities, without duplicates;
-- a transition into the initial or a final state cannot keep its activities, since nothing runs in
-  those states: they are dropped;
+- a final state keeps the activities of the transitions into it, like any other state
+  ([ADR 0037](../adr/0037-messages-of-a-final-state.md));
+- a transition into the initial state cannot keep its activities, since the initial state has none: they are dropped;
 - the app tells the user which states received activities and which were dropped, and treats the
   file as unsaved until it is saved as version 3.
 
@@ -358,7 +379,7 @@ names the offending path. For example:
 
 - `nodes[2].type must be one of start, end, state`
 - `nodes[1].activities[0] must be "command: <Name>" or "event: <Name>"`
-- `nodes[2].activities is only allowed on states, not on the final state`
+- `nodes[0].activities is only allowed on states and final states, not on the initial state`
 - `nodes[1].ignores is only allowed on states`
 - `nodes[1].requests[0] must be "request: <Name>"`
 - `nodes[1].timers[0] must be "schedule: <Name>" or "unschedule: <Name>"`

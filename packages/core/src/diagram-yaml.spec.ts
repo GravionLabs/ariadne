@@ -235,19 +235,43 @@ edges:
       const activities = (id: string) => diagram.nodes.find((n) => n.id === id)?.activities;
       expect(activities('a')).toEqual([{ kind: 'command', name: 'ReserveStock' }]);
       expect(activities('b')).toEqual([{ kind: 'command', name: 'ChargePayment' }]);
-      // A final state cannot do anything: what the transitions into it did is dropped.
-      expect(activities('f')).toBeUndefined();
+      // A final state keeps them too (ADR 0037); both transitions into it did the same two things.
+      expect(activities('f')).toEqual([
+        { kind: 'command', name: 'ShipOrder' },
+        { kind: 'event', name: 'OrderAccepted' },
+      ]);
       expect(diagram.nodes.find((n) => n.id === 's')).not.toHaveProperty('activities');
       expect(diagram.edges.every((e) => !('activities' in e))).toBe(true);
     });
 
-    it('reports what was moved and what had to be dropped, naming the states', () => {
-      const { notes } = parseDiagramWithNotes(v2);
-      expect(notes).toHaveLength(2);
-      expect(notes[0]).toContain('"Reserving stock"');
-      expect(notes[0]).not.toContain('Charging payment');
-      expect(notes[0]).not.toContain('Completed');
-      expect(notes[1]).toContain('"Completed" (send ShipOrder, publish OrderAccepted)');
+    it.each([1, 2])('reports the states that received activities (version %i)', (version) => {
+      const { diagram, notes } = parseDiagramWithNotes(
+        v2.replace('version: 2', `version: ${version}`),
+      );
+      expect(diagram.nodes.find((n) => n.id === 'f')?.activities).toHaveLength(2);
+      expect(notes).toEqual([
+        'Activities (send command / publish event) moved from transitions onto the state they lead into: "Reserving stock", "Completed".',
+      ]);
+    });
+
+    it('drops only what a transition into the initial state did, and says so', () => {
+      const { diagram, notes } = parseDiagramWithNotes(`
+version: 2
+nodes:
+  - { id: s, type: start, name: Initial }
+  - { id: f, type: end, name: Completed }
+edges:
+  - { id: e1, source: f, target: s, activities: [{ command: X }, { event: Y }] }
+  - { id: e2, source: s, target: f, activities: [{ command: Z }] }
+`);
+      expect(diagram.nodes).toEqual([
+        { id: 's', type: 'start', name: 'Initial' },
+        { id: 'f', type: 'end', name: 'Completed', activities: [{ kind: 'command', name: 'Z' }] },
+      ]);
+      expect(notes).toEqual([
+        'Activities (send command / publish event) moved from transitions onto the state they lead into: "Completed".',
+        'Only states and final states can have activities, so these were dropped: "Initial" (send X, publish Y). Add them to a state if they are still needed.',
+      ]);
     });
 
     it('merges what several transitions into one state did, without duplicates', () => {
@@ -336,12 +360,8 @@ edges:
       /nodes\[0\]\.activities\[0\]\.command must be a non-empty string/,
     ],
     [
-      'version: 3\nnodes:\n  - { id: a, type: end, name: A, activities: [{ event: X }] }',
-      /nodes\[0\]\.activities is only allowed on states, not on the final state/,
-    ],
-    [
       'version: 3\nnodes:\n  - { id: a, type: start, name: A, activities: [{ command: X }] }',
-      /nodes\[0\]\.activities is only allowed on states, not on the initial state/,
+      /nodes\[0\]\.activities is only allowed on states and final states, not on the initial state/,
     ],
     [
       'version: 3\nnodes:\n  - { id: a, type: state, name: A, activities: [{ command: X, event: Y }] }',
@@ -362,6 +382,43 @@ edges:
   ])('rejects invalid input %#', (text, message) => {
     expect(() => parseDiagram(text)).toThrow(DiagramFormatError);
     expect(() => parseDiagram(text)).toThrow(message);
+  });
+});
+
+describe('messages of a final state (ADR 0037)', () => {
+  const yaml = `version: 3
+direction: top-bottom
+nodes:
+  - id: end-1
+    type: end
+    name: Final
+    activities:
+      - command: ReleaseStock
+      - event: OrderCancelled
+edges: []
+`;
+
+  it('are read, and written back unchanged as YAML and as JSON', () => {
+    const { diagram, notes } = parseDiagramWithNotes(yaml);
+    expect(diagram.nodes).toEqual([
+      {
+        id: 'end-1',
+        type: 'end',
+        name: 'Final',
+        activities: [
+          { kind: 'command', name: 'ReleaseStock' },
+          { kind: 'event', name: 'OrderCancelled' },
+        ],
+      },
+    ]);
+    expect(notes).toEqual([]);
+    expect(serializeDiagram(diagram)).toBe(yaml);
+    const json = serializeDiagramJson(diagram);
+    expect(JSON.parse(json).nodes[0].activities).toEqual([
+      { command: 'ReleaseStock' },
+      { event: 'OrderCancelled' },
+    ]);
+    expect(serializeDiagramJson(parseDiagram(json))).toBe(json);
   });
 });
 
@@ -487,7 +544,7 @@ describe('ignored events and the any node', () => {
     ['{ id: a, type: state, name: A, ignores: X }', /nodes\[0\]\.ignores must be a list/],
     [
       '{ id: a, type: any, name: A, activities: [{ command: X }] }',
-      /activities is only allowed on states, not on the "any" node/,
+      /activities is only allowed on states and final states, not on the "any" node/,
     ],
   ])('rejects %s', (node, message) => {
     expect(() => parseDiagram(`version: 3\nnodes:\n  - ${node}`)).toThrow(message);
@@ -636,7 +693,7 @@ describe('joins', () => {
   it.each([
     [
       '{ id: a, type: join, name: A, activities: [{ command: X }] }',
-      /activities is only allowed on states, not on the join/,
+      /activities is only allowed on states and final states, not on the join/,
     ],
     [
       '{ id: a, type: join, name: A, timers: [{ schedule: X }] }',

@@ -83,6 +83,8 @@ describe('the sample sagas', () => {
       ['ReservingStock', [{ kind: 'command', name: 'ReserveStock' }]],
       ['ChargingPayment', [{ kind: 'command', name: 'ChargePayment' }]],
       ['Shipping', [{ kind: 'command', name: 'ShipOrder' }]],
+      ['Final', [{ kind: 'event', name: 'OrderRejected' }]],
+      ['Final', [{ kind: 'event', name: 'OrderCompleted' }]],
     ]);
     expect(d.saga).toEqual({
       className: 'OrderStateMachine',
@@ -93,13 +95,7 @@ describe('the sample sagas', () => {
     expect(d.events).toEqual([
       { name: 'OrderSubmitted', correlation: 'CorrelateById(context => context.Message.OrderId)' },
     ]);
-    // Publish before Finalize: nothing happens in a final state, so it is said, not drawn.
-    expect(messages(result)).toEqual([
-      'OrderStateMachine: OrderRejected on the way to the final state cannot be shown: nothing happens in a final state.',
-      'OrderStateMachine: OrderRejected on the way to the final state cannot be shown: nothing happens in a final state.',
-      'OrderStateMachine: OrderCompleted on the way to the final state cannot be shown: nothing happens in a final state.',
-    ]);
-    expect(result.warnings.map((w) => w.line)).toEqual([34, 42, 47]);
+    expect(result.warnings).toEqual([]);
   });
 
   it('order: events no state publishes are outside events, with no source (unknown in code)', () => {
@@ -155,6 +151,10 @@ describe('the sample sagas', () => {
     expect(d.nodes.find((n) => n.name === 'Closed')?.activities).toEqual([
       { kind: 'event', name: 'TicketClosedNotice' },
     ]);
+    expect(d.nodes.find((n) => n.name === 'Final')?.activities).toEqual([
+      { kind: 'event', name: 'TicketResolved' },
+    ]);
+    expect(result.warnings).toEqual([]);
   });
 
   it('helpers: the files can be given in any order, and one file alone finds what it can', () => {
@@ -890,15 +890,358 @@ describe('importSagas on small sagas', () => {
     ]);
   });
 
-  it('warns about a request on the way to the final state', () => {
-    const result = importSagas(
-      saga(`Initially(When(Start).TransitionTo(Working));
-        During(Working, When(Next).Request(Ask, ctx => new AskIt()).Finalize());`),
-      parser,
+  describe('messages on the way into the final state (ADR 0037)', () => {
+    /** The transitions into a final state: where from, on what, into which node with which messages. */
+    const endings = (d: Diagram) =>
+      d.edges.flatMap((e) => {
+        const target = d.nodes.find((n) => n.id === e.target)!;
+        if (target.type !== 'end') return [];
+        const source = d.nodes.find((n) => n.id === e.source)!.name;
+        const sent = (target.activities ?? []).map((a) => `${a.kind} ${a.name}`);
+        return [`${source} ${e.event}: ${[target.id, ...sent].join(', ')}`];
+      });
+    const endIds = (d: Diagram) => d.nodes.filter((n) => n.type === 'end').map((n) => n.id);
+    const ready = 'public Event Ready { get; private set; }';
+    const composite = 'CompositeEvent(() => Ready, x => x.Flags, Next, Stop);';
+
+    it('draws one final node per ordered list of messages, in the order of the transitions', () => {
+      const result = importSagas(
+        saga(`Initially(When(Start).Publish(ctx => new OrderLost()).Send(ctx => new Refund()).Finalize());
+          During(Working,
+            When(Next).Send(ctx => new Refund()).Publish(ctx => new OrderLost()).Finalize(),
+            When(Stop).Finalize());
+          During(Waiting,
+            When(Start).Publish(ctx => new OrderLost()).Finalize(),
+            When(Next).Publish(ctx => new OrderLost()).Send(ctx => new Refund()).Finalize(),
+            When(Stop).Send(ctx => new OrderLost()).Finalize());`),
+        parser,
+      );
+      const d = only(result);
+      expect(endings(d)).toEqual([
+        'Initial Start: end-order-lost, event OrderLost, command Refund',
+        'Working Next: end-refund, command Refund, event OrderLost',
+        'Working Stop: end-1',
+        'Waiting Start: end-order-lost-1, event OrderLost',
+        'Waiting Next: end-order-lost, event OrderLost, command Refund',
+        'Waiting Stop: end-order-lost-2, command OrderLost',
+      ]);
+      expect(endIds(d)).toEqual([
+        'end-order-lost',
+        'end-refund',
+        'end-1',
+        'end-order-lost-1',
+        'end-order-lost-2',
+      ]);
+      expect(d.nodes.filter((n) => n.type === 'end').every((n) => n.name === 'Final')).toBe(true);
+      expect(result.warnings).toEqual([]);
+    });
+
+    it('keeps end-1 for the node without messages, whatever a message is called', () => {
+      const d = only(
+        importSagas(
+          saga(`During(Working,
+            When(Next).Publish(ctx => new _1()).Finalize(),
+            When(Stop).Finalize());`),
+          parser,
+        ),
+      );
+      expect(endings(d)).toEqual(['Working Next: end-1-1, event _1', 'Working Stop: end-1']);
+    });
+
+    it.each(['Finally(', 'WhenEnter(Final, '])(
+      '%s…) adds its messages to every transition into the final state, after their own',
+      (call) => {
+        const result = importSagas(
+          saga(`During(Working,
+              When(Next).Publish(ctx => new A()).Finalize(),
+              When(Stop).Finalize());
+            ${call}x => x.Publish(ctx => new B()));`),
+          parser,
+        );
+        expect(endings(only(result))).toEqual([
+          'Working Next: end-a, event A, event B',
+          'Working Stop: end-b, event B',
+        ]);
+        expect(result.warnings).toEqual([]);
+      },
     );
-    expect(messages(result)).toEqual([
-      'DemoStateMachine: Ask on the way to the final state cannot be shown: nothing happens in a final state.',
-    ]);
+
+    it('adds the messages of several calls in the order of the source, also through a helper', () => {
+      const result = importSagas(
+        saga(
+          `During(Working, When(Stop).Finalize());
+          Finally(x => x.Publish(ctx => new B()).Send(ctx => new C()));
+          WhenEnter(Final, x => x.Publish(ctx => new D()));
+          Closing();
+          Finally(x => x.Publish(ctx => new B()));`,
+          'void Closing() { Finally(x => x.Send(ctx => new E())); }',
+        ),
+        parser,
+      );
+      expect(endings(only(result))).toEqual([
+        'Working Stop: end-b, event B, command C, event D, command E, event B',
+      ]);
+      expect(result.warnings).toEqual([]);
+    });
+
+    it('warns at each line about what a final state cannot show, and keeps the messages', () => {
+      const result = importSagas(
+        saga(`During(Working, When(Stop).Finalize());
+          Finally(x => x
+            .Request(Ask, ctx => new AskIt())
+            .Schedule(Reminder, ctx => new Remind())
+            .Then(ctx => Log(ctx))
+            .Publish(ctx => new B()));
+          WhenEnter(Final, x => x
+            .Unschedule(Reminder)
+            .ThenAsync(async context =>
+            {
+              var builder = new RoutingSlipBuilder(NewId.NextGuid());
+              builder.AddActivity("Ship", new Uri("queue:ship_execute"));
+            })
+            .TransitionTo(Working));`),
+        parser,
+      );
+      const cannot = (thing: string) =>
+        `DemoStateMachine: ${thing} on the way into the final state cannot be shown: a final state only sends and publishes messages.`;
+      expect(result.warnings.map((w) => [w.path, w.line, w.message])).toEqual([
+        ['Demo.cs', 16, cannot('Ask')],
+        ['Demo.cs', 17, cannot('schedule Reminder')],
+        ['Demo.cs', 18, 'DemoStateMachine: Then(…) runs code; it is left out of the diagram.'],
+        ['Demo.cs', 21, cannot('unschedule Reminder')],
+        ['Demo.cs', 22, cannot('routing slip RoutingSlip')],
+        [
+          'Demo.cs',
+          27,
+          'DemoStateMachine: Final moves on to Working when it is entered (WhenEnter); a transition without an event is not drawn.',
+        ],
+      ]);
+      expect(endings(only(result))).toEqual(['Working Stop: end-b, event B']);
+    });
+
+    it('warns about a Finally or WhenEnter(Final, …) whose code cannot be read', () => {
+      const result = importSagas(
+        saga(`During(Working, When(Stop).Finalize());
+          Finally(Closing);
+          Finally(x => { Log(x); x.Publish(ctx => new B()); });
+          WhenEnter(Final, x => { Log(x); x.Publish(ctx => new B()); });`),
+        parser,
+      );
+      expect(messages(result)).toEqual([
+        'DemoStateMachine: Finally(…) could not be read.',
+        'DemoStateMachine: Finally(…) could not be read.',
+        'DemoStateMachine: WhenEnter(…) could not be read.',
+      ]);
+    });
+
+    it('says once that the messages are not shown when no transition is drawn into the final state', () => {
+      const result = importSagas(
+        saga(`During(Working, When(Next).TransitionTo(Waiting));
+          During(Final, When(Stop).Finalize());
+          Finally(x => x.Publish(ctx => new B()));
+          WhenEnter(Final, x => x.Send(ctx => new C()));`),
+        parser,
+      );
+      expect(endIds(only(result))).toEqual([]);
+      expect(result.warnings.map((w) => [w.line, w.message])).toEqual([
+        [
+          16,
+          'DemoStateMachine: The messages of the final state (B, C) are not shown: no drawn transition leads into the final state.',
+        ],
+        [
+          15,
+          'DemoStateMachine: When(Stop) leaves the final state, which a diagram cannot show: not drawn.',
+        ],
+      ]);
+    });
+
+    it('still warns about WhenEnter(Initial, …)', () => {
+      const result = importSagas(
+        saga(`During(Working, When(Stop).Finalize());
+          WhenEnter(Initial, x => x.Publish(ctx => new B()));`),
+        parser,
+      );
+      expect(messages(result)).toEqual([
+        'DemoStateMachine: WhenEnter(Initial, …): nothing is shown in the initial state.',
+      ]);
+      expect(endings(only(result))).toEqual(['Working Stop: end-1']);
+    });
+
+    it('reads TransitionTo(Final), DuringAny and a message published twice', () => {
+      const d = only(
+        importSagas(
+          saga(`During(Working, When(Next).Publish(ctx => new B()).Publish(ctx => new B()).TransitionTo(Final));
+            DuringAny(When(Stop).Publish(ctx => new B()).Finalize());`),
+          parser,
+        ),
+      );
+      expect(endings(d)).toEqual([
+        'Working Next: end-b, event B, event B',
+        'Any state Stop: end-b-1, event B',
+      ]);
+    });
+
+    it('gives each branch its own messages, in the order the code sends them', () => {
+      const result = importSagas(
+        saga(`During(Working,
+            When(Next)
+              .Publish(ctx => new First())
+              .IfElse(ctx => ctx.Message.Ok,
+                yes => yes.Publish(ctx => new Accepted()).Finalize(),
+                no => no.Send(ctx => new Refund()).TransitionTo(Final))
+              .Publish(ctx => new Last()),
+            When(Stop).If(ctx => ctx.Message.Now, then => then.Publish(ctx => new Stopped()).Finalize()));`),
+        parser,
+      );
+      expect(endings(only(result))).toEqual([
+        'Working Next: end-first, event First, event Accepted, event Last',
+        'Working Next: end-first-1, event First, command Refund, event Last',
+        'Working Stop: end-stopped, event Stopped',
+      ]);
+      expect(result.warnings).toEqual([]);
+    });
+
+    it('keeps that order behind an If the saga only passes through', () => {
+      const d = only(
+        importSagas(
+          saga(`During(Working, When(Next)
+            .If(ctx => ctx.Message.Vip, then => then.Publish(ctx => new Greeted()))
+            .Publish(ctx => new Checked())
+            .IfElse(ctx => ctx.Message.Ok,
+              yes => yes.Publish(ctx => new Accepted()).Finalize(),
+              no => no.TransitionTo(Waiting))
+            .Publish(ctx => new Last())
+            .TransitionTo(Waiting));`),
+          parser,
+        ),
+      );
+      expect(endings(d)).toEqual([
+        'Working Next: end-greeted, event Greeted, event Checked, event Accepted, event Last',
+      ]);
+    });
+
+    it('follows helper and extension methods', () => {
+      const d = only(
+        importSagas(
+          saga(
+            'During(Working, Lost(Next), When(Stop).Say().Finalize());',
+            `EventActivityBinder<DemoState, Next> Lost(Event<Next> e) =>
+              When(e).Publish(ctx => new OrderLost()).Finalize();`,
+            `public static class Says {
+              public static EventActivityBinder<DemoState, T> Say<T>(this EventActivityBinder<DemoState, T> b) =>
+                b.Send(ctx => new Goodbye());
+            }`,
+          ),
+          parser,
+        ),
+      );
+      expect(endings(d)).toEqual([
+        'Working Next: end-order-lost, event OrderLost',
+        'Working Stop: end-goodbye, command Goodbye',
+      ]);
+    });
+
+    it('draws no final node for a transition that is not drawn', () => {
+      const d = only(
+        importSagas(
+          saga(`Initially(When(Start).TransitionTo(Working));
+            During(Final, When(Next).Publish(ctx => new B()).Finalize());`),
+          parser,
+        ),
+      );
+      expect(endIds(d)).toEqual([]);
+    });
+
+    it('reads the way out of a join; handlers that send the same give no warning', () => {
+      const result = importSagas(
+        saga(
+          `${composite}
+          During(Working, When(Next), When(Ready).Publish(ctx => new Done()).Finalize());
+          During(Waiting, When(Stop), When(Ready).Publish(ctx => new Done()).Finalize());`,
+          ready,
+        ),
+        parser,
+      );
+      expect(endings(only(result))).toEqual(['Ready Ready: end-done, event Done']);
+      expect(result.warnings).toEqual([]);
+    });
+
+    it('draws the first of the handlers of a composite event, and names what the others send once', () => {
+      const result = importSagas(
+        saga(
+          `${composite}
+          During(Working,
+            When(Next), When(Stop),
+            When(Ready).Publish(ctx => new Done()).Finalize());
+          During(Waiting, When(Ready).Publish(ctx => new Done()).Send(ctx => new Refund()).Finalize());
+          During(Late, When(Ready).Publish(ctx => new Expired()).Send(ctx => new Refund()).Finalize());`,
+          `${ready} public State Late { get; private set; }`,
+        ),
+        parser,
+      );
+      expect(endings(only(result))).toEqual(['Ready Ready: end-done, event Done']);
+      expect(messages(result)).toEqual([
+        'DemoStateMachine: The handlers of Ready send different messages on the way into the final state: those of the first are drawn, Refund, Expired left out.',
+      ]);
+      expect(result.warnings.map((w) => w.line)).toEqual([18]);
+    });
+
+    it('says that the handlers differ also when the others only send less', () => {
+      const result = importSagas(
+        saga(
+          `${composite}
+          During(Working,
+            When(Next), When(Stop),
+            When(Ready).Publish(ctx => new Done()).Finalize());
+          During(Waiting, When(Ready).Finalize());`,
+          ready,
+        ),
+        parser,
+      );
+      expect(messages(result)).toEqual([
+        'DemoStateMachine: The handlers of Ready send different messages on the way into the final state: those of the first are drawn.',
+      ]);
+    });
+
+    const slip = `Then(ctx =>
+      {
+          // Routing slip: Undo
+          var builder = new RoutingSlipBuilder(NewId.NextGuid());
+      })`;
+
+    it('names only requests, timers and routing slips in the warning, and draws the messages', () => {
+      const result = importSagas(
+        saga(`During(Working, When(Next)
+            .Publish(ctx => new B())
+            .Request(Ask, ctx => new AskIt())
+            .Unschedule(Reminder)
+            .${slip}
+            .Finalize());`),
+        parser,
+      );
+      expect(endings(only(result))).toEqual(['Working Next: end-b, event B']);
+      expect(messages(result)).toEqual([
+        'DemoStateMachine: Ask, unschedule Reminder, routing slip Undo on the way into the final state cannot be shown: a final state only sends and publishes messages.',
+      ]);
+    });
+
+    it('gives that warning also for a handler of a composite event that is not drawn, once per thing', () => {
+      const result = importSagas(
+        saga(
+          `${composite}
+          During(Working, When(Next), When(Stop), When(Ready).Unschedule(Reminder).Finalize());
+          During(Waiting, When(Ready).Unschedule(Reminder).Request(Ask, ctx => new AskIt()).Finalize());`,
+          ready,
+        ),
+        parser,
+      );
+      const why =
+        'on the way into the final state cannot be shown: a final state only sends and publishes messages.';
+      expect(messages(result).sort()).toEqual([
+        `DemoStateMachine: Ask ${why}`,
+        `DemoStateMachine: unschedule Reminder ${why}`,
+      ]);
+    });
   });
 
   it('reads a timeout: the declaration, Schedule and Unschedule in order, and Received as the event', () => {

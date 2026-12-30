@@ -17,12 +17,12 @@ your machine, for the command line): source code is never sent anywhere.
 **Import C#…** takes one or more `.cs` files, finds the classes derived from `MassTransitStateMachine<T>` and shows
 what it found. Pick a saga and choose **Open as new diagram**.
 
-What is read: `Initially`, `During`, `DuringAny` and `WhenEnter`; `When(Event)` with an optional filter (shown as a
+What is read: `Initially`, `During`, `DuringAny`, `WhenEnter` and `Finally`; `When(Event)` with an optional filter (shown as a
 guard); `If` and `IfElse` (a transition for each branch, each with its guard; a `TransitionTo` after an `If` is the
 one way out, since the saga passes through the branch's state; what a branch sends, publishes, requests, schedules,
 unschedules or starts as a routing slip is shown on the state the branch leads into, and what a branch without a
 transition of its own does before such a `TransitionTo` is shown as always, with a warning); `TransitionTo`, `Finalize` and
-`Ignore`; `Send` and `Publish` (shown as activities of the target state); `Request` with its answers
+`Ignore`; `Send` and `Publish` (shown as activities of the target state; see below for the final state); `Request` with its answers
 `Name.Completed`, `.Faulted` and `.TimeoutExpired`, and `Name.Completed2` and `.Completed3` of a request with
 several response types; `Schedule` and `Unschedule` with `Name.Received` or `Name.AnyReceived`;
 `CompositeEvent` (a join); a routing slip built with `RoutingSlipBuilder` in `Then`/`ThenAsync`, with Courier's
@@ -40,6 +40,15 @@ classes are separate sagas, written to `Namespace.Class.saga.yaml`, or `Namespac
 namespace does not tell them apart);
 `Event(() => E, x => x.CorrelateById(...))`.
 
+**Messages on the way into the final state** (`When(OrderShipped).Publish(…).Finalize()`) are shown on the final state.
+Transitions that send and publish the same messages in the same order share one final state; every other list of
+messages, and no message at all, gets a final state of its own. All of them are named `Final`. What
+`WhenEnter(Final, …)` and `Finally(…)` send and publish belongs to every transition into the final state, after the
+messages of the transition itself, in the order of the source. So a final state never
+shows a message that one of the transitions into it does not send. Reading a saga again with `--merge` keeps the event
+sources of these transitions, also in a diagram of an older Ariadne, which drew one final state for all of them; a color
+set on that one is lost and reported.
+
 What is not drawn is listed as a **warning with file and line**:
 
 - code that runs in `Then(...)`, `Catch` and the like, except a routing slip;
@@ -50,12 +59,14 @@ What is not drawn is listed as a **warning with file and line**:
 - `OnMissingInstance` and `InsertOnInitial` in the configuration of an `Event(...)`;
 - any other call of the constructor that is not read, such as one of your own that is not a method of the class (calls
   that change nothing in the diagram, such as `SetCompletedWhenFinalized`, stay silent);
-- `Fault`, `OnUnhandledEvent`, `Switch`, and `WhenLeave`, `WhenEnterAny`, `WhenLeaveAny`, `BeforeEnter`, `AfterLeave`
-  and `Finally`;
+- `Fault`, `OnUnhandledEvent`, `Switch`, and `WhenLeave`, `WhenEnterAny`, `WhenLeaveAny`, `BeforeEnter` and `AfterLeave`;
 - `TransitionTo` and `Finalize` in `WhenEnter`: a transition without an event is not drawn, so `ariadne lint` may then
   report the target as unreachable;
-- anything sent, published, requested or scheduled on the way into the final state, because nothing happens in a
-  final state;
+- a request, a timeout or a routing slip on the way into the final state (also in `WhenEnter(Final, …)` and
+  `Finally`), because a final state only sends and publishes messages;
+- the messages of `WhenEnter(Final, …)` and `Finally`, when no drawn transition leads into the final state;
+- when the handlers of one `CompositeEvent` in several states send different messages before `Finalize()`: the messages
+  of all but the first;
 - transitions into one state that do different things, because the diagram shows what happens on the state;
 - a statement of the constructor that is not a call (a loop, an `if`, a local function), a transition out of the
   final state, the filter of `Ignore(E, filter)` and a state used in `During` but not declared in the given files;
@@ -74,7 +85,7 @@ The result opens as a new, unsaved diagram. Import never changes your code.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../images/guide/import-dialog-dark.png">
-  <img alt="The import dialog after picking a C# file: it found one saga, OrderStateMachine, with 3 states and 6 transitions, and lists three warnings with their file and line" src="../images/guide/import-dialog-light.png">
+  <img alt="The import dialog after picking a C# file: it found one saga, OrderStateMachine, with 3 states and 6 transitions" src="../images/guide/import-dialog-light.png">
 </picture>
 
 ## Generate C#
@@ -95,6 +106,9 @@ The generated code is a starting point:
 - the further responses of a request, `Name.Completed2` and `Name.Completed3`, are not written back: their
   transitions and ignored events are left out, and the dialog says so;
 - a timeout is written as `Name.Received`, also one read from `Name.AnyReceived`;
+- the messages of a final state are written as `Send` and `Publish` directly before `Finalize()`, on every
+  transition into it; those of a final state no generated transition leads into are not generated, and the dialog
+  says so;
 - names are turned into C# identifiers (`Charging payment` → `ChargingPayment`), and a clash gets a number.
 
 Save generated files where you want them; Ariadne does not overwrite a project unless you tell it to
@@ -149,7 +163,9 @@ found. After 2,000 files it stops with a warning.
 
 `diff` lists the states, transitions, sent and published messages, ignored events, and the message type and
 correlation of events that exist only on one side. Names are compared as C# identifiers; guards, layout, colours and
-descriptions are not compared. Put `ariadne diff` in your CI to notice when the diagram and the code drift apart.
+descriptions are not compared. Messages of a final state are compared per transition into it, not per state, so one
+final state and several with the same messages are equal. Because guards are not compared, messages swapped between
+two guarded branches are not noticed. Put `ariadne diff` in your CI to notice when the diagram and the code drift apart.
 
 `--format` is `text` (the default), `json` or `md`:
 

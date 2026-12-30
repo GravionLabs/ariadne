@@ -343,11 +343,15 @@ function compareTransitions(out: DiagramComparison, before: Diagram, after: Diag
     const t = describeTransition(b, newNames);
     const data = { element: 'transition' as const, name: t.name };
     if (a.target !== b.target) {
-      // Compared by id: two states can have the same name.
+      // Compared by id: two states can have the same name, then the sentence tells them apart.
+      const targets =
+        old.target === t.target
+          ? phrase`from ${old.target} (${a.target}) to ${t.target} (${b.target})`
+          : phrase`from ${old.target} to ${t.target}`;
       out.structure.push(
         change(
           { ...data, change: 'changed', field: 'target', from: old.target, to: t.target },
-          phrase`${t.outgoing}: target changed from ${old.target} to ${t.target}`,
+          phrase`${t.outgoing}: target changed ${targets}`,
         ),
       );
     }

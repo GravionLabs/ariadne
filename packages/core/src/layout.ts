@@ -106,8 +106,12 @@ export const isBar = (node: DiagramNode): boolean => node.type === 'join';
 const BAR_WIDTH = 200;
 const BAR_HEIGHT = 50;
 
-/** The initial, the final, the "any" node and the join are small; only states are full cards. */
-export const isCompact = (node: DiagramNode): boolean => node.type !== 'state';
+/**
+ * The initial, the "any" node, the join and a final state without messages are small; states and a
+ * final state that sends or publishes something (ADR 0037) are full cards.
+ */
+export const isCompact = (node: DiagramNode): boolean =>
+  node.type !== 'state' && !(node.type === 'end' && node.activities?.length);
 
 /** Whether a node's card can unfold its description. */
 export const canExpand = (node: DiagramNode): boolean =>

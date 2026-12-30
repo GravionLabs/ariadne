@@ -143,8 +143,8 @@ function nodeOf(id: string, type: NodeType): fc.Arbitrary<DiagramNode> {
       { nil: undefined },
     ),
   };
-  const stateOnly =
-    type === 'state'
+  const activities =
+    type === 'state' || type === 'end'
       ? {
           activities: nonEmptyList(
             fc.record({
@@ -152,6 +152,11 @@ function nodeOf(id: string, type: NodeType): fc.Arbitrary<DiagramNode> {
               name: nonEmpty,
             }),
           ),
+        }
+      : {};
+  const stateOnly =
+    type === 'state'
+      ? {
           ignores: nonEmptyList(nonEmpty),
           requests: nonEmptyList(
             fc.record({ name: nonEmpty, timeout: optionalTrimmed }, { requiredKeys: ['name'] }),
@@ -181,7 +186,7 @@ function nodeOf(id: string, type: NodeType): fc.Arbitrary<DiagramNode> {
         }
       : {};
   return fc
-    .record({ ...common, ...stateOnly }, { requiredKeys: ['name'] })
+    .record({ ...common, ...activities, ...stateOnly }, { requiredKeys: ['name'] })
     .map((fields) => ({ id, type, ...dropUndefined(fields) }) as DiagramNode);
 }
 

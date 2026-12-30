@@ -40,4 +40,42 @@ describe('mergeDiagram: the shared cases of docs/specs/diagram-merge.md', () => 
     });
     expect(mergeDiagram(existing, incoming).diagram.name).toBe('From code');
   });
+
+  const final = (id: string) => ({ id, type: 'end', name: 'Final' });
+  const finals = [{ id: 'a', type: 'state', name: 'A' }, final('end-1'), final('end-2')];
+  const done = (id: string, target: string, guard: string, eventSource?: string) => ({
+    id,
+    source: 'a',
+    target,
+    event: 'Done',
+    guard,
+    ...(eventSource ? { eventSource } : {}),
+  });
+
+  it('matches a moved final transition before a changed guard can take its edge', () => {
+    const existing = validateDiagram({
+      version: 3,
+      nodes: finals,
+      edges: [done('other', 'end-2', 'small', 'Bank'), done('moved', 'end-1', 'big', 'Shop')],
+    });
+    const incoming = validateDiagram({
+      version: 3,
+      nodes: finals,
+      edges: [done('x', 'end-2', 'big')],
+    });
+    const { diagram, removed } = mergeDiagram(existing, incoming);
+    expect(diagram.edges).toMatchObject([{ id: 'moved', target: 'end-2', eventSource: 'Shop' }]);
+    expect(removed.map((r) => r.id)).toEqual(['other']);
+  });
+
+  it('matches no moved final transition when the file has two candidates', () => {
+    const nodes = [...finals, final('end-3')];
+    const existing = validateDiagram({
+      version: 3,
+      nodes,
+      edges: [done('one', 'end-1', 'ok'), done('two', 'end-2', 'ok')],
+    });
+    const incoming = validateDiagram({ version: 3, nodes, edges: [done('x', 'end-3', 'ok')] });
+    expect(mergeDiagram(existing, incoming).removed.map((r) => r.id)).toEqual(['one', 'two']);
+  });
 });

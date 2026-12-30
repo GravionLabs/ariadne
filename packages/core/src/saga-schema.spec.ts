@@ -125,6 +125,9 @@ nodes:
     type: end
     name: Done
     color: teal
+    activities:
+      - command: CleanUp
+      - event: AllDone
 edges:
   - id: e1
     source: a
@@ -158,12 +161,32 @@ describe('saga.schema.json rejects what the parser rejects', () => {
       `version: 3\nnodes:\n  - id: a\n    type: state\n    name: A\n    color: '#fff'`,
     ],
     [
-      'activities on a final state',
-      `version: 3\nnodes:\n  - id: a\n    type: end\n    name: A\n    activities:\n      - event: X`,
-    ],
-    [
       'activities on an initial state',
       `version: 3\nnodes:\n  - id: a\n    type: start\n    name: A\n    activities:\n      - command: X`,
+    ],
+    [
+      'activities on the any node',
+      `version: 3\nnodes:\n  - id: a\n    type: any\n    name: A\n    activities:\n      - command: X`,
+    ],
+    [
+      'activities on a join',
+      `version: 3\nnodes:\n  - id: a\n    type: join\n    name: A\n    activities:\n      - event: X`,
+    ],
+    [
+      'an activity of an unknown kind on a final state',
+      `version: 3\nnodes:\n  - id: a\n    type: end\n    name: A\n    activities:\n      - message: X`,
+    ],
+    [
+      'ignores on a final state',
+      `version: 3\nnodes:\n  - id: a\n    type: end\n    name: A\n    ignores: [X]`,
+    ],
+    [
+      'requests on a final state',
+      `version: 3\nnodes:\n  - id: a\n    type: end\n    name: A\n    requests:\n      - request: X`,
+    ],
+    [
+      'routing slips on a final state',
+      `version: 3\nnodes:\n  - id: a\n    type: end\n    name: A\n    routingSlips:\n      - routingSlip: X\n        activities: []`,
     ],
     [
       'ignores on a join',

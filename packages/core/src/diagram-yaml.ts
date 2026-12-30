@@ -330,8 +330,8 @@ export function validateDiagramWithNotes(file: unknown): ParsedDiagram {
 
 /**
  * Version 2 wrote activities on transitions. They now belong to the state the transition leads
- * into: moved in edge order, without duplicates (ADR 0005). A final state cannot have any, so
- * what a transition into one did is dropped, and the notes say so.
+ * into, a final state included: moved in edge order, without duplicates (ADR 0005, ADR 0037). The
+ * initial state cannot have any, so what a transition into it did is dropped, and the notes say so.
  */
 function moveActivitiesToStates(nodes: DiagramNode[], parsed: ParsedEdge[]): string[] {
   const moved = new Map<string, Activity[]>();
@@ -364,7 +364,7 @@ function moveActivitiesToStates(nodes: DiagramNode[], parsed: ParsedEdge[]): str
   }
   if (dropped.length) {
     notes.push(
-      `Final and initial states cannot have activities, so these were dropped: ${dropped.join('; ')}. Add them to a state if they are still needed.`,
+      `Only states and final states can have activities, so these were dropped: ${dropped.join('; ')}. Add them to a state if they are still needed.`,
     );
   }
   return notes;
@@ -424,7 +424,7 @@ function parseNode(value: unknown, index: number, version: number): DiagramNode 
       : asRecord(node['compensation'], `${at}.compensation`);
   if (node['activities'] !== undefined && !hasActivities(type as NodeType)) {
     throw new DiagramFormatError(
-      `${at}.activities is only allowed on states, not on the ${{ end: 'final state', start: 'initial state', any: '"any" node', join: 'join' }[type as string]}`,
+      `${at}.activities is only allowed on states and final states, not on the ${{ start: 'initial state', any: '"any" node', join: 'join' }[type as string]}`,
     );
   }
   if (node['ignores'] !== undefined && !hasIgnores(type as NodeType)) {

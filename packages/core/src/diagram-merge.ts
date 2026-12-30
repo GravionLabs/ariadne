@@ -22,6 +22,20 @@ const edgeKey = (e: Pick<DiagramEdge, 'source' | 'target' | 'event' | 'guard'>):
 const looseKey = (e: Pick<DiagramEdge, 'source' | 'target' | 'event'>): string =>
   JSON.stringify([e.source, e.target, e.event ?? null]);
 
+/** For a transition into a final state: what stays when it moves to another final node. */
+const finalKey = (e: Pick<DiagramEdge, 'source' | 'event' | 'guard'>): string =>
+  JSON.stringify([e.source, e.event ?? null, e.guard ?? null]);
+
+/** The transitions into a final state of a diagram, by {@link finalKey}. */
+function finalTransitions(diagram: Diagram): Map<string, DiagramEdge[]> {
+  const finals = new Set(diagram.nodes.filter((n) => n.type === 'end').map((n) => n.id));
+  const byKey = new Map<string, DiagramEdge[]>();
+  for (const e of diagram.edges) {
+    if (finals.has(e.target)) byKey.set(finalKey(e), [...(byKey.get(finalKey(e)) ?? []), e]);
+  }
+  return byKey;
+}
+
 export interface MergeOptions {
   /**
    * Whether `existing` sets its direction itself (`ParsedDiagram.directionSet`). When it does not,
@@ -35,8 +49,9 @@ export interface MergeOptions {
  * rules of `docs/specs/diagram-merge.md`: structure comes from `incoming`; name and description of
  * the diagram, direction, spacing, per node description, color, retry, timeout and compensation,
  * per edge eventSource and kind come from `existing` (where it sets them). Nodes are matched by id,
- * edges by source, target, event and guard, or, when the guard changed, by source, target and event
- * if that is unique on both sides. The order of `existing` is kept, new elements are appended (a new
+ * edges by source, target, event and guard; a transition into a final state that now leads into
+ * another one by source, event and guard; or, when the guard changed, by source, target and event.
+ * The last two need to be unique on both sides. The order of `existing` is kept, new elements are appended (a new
  * edge whose id is taken gets the next free `edge-n`). Elements only `existing` has are dropped and
  * reported.
  */
@@ -79,17 +94,36 @@ export function mergeDiagram(
   };
   const oldLoose = count(existing.edges);
   const newLoose = count(incoming.edges);
-  const used = new Set<DiagramEdge>();
-  const match = (old: DiagramEdge): DiagramEdge | undefined => {
+  const oldFinal = finalTransitions(existing);
+  const newFinal = finalTransitions(incoming);
+  // The guard is the same: nothing of the edge changed, or it leads into another final state.
+  const sameGuard = (old: DiagramEdge): DiagramEdge | undefined => {
     const exact = newEdges.get(edgeKey(old));
     if (exact) return exact;
+    const before = oldFinal.get(finalKey(old));
+    const after = newFinal.get(finalKey(old));
+    return before?.length === 1 && before[0] === old && after?.length === 1 ? after[0] : undefined;
+  };
+  const changedGuard = (old: DiagramEdge): DiagramEdge | undefined => {
     if (oldLoose.get(looseKey(old)) !== 1 || newLoose.get(looseKey(old)) !== 1) return undefined;
     return incoming.edges.find((e) => looseKey(e) === looseKey(old));
   };
+  // All matches that keep the guard come first, so that a changed guard cannot take their edge.
+  const matches = new Map<DiagramEdge, DiagramEdge>();
+  const used = new Set<DiagramEdge>();
+  for (const match of [sameGuard, changedGuard]) {
+    for (const old of existing.edges) {
+      if (matches.has(old)) continue;
+      const fresh = match(old);
+      if (!fresh || used.has(fresh)) continue;
+      matches.set(old, fresh);
+      used.add(fresh);
+    }
+  }
   const edges: DiagramEdge[] = [];
   for (const old of existing.edges) {
-    const fresh = match(old);
-    if (!fresh || used.has(fresh)) {
+    const fresh = matches.get(old);
+    if (!fresh) {
       removed.push({
         kind: 'edge',
         id: old.id,
@@ -97,7 +131,6 @@ export function mergeDiagram(
       });
       continue;
     }
-    used.add(fresh);
     edges.push({
       ...fresh,
       id: old.id,

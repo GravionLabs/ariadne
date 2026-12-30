@@ -10,7 +10,7 @@ function key(node: DiagramNode): string {
 /**
  * Where a state or a transition of the diagram is in the code. The diagram and the one read from the
  * code (`code`) have different ids, so they are matched by name: a state by its identifier, a
- * transition by its two ends and its event. Nothing when the code has no such place (the initial
+ * transition by its two ends and its event, where any final state matches any other. Nothing when the code has no such place (the initial
  * and final state are not declared, a transition was only drawn).
  */
 export function locateInCode(
@@ -38,8 +38,11 @@ export function locateInCode(
     diagram.nodes.find((n) => n.id === edge.target),
   );
   if (!from || !to) return undefined;
+  // There can be several final states, all with one name: a transition into any of them matches.
+  const targets = new Set(code.diagram.nodes.filter((n) => key(n) === key(to)).map((n) => n.id));
+  const leadsThere = (id: string) => (to.type === 'end' ? targets.has(id) : id === to.id);
   const same = code.diagram.edges.find(
-    (e) => e.source === from.id && e.target === to.id && e.event === edge.event,
+    (e) => e.source === from.id && leadsThere(e.target) && e.event === edge.event,
   );
   return same && code.locations.transitions[same.id];
 }
