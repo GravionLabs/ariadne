@@ -4,6 +4,7 @@
 - Date: 2026-10-03
 - Issues: #134, #135
 - Amends: [ADR 0003](0003-auto-layout-commands-events.md) (decision 1: activities on transitions)
+- Amended by: [ADR 0037](0037-messages-of-a-final-state.md) (a final state can have activities; decisions 2, 4 and 5)
 
 ## Context
 

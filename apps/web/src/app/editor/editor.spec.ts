@@ -424,15 +424,68 @@ describe('Editor', () => {
     expect(store.nodes()[1].activities).toEqual([{ kind: 'event', name: 'OrderAccepted' }]);
   });
 
-  it('offers activities on states only: the initial and the final state do nothing', async () => {
+  it('edits the messages of a final state: pill to card and back, each step undone', async () => {
+    const { el, store, select, fill, settle } = await setup();
+    store.appendNode('start-1', 'end');
+    await select(['end-1']);
+    const messages = () => store.nodes().find((n) => n.id === 'end-1')!.activities;
+    const isPill = () =>
+      el.querySelector('app-node-card[data-type="end"]')!.classList.contains('compact');
+    const undo = async () => {
+      store.undo();
+      await settle();
+    };
+    expect(isPill()).toBe(true);
+
+    addActivityButton(el, 'Publish event')!.click();
+    await settle();
+    expect(messages()).toMatchObject([{ kind: 'event' }]);
+    expect(isPill()).toBe(false);
+
+    await fill('.message input', 'ReleaseStock');
+    expect(messages()).toEqual([{ kind: 'event', name: 'ReleaseStock' }]);
+
+    el.querySelector<HTMLButtonElement>(
+      'app-inspector .message .segmented [aria-checked="false"]',
+    )!.click();
+    await settle();
+    expect(messages()).toEqual([{ kind: 'command', name: 'ReleaseStock' }]);
+
+    el.querySelector<HTMLButtonElement>(
+      'app-inspector [aria-label="Remove ReleaseStock"]',
+    )!.click();
+    await settle();
+    expect(messages()).toBeUndefined();
+    expect(isPill()).toBe(true);
+
+    await undo();
+    expect(messages()).toEqual([{ kind: 'command', name: 'ReleaseStock' }]);
+    expect(isPill()).toBe(false);
+    await undo();
+    expect(messages()).toEqual([{ kind: 'event', name: 'ReleaseStock' }]);
+    await undo();
+    expect(messages()).toMatchObject([{ kind: 'event' }]);
+    expect(messages()![0].name).not.toBe('ReleaseStock');
+    await undo();
+    expect(messages()).toBeUndefined();
+    expect(isPill()).toBe(true);
+  });
+
+  it('offers activities on states and final states, not on the initial, Any or join node', async () => {
     const { el, store, select } = await setup();
     store.appendNode('start-1', 'state');
     store.appendNode('state-1', 'end');
+    store.appendNode('state-1', 'join');
+    store.addNode('any');
     const section = () => el.querySelector('app-inspector [aria-label="Activities"]');
     await select(['start-1']);
     expect(section()).toBeNull();
-    await select(['end-1']);
+    await select(['any-1']);
     expect(section()).toBeNull();
+    await select(['join-1']);
+    expect(section()).toBeNull();
+    await select(['end-1']);
+    expect(section()).not.toBeNull();
     await select(['state-1']);
     expect(section()).not.toBeNull();
   });

@@ -4,6 +4,7 @@
 - Date: 2026-10-03
 - Issues: #78, #83, #84, #85, #86; revised in #626 (#618, #623, #624, #625)
 - Builds on: [ADR 0005](0005-activities-on-states.md), [ADR 0006](0006-typescript-monorepo.md)
+- Amended by: [ADR 0037](0037-messages-of-a-final-state.md) (activities on the way into the final state are drawn on it)
 - See also: [ADR 0031](0031-dotnet-library.md) (a .NET library that reads built state machines; deferred in favour of
   extending this importer, #614)
 
