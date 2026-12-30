@@ -1,6 +1,6 @@
 # ADR 0036: The Marketplace gets the extension without a stored token
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-30
 - Issues: #831
 - Amends: [ADR 0032](0032-marketplace-publishing.md)
