@@ -17,6 +17,10 @@ rules are used by `ariadne convert --merge` and `ariadne import --merge` (`merge
   the `id` of the file). An edge of the file that matches none that way still matches when it is the only edge
   with its `source`, `target` and `event` in the file and in the new input: the guard changed in the code (or was
   only reformatted), and the guard comes from the new input.
+  A transition of the file into a final state also matches when the new input leads from the same `source`, on
+  the same `event` and `guard`, into another final state, if there is exactly one such transition (same `source`,
+  `event` and `guard`, into a final state) on each side. It keeps the `id`, `eventSource` and `kind` of the file and
+  takes the new `target`. A match with the same guard goes before a match with a changed guard.
 - **Ids:** a new edge keeps the `id` of the new input unless a kept edge already has it; then it gets the next
   free `edge-n` (one more than the highest `edge-n` in use). Two nodes or two edges with one `id` are an error when
   a diagram is read (`parseDiagram`) or checked (`validate`, rule `duplicate-id`).

@@ -149,7 +149,9 @@ found. After 2,000 files it stops with a warning.
 
 `diff` lists the states, transitions, sent and published messages, ignored events, and the message type and
 correlation of events that exist only on one side. Names are compared as C# identifiers; guards, layout, colours and
-descriptions are not compared. Put `ariadne diff` in your CI to notice when the diagram and the code drift apart.
+descriptions are not compared. Messages of a final state are compared per transition into it, not per state, so one
+final state and several with the same messages are equal. Because guards are not compared, messages swapped between
+two guarded branches are not noticed. Put `ariadne diff` in your CI to notice when the diagram and the code drift apart.
 
 `--format` is `text` (the default), `json` or `md`:
 
