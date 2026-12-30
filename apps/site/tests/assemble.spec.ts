@@ -18,14 +18,15 @@ describe('assemble', () => {
     mkdirSync(dirname(join(repo, path)), { recursive: true });
     writeFileSync(join(repo, path), content);
   };
+  const page = (name: string) => `<head></head><body>${name}</body>`;
   const buildAll = () => {
     write(`${PIECES.site}/index.html`, 'site');
     write(`${PIECES.site}/guide/index.html`, 'guide');
-    write(`${PIECES.app}/index.html`, 'app');
+    write(`${PIECES.app}/index.html`, page('app'));
     write(PIECES.viewerScript, 'viewer script');
-    write(`${PIECES.viewerDemo}/index.html`, 'plain demo');
+    write(`${PIECES.viewerDemo}/index.html`, page('plain demo'));
     write(`${PIECES.viewerDemo}/order.saga.yaml`, 'saga');
-    write(`${PIECES.angularDemo}/index.html`, 'angular demo');
+    write(`${PIECES.angularDemo}/index.html`, page('angular demo'));
   };
   const read = (path: string) => readFileSync(join(out, path), 'utf8');
 
@@ -34,11 +35,11 @@ describe('assemble', () => {
     assemble(repo, out);
     expect(read('index.html')).toBe('site');
     expect(read('guide/index.html')).toBe('guide');
-    expect(read('app/index.html')).toBe('app');
+    expect(read('app/index.html')).toContain('<body>app</body>');
     expect(read('viewer/ariadne-viewer.js')).toBe('viewer script');
-    expect(read('viewer/demo/index.html')).toBe('plain demo');
+    expect(read('viewer/demo/index.html')).toContain('<body>plain demo</body>');
     expect(read('viewer/demo/order.saga.yaml')).toBe('saga');
-    expect(read('viewer/angular/index.html')).toBe('angular demo');
+    expect(read('viewer/angular/index.html')).toContain('<body>angular demo</body>');
   });
 
   it('keeps the plain demo working: its script is where its relative path expects it', () => {
@@ -56,6 +57,28 @@ describe('assemble', () => {
     expect(page).toContain('href="angular/"');
     expect(page).toContain('href="../guide/viewer"');
   });
+
+  it('gives /viewer/ the logo, the brand colour in light and dark, and the way back', () => {
+    buildAll();
+    assemble(repo, out);
+    const landing = read('viewer/index.html');
+    expect(landing).toContain('src="../logo.svg"');
+    expect(landing).toContain('--brand: #4338ca');
+    expect(landing).toContain('prefers-color-scheme: dark) { :root { --brand: #818cf8');
+    for (const link of ['../', '../guide/', '../app/']) expect(landing).toContain(`href="${link}"`);
+    expect(landing).toContain('<meta name="description"');
+  });
+
+  it.each(['app', 'viewer', 'viewer/demo', 'viewer/angular'])(
+    'gives %s/ its published address as canonical link',
+    (folder) => {
+      buildAll();
+      assemble(repo, out);
+      expect(read(`${folder}/index.html`)).toContain(
+        `<link rel="canonical" href="https://gravionlabs.github.io/ariadne/${folder}/" />`,
+      );
+    },
+  );
 
   it('starts from an empty folder', () => {
     buildAll();

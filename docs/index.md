@@ -44,3 +44,14 @@ features:
     details: lint, export, import, generate and diff from the ariadne command, in a pipeline or through a skill for coding agents.
     link: /guide/agents
 ---
+
+## Install
+
+- **VS Code extension:** download `ariadne-vscode-<version>.vsix` from the
+  [latest release](https://github.com/GravionLabs/ariadne/releases/latest), then run
+  `code --install-extension ariadne-vscode-<version>.vsix`. [Ariadne in VS Code](guide/vscode.md#install)
+- **Command line** (Node 22 or later):
+  `npm install -g https://github.com/GravionLabs/ariadne/releases/latest/download/ariadne-cli.tgz`.
+  [The CLI and the agent skill](guide/agents.md#install)
+- **Container:** `docker run -p 8080:8080 ghcr.io/gravionlabs/ariadne:latest`, then open
+  <http://localhost:8080>. [Self-hosting](self-hosting.md)

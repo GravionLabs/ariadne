@@ -3,12 +3,15 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { unified } from '@astrojs/markdown-remark';
+import sitemap from '@astrojs/sitemap';
 import starlight from '@astrojs/starlight';
 import helixStarlight from '@gravionlabs/helix-starlight';
 import { defineConfig } from 'astro/config';
 import starlightLinksValidator from 'starlight-links-validator';
+import { SITE_ORIGIN } from './scripts/assemble.mjs';
 import { siteAssets } from './src/lib/assets';
 import { flatPages } from './src/lib/flat-pages';
+import { publishedUrl } from './src/lib/pages';
 import { remarkSite } from './src/lib/remark-site';
 import { REPO_URL } from './src/lib/repo-links';
 import { sidebarOf } from './src/lib/sidebar';
@@ -20,7 +23,7 @@ const prefix = base.replace(/\/$/, '');
 const readme = readFileSync(new URL('../../docs/guide/README.md', import.meta.url), 'utf8');
 // The picture of a shared link (`.github/social-preview.png`, an asset of `siteAssets`); crawlers
 // take an absolute address only.
-const SOCIAL_IMAGE = `https://gravionlabs.github.io${prefix}/social-preview.png`;
+const SOCIAL_IMAGE = `${SITE_ORIGIN}${prefix}/social-preview.png`;
 
 /**
  * Not checked: the editor and the viewer demos are added next to the site after the build, and the
@@ -32,6 +35,7 @@ const unchecked = (link) =>
   link.startsWith(`${prefix}/viewer/`);
 
 export default defineConfig({
+  site: SITE_ORIGIN,
   base,
   // The addresses of the pages have no trailing slash and no `.html`; `flatPages` puts each page
   // into its `.html` file after the build.
@@ -42,6 +46,8 @@ export default defineConfig({
     processor: unified({ remarkPlugins: [[remarkSite, { repoRoot, base }]], smartypants: false }),
   },
   integrations: [
+    // Listed before Starlight, which then adds no sitemap of its own.
+    sitemap({ serialize: (item) => ({ ...item, url: publishedUrl(item.url, base) }) }),
     starlight({
       title: 'Ariadne',
       description:
@@ -56,6 +62,7 @@ export default defineConfig({
       // Resolved against the path of a page from this folder (`../../docs/…`).
       editLink: { baseUrl: `${REPO_URL}/edit/main/apps/site/` },
       sidebar: sidebarOf(readme),
+      routeMiddleware: './src/route.ts',
       components: { Hero: './src/components/Hero.astro' },
       plugins: [
         // The indigo of the logo; on dark ground a lighter step of it.
@@ -68,7 +75,6 @@ export default defineConfig({
             { text: 'Try the editor', link: '/app/' },
             { text: 'Viewer demo', link: '/viewer/' },
             { text: 'File format', link: '/specs/diagram-format' },
-            { text: 'GitHub', link: REPO_URL },
           ],
           footer: 'Released under the MIT or Apache-2.0 licence.',
         }),

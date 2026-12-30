@@ -5,7 +5,7 @@ import { docsSchema } from '@astrojs/starlight/schema';
 import { helixSchema } from '@gravionlabs/helix-starlight/schema';
 import { glob, type Loader } from 'astro/loaders';
 import { defineCollection } from 'astro:content';
-import { PAGE_PATTERN, pageId, titleOf } from './lib/pages';
+import { PAGE_PATTERN, descriptionOf, pageId, titleOf } from './lib/pages';
 
 const pages = glob({
   base: '../../docs',
@@ -14,22 +14,27 @@ const pages = glob({
 });
 
 /**
- * The glob loader, with the title taken from the first heading of a page: the Markdown of `docs` has
- * no front matter, so that it reads well on GitHub too.
+ * The glob loader, with the title taken from the first heading of a page and the description from
+ * its first paragraph: the Markdown of `docs` has no front matter, so that it reads well on GitHub
+ * too. The home page has no description of its own: it has the one of the site.
  */
 const docs: Loader = {
   name: 'ariadne-docs',
   load: (context) =>
     pages.load({
       ...context,
-      parseData: (props) =>
-        context.parseData({
+      parseData: (props) => {
+        const markdown = readFileSync(props.filePath!, 'utf8');
+        const description = props.id === 'index' ? undefined : descriptionOf(markdown);
+        return context.parseData({
           ...props,
           data: {
             ...props.data,
-            title: props.data['title'] ?? titleOf(readFileSync(props.filePath!, 'utf8')),
+            title: props.data['title'] ?? titleOf(markdown),
+            description: props.data['description'] ?? description,
           },
-        }),
+        });
+      },
     }),
 };
 

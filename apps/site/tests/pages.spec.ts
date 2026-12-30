@@ -5,7 +5,8 @@ import { dirname, join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { gunzipSync } from 'node:zlib';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { pageId, routeOf, titleOf } from '../src/lib/pages';
+import { publishedHead } from '../src/lib/head';
+import { descriptionOf, pageId, publishedUrl, routeOf, titleOf } from '../src/lib/pages';
 
 const site = resolve(import.meta.dirname, '..');
 const astro = join(
@@ -46,6 +47,76 @@ describe('pages', () => {
       'The scan command',
     );
     expect(titleOf('## Only a section')).toBeUndefined();
+  });
+});
+
+describe('the published address of a page', () => {
+  const at = (path: string) => publishedUrl(`https://example.com${path}`, '/ariadne/');
+
+  it('is a folder for the home page', () => {
+    for (const path of ['/ariadne', '/ariadne/', '/ariadne/index.html']) {
+      expect(at(path), path).toBe('https://example.com/ariadne/');
+    }
+  });
+
+  it('is a folder for the home of the guide', () => {
+    for (const path of ['/ariadne/guide', '/ariadne/guide/', '/ariadne/guide/index.html']) {
+      expect(at(path), path).toBe('https://example.com/ariadne/guide/');
+    }
+  });
+
+  it('has no trailing slash and no `.html` for the others', () => {
+    for (const path of [
+      '/ariadne/guide/viewer',
+      '/ariadne/guide/viewer/',
+      '/ariadne/guide/viewer.html',
+    ]) {
+      expect(at(path), path).toBe('https://example.com/ariadne/guide/viewer');
+    }
+    expect(publishedUrl('https://example.com/self-hosting/', '/')).toBe(
+      'https://example.com/self-hosting',
+    );
+  });
+
+  it('is in neither the canonical link nor `og:url` of the 404 page', () => {
+    const head = [
+      { tag: 'link', attrs: { rel: 'canonical', href: 'x' } },
+      { tag: 'meta', attrs: { property: 'og:url', content: 'x' } },
+      { tag: 'title' },
+    ];
+    expect(publishedHead(head, 'https://example.com/ariadne/404', '/ariadne/')).toEqual([
+      { tag: 'title' },
+    ]);
+  });
+});
+
+describe('the description of a page', () => {
+  it('is the first paragraph as plain text, without links, code and emphasis', () => {
+    expect(
+      descriptionOf(
+        '# Title\n\nRead the [guide](a.md) of **the** `scan`\ncommand, _now_.\n\nNot this.',
+      ),
+    ).toBe('Read the guide of the scan command, now.');
+  });
+
+  it('skips an image, a comment, a table and a list at the start', () => {
+    const start =
+      '![A picture](a.png)\n\n<!-- note -->\n\n| a |\n| - |\n| b |\n\n- item\n\n  more\n';
+    expect(descriptionOf(`# T\n\n${start}\nThe text.`)).toBe('The text.');
+  });
+
+  it('does not take the front matter for text', () => {
+    expect(descriptionOf('---\ntitle: T\n---\n\nThe text.')).toBe('The text.');
+  });
+
+  it('is shortened at a word boundary', () => {
+    expect(descriptionOf('word '.repeat(50))).toBe(`${'word '.repeat(31)}word…`);
+    expect(descriptionOf('x'.repeat(200))).toBe(`${'x'.repeat(159)}…`);
+  });
+
+  it('is none without a paragraph', () => {
+    expect(descriptionOf('')).toBeUndefined();
+    expect(descriptionOf('# Only a title\n\n- and a list')).toBeUndefined();
   });
 });
 
@@ -95,6 +166,41 @@ describe('the built site', () => {
     expect(urls.sort()).toEqual(published.sort());
   });
 
+  const addressOf = (file: string) =>
+    `https://gravionlabs.github.io${base}${file.replace(/(index)?\.html$/, '')}`;
+
+  it('has a sitemap with the published address of every page', () => {
+    expect(read('sitemap-index.xml')).toContain(`${addressOf('index.html')}sitemap-0.xml`);
+    const locations = [...read('sitemap-0.xml').matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
+    expect(locations.sort()).toEqual(
+      BUILT.filter((file) => file !== '404.html')
+        .map(addressOf)
+        .sort(),
+    );
+  });
+
+  it('has the published address as canonical link of every page but the 404 page', () => {
+    for (const file of BUILT) {
+      const links = [...read(file).matchAll(/<link rel="canonical" href="([^"]+)"/g)];
+      expect(
+        links.map((m) => m[1]),
+        file,
+      ).toEqual(file === '404.html' ? [] : [addressOf(file)]);
+    }
+  });
+
+  it('describes every page by its own text, the home page by the one of the site', () => {
+    const meta = (file: string, attribute: string) =>
+      new RegExp(`<meta ${attribute} content="([^"]*)"`).exec(read(file))?.[1];
+    const pages = BUILT.filter((file) => file !== '404.html');
+    const descriptions = pages.map((file) => meta(file, 'name="description"'));
+    expect(new Set(descriptions).size).toBe(pages.length);
+    for (const [index, file] of pages.entries()) {
+      expect(meta(file, 'property="og:description"'), file).toBe(descriptions[index]);
+    }
+    expect(meta('index.html', 'name="description"')).toMatch(/^Diagrams for MassTransit saga/);
+  });
+
   it('keeps the section address that VitePress served', () => {
     expect(read('guide/accessibility.html')).toContain('id="vs-code-s-high-contrast-themes"');
   });
@@ -139,5 +245,21 @@ describe('the built site', () => {
     for (const link of ['guide', 'app/', 'viewer/', 'specs/diagram-format']) {
       expect(home).toContain(`href="${base}${link}"`);
     }
+  });
+
+  it('says on the home page how to install the extension, the CLI and the image', () => {
+    const home = read('index.html');
+    expect(home).toContain('id="install"');
+    expect(home).toContain('code --install-extension');
+    expect(home).toContain('releases/latest/download/ariadne-cli.tgz');
+    expect(home).toContain('ghcr.io/gravionlabs/ariadne:latest');
+    for (const link of ['guide/vscode#install', 'guide/agents#install', 'self-hosting']) {
+      expect(home).toContain(`href="${base}${link}"`);
+    }
+  });
+
+  it('links GitHub once in the header, as the icon', () => {
+    const header = /<header[\s\S]*?<\/header>/.exec(read('index.html'))![0];
+    expect(header.match(/href="https:\/\/github\.com\/GravionLabs\/ariadne"/g)).toHaveLength(1);
   });
 });

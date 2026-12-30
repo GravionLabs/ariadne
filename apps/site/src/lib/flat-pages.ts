@@ -1,5 +1,6 @@
 import { existsSync, renameSync, rmdirSync } from 'node:fs';
 import type { AstroIntegration } from 'astro';
+import { FOLDER_PAGES } from './pages';
 
 /**
  * The published address of a page has no `.html` (`guide/viewer.html` is `/guide/viewer`), but the
@@ -14,7 +15,7 @@ export const flatPages: AstroIntegration = {
     'astro:build:done': ({ dir, pages }) => {
       for (const { pathname } of pages) {
         const folder = pathname.replace(/\/$/, '');
-        if (folder === '' || folder === 'guide') continue;
+        if (FOLDER_PAGES.includes(folder)) continue;
         const page = new URL(`${folder}/index.html`, dir);
         // The 404 page is written to `404.html` already.
         if (!existsSync(page)) continue;
