@@ -7,5 +7,8 @@ export declare const PIECES: {
   angularDemo: string;
 };
 
+/** Where GitHub Pages serves the public site. */
+export declare const SITE_ORIGIN: string;
+
 /** Copies the built pieces from `repo` into `out`; throws, naming the piece, when one is missing. */
 export declare function assemble(repo: string, out: string): string;
