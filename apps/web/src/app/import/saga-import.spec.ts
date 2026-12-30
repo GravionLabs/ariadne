@@ -47,12 +47,11 @@ describe('SagaImport', () => {
       'ChargingPayment',
       'Shipping',
       'Final',
+      'Final',
     ]);
     // Where in the code: the file name the user picked.
     expect(result.sagas[0].locations.transitions['edge-1'].path).toBe('OrderStateMachine.cs');
-    expect(
-      result.warnings.some((w) => w.message.includes('nothing happens in a final state')),
-    ).toBe(true);
+    expect(result.warnings).toEqual([]);
   });
 
   it('loads the parser once, on first use, and not before', async () => {

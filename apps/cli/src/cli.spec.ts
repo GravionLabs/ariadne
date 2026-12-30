@@ -517,7 +517,11 @@ describe('ariadne import', () => {
   });
 
   it('says where in the code something could not be shown', async () => {
-    const t = setup({ 'Order.cs': orderCode });
+    const code = orderCode.replace(
+      'Initially(',
+      'WhenLeave(Shipping, x => x);\n        Initially(',
+    );
+    const t = setup({ 'Order.cs': code });
     await t.run('import', 'Order.cs', '-o', 'out');
     expect(t.stderr()).toMatch(/^Order\.cs:\d+: warning: /m);
   });
@@ -580,6 +584,31 @@ describe('ariadne import over an existing diagram', () => {
     expect(merged.nodes.some((n) => n.id === 'gone')).toBe(false);
     expect(t.stderr()).toContain(`${target}: “Gone” removed, its color is lost`);
     expect(t.stdout()).toBe(`${target}\n`);
+  });
+
+  it('--merge keeps the event sources of a file in which all transitions end in one final state', async () => {
+    // As an Ariadne before ADR 0037 wrote it, with sources added by hand.
+    const old = parseDiagram(orderGolden);
+    const finals = old.nodes.filter((n) => n.type === 'end').map((n) => n.id);
+    old.nodes = [
+      ...old.nodes.filter((n) => n.type !== 'end'),
+      { id: 'end-1', type: 'end', name: 'Final' },
+    ];
+    for (const edge of old.edges.filter((e) => finals.includes(e.target))) {
+      edge.target = 'end-1';
+      edge.eventSource = `Source of ${edge.event}`;
+    }
+    const t = setup({ 'Order.cs': orderCode, [target]: serializeDiagram(old) });
+    expect(await t.run('import', 'Order.cs', '-o', 'out', '--merge')).toBe(0);
+    const merged = parseDiagram(t.disk.get(target) as string);
+    expect(
+      merged.edges.filter((e) => e.eventSource).map((e) => [e.id, e.target, e.eventSource]),
+    ).toEqual([
+      ['edge-3', 'end-order-rejected', 'Source of StockUnavailable'],
+      ['edge-5', 'end-order-rejected', 'Source of PaymentFailed'],
+      ['edge-6', 'end-order-completed', 'Source of OrderShipped'],
+    ]);
+    expect(merged.nodes.some((n) => n.id === 'end-1')).toBe(false);
   });
 
   it('--merge writes a missing target as without it', async () => {

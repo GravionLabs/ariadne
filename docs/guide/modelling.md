@@ -8,6 +8,7 @@ A diagram is a saga **state machine**, the way MassTransit writes it. States do 
 | State                                    | `State`                                            |
 | Transition with an event                 | `During(State, When(Event).TransitionTo(Next))`    |
 | Activities of a state                    | `WhenEnter(State, b => b.Send(...).Publish(...))`  |
+| Messages of a final state                | `When(Event).Send(...).Publish(...).Finalize()`    |
 | Any state                                | `DuringAny(When(Event)...)`                        |
 | Ignored events of a state                | `During(State, Ignore(Event))`                     |
 | Requests and timeouts of a state         | `Request` and `Schedule`                           |
@@ -64,7 +65,9 @@ A state has a name, an optional description and colour, and optionally:
 
 - **Ignored events**, **retry** and **timeout** notes, and a **compensation** (name and description).
 
-Only plain states can have these; the initial and final states cannot.
+Only plain states can have these, with one exception: a **final state** can have **Activities**, the messages the saga
+sends and publishes on its way into it. With messages it is drawn as a card, without any as a pill. When a saga ends with
+different messages, draw one final state for each. The initial state has none.
 
 The inspector keeps a state short: **Details**, **Activities** and **Transitions** are always shown; requests, routing
 slips, timers, ignored events and recovery appear when the state has entries. **Add behavior…**, below the Transitions, lists the hidden ones;

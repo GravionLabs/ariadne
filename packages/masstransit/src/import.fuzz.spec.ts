@@ -256,8 +256,8 @@ describe('mutated sample sagas', () => {
     expect(files.length).toBeGreaterThanOrEqual(5);
   });
 
-  it('never throws, and warnings point into the files', () => {
-    fc.assert(
+  it('never throws, and warnings point into the files', async () => {
+    await fc.assert(
       fc.property(
         fc.integer({ min: 0, max: files.length - 1 }),
         fc.array(mutation, { minLength: 1, maxLength: 3 }),

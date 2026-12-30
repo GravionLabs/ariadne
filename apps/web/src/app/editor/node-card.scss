@@ -179,13 +179,24 @@
 }
 
 // The final state ends the saga: a double ring, like UML's final state, so it cannot be mistaken
-// for the initial state or for a state that does something.
-:host(.f-node.compact[data-type='end']) {
+// for the initial state or for a state that does something. As a pill, or as a card when it sends
+// or publishes messages.
+:host(.f-node[data-type='end']) {
   --node-ring:
     inset 0 0 0 3px var(--c-surface-1),
     inset 0 0 0 4px color-mix(in srgb, var(--node-color) 55%, transparent);
-  padding: 0 14px 0 6px;
+  // The border takes 2px of the card's padding, so its content sits where a state's does.
+  padding: 8px 10px;
   border: 2px solid var(--node-color);
+}
+
+// The ring replaces the accent bar.
+:host(.f-node[data-type='end'])::before {
+  display: none;
+}
+
+:host(.f-node.compact[data-type='end']) {
+  padding: 0 14px 0 6px;
 }
 
 .heading {

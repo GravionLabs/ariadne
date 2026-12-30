@@ -51,6 +51,20 @@ const orderSaga: Diagram = {
   ],
 };
 
+const finished: Diagram = {
+  direction: 'top-bottom',
+  nodes: [
+    { id: 's', type: 'state', name: 'Shipping' },
+    {
+      id: 'e',
+      type: 'end',
+      name: 'Completed',
+      activities: [{ kind: 'event', name: 'OrderCompleted' }],
+    },
+  ],
+  edges: [{ id: '1', source: 's', target: 'e', kind: 'forward', event: 'Event' }],
+};
+
 describe('diagramToMermaid', () => {
   it('renders the order saga', () => {
     expect(diagramToMermaid(orderSaga)).toMatchSnapshot();
@@ -313,5 +327,11 @@ describe('diagramToMermaid and routing slips', () => {
     expect(diagramToMermaid(d)).toContain(
       'Routing slip Fulfil#58; Reserve → Notify → Charge (undo#58; Charge, Reserve)',
     );
+  });
+});
+
+describe('a final state with messages', () => {
+  it('labels the transition into it with what it publishes', () => {
+    expect(diagramToMermaid(finished)).toContain(': Event / Publish OrderCompleted');
   });
 });

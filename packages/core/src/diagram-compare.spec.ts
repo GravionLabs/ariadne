@@ -85,6 +85,18 @@ describe('compareDiagrams', () => {
     expect(structure[0]).toMatchObject({ change: 'changed', from: 'Charging', to: 'Shipping' });
   });
 
+  it('adds the ids when the old and the new target have the same name', () => {
+    const final = (id: string): DiagramNode => ({ id, type: 'end', name: 'Final' });
+    const all = [state('a', 'Shipping'), final('end-1'), final('end-2')];
+    const { structure } = compareDiagrams(
+      diagram(all, [edge('a', 'end-1', { event: 'Shipped' })]),
+      diagram(all, [edge('a', 'end-2', { event: 'Shipped' })]),
+    );
+    expect(said(structure)).toEqual([
+      'Transition from Shipping on Shipped: target changed from Final (end-1) to Final (end-2)',
+    ]);
+  });
+
   it('reports another event or guard as a removed and an added transition', () => {
     const { structure } = compareDiagrams(
       diagram(nodes, [edge('a', 'b', { event: 'Reserved', guard: 'small' })]),

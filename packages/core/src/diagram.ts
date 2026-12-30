@@ -153,8 +153,8 @@ export interface DiagramNode {
   /** Accent color shown at the top of the card; absent = the default of the node's type. */
   color?: NodeColor;
   /**
-   * What the saga does on entering this state, in order. Only states have them: the initial state
-   * is not entered through a transition, and nothing happens in a final state, it ends the saga.
+   * What the saga does on entering this state, in order. Only on states and final states (the
+   * messages sent on the way out, ADR 0037): nothing leads into the initial state.
    */
   activities?: Activity[];
   compensation?: Compensation;
@@ -249,8 +249,8 @@ export interface Diagram {
   edges: DiagramEdge[];
 }
 
-/** Only plain states can have {@link Activity activities}; the initial and final states cannot. */
-export const hasActivities = (type: NodeType): boolean => type === 'state';
+/** States and final states can have {@link Activity activities} (ADR 0005, ADR 0037). */
+export const hasActivities = (type: NodeType): boolean => type === 'state' || type === 'end';
 
 /** Only plain states can make {@link DiagramNode.requests requests}. */
 export const hasRequests = (type: NodeType): boolean => type === 'state';

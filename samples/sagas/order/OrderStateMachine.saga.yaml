@@ -28,9 +28,16 @@ nodes:
     name: Shipping
     activities:
       - command: ShipOrder
-  - id: end-1
+  - id: end-order-rejected
     type: end
     name: Final
+    activities:
+      - event: OrderRejected
+  - id: end-order-completed
+    type: end
+    name: Final
+    activities:
+      - event: OrderCompleted
 edges:
   - id: edge-1
     source: start-1
@@ -44,7 +51,7 @@ edges:
     event: StockReserved
   - id: edge-3
     source: state-reserving-stock
-    target: end-1
+    target: end-order-rejected
     kind: forward
     event: StockUnavailable
   - id: edge-4
@@ -54,11 +61,11 @@ edges:
     event: PaymentCharged
   - id: edge-5
     source: state-charging-payment
-    target: end-1
+    target: end-order-rejected
     kind: forward
     event: PaymentFailed
   - id: edge-6
     source: state-shipping
-    target: end-1
+    target: end-order-completed
     kind: forward
     event: OrderShipped

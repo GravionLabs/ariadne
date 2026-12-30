@@ -1,4 +1,4 @@
-import { DEFAULT_CORRELATION, Diagram, SLIP_OUTCOMES, slipEvent } from '@ariadne/core';
+import { Activity, DEFAULT_CORRELATION, Diagram, SLIP_OUTCOMES, slipEvent } from '@ariadne/core';
 import { identifier } from './generate';
 
 /** What differs between a diagram and the code that is meant to implement it. */
@@ -32,6 +32,34 @@ interface Facts {
 const END = 'Final';
 const START = 'Initial';
 const ANY = 'Any';
+
+const activityVerbs = (a: Activity): string => (a.kind === 'command' ? 'sends' : 'publishes');
+
+/**
+ * What each transition into a final state sends and publishes. The final states all have one name
+ * and two diagrams may split them differently, so here the messages belong to the transition.
+ */
+function addFinalActivities(facts: Facts, diagram: Diagram, names: Map<string, string>): void {
+  const nodes = new Map(diagram.nodes.map((n) => [n.id, n]));
+  for (const e of diagram.edges) {
+    const from = nodes.get(e.source);
+    const to = nodes.get(e.target);
+    if (!from || to?.type !== 'end') continue;
+    // A transition that leaves a join is taken on the composite event, which has the join's name.
+    const trigger = from.type === 'join' ? from.name : e.event;
+    if (!trigger) continue;
+    const source = names.get(from.id)!;
+    const event = identifier(trigger, 'Event');
+    for (const a of to.activities ?? []) {
+      const message = identifier(a.name, 'Message');
+      facts.activities.set(
+        `${source} → ${END} on ${event}: ${activityVerbs(a)} ${message}`,
+        (q) =>
+          `Transition ${q(source)} → ${q(END)} on ${q(event)} ${activityVerbs(a)} ${q(message)}`,
+      );
+    }
+  }
+}
 
 function factsOf(diagram: Diagram): Facts {
   const names = new Map(
@@ -80,13 +108,11 @@ function factsOf(diagram: Diagram): Facts {
   }
   for (const n of diagram.nodes) {
     const state = names.get(n.id)!;
-    for (const a of n.activities ?? []) {
+    // Those of a final state are compared per transition into it, by `addFinalActivities`.
+    for (const a of n.type === 'end' ? [] : (n.activities ?? [])) {
       const message = identifier(a.name, 'Message');
       const key = `${state}: ${a.kind === 'command' ? 'send' : 'publish'} ${message}`;
-      facts.activities.set(
-        key,
-        (q) => `State ${q(state)} ${a.kind === 'command' ? 'sends' : 'publishes'} ${q(message)}`,
-      );
+      facts.activities.set(key, (q) => `State ${q(state)} ${activityVerbs(a)} ${q(message)}`);
     }
     for (const slip of n.routingSlips ?? []) {
       const name = identifier(slip.name, 'RoutingSlip');
@@ -104,6 +130,7 @@ function factsOf(diagram: Diagram): Facts {
       facts.ignores.set(`${state}: ${event}`, (q) => `State ${q(state)} ignores ${q(event)}`);
     }
   }
+  addFinalActivities(facts, diagram, names);
   // The outcomes of a routing slip are Courier's messages, correlated by the tracking number.
   const outcomes = new Set(
     diagram.nodes.flatMap((n) =>
@@ -125,7 +152,8 @@ function factsOf(diagram: Diagram): Facts {
 
 /**
  * Compares a diagram with the diagram read from its code (`importSagas`): states, transitions
- * (source, target and event), what states send and publish, the routing slips they start and their
+ * (source, target and event), what states send and publish (for a final state: what each transition
+ * into it sends and publishes), the routing slips they start and their
  * itineraries, ignored events, and the message type and
  * correlation of each event. Names are compared as the identifiers generated code would have, so
  * `Charging payment` and `ChargingPayment` are the same state. Guards are free text and are not

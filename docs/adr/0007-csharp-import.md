@@ -4,6 +4,7 @@
 - Date: 2026-10-03
 - Issues: #78, #83, #84, #85, #86; revised in #626 (#618, #623, #624, #625)
 - Builds on: [ADR 0005](0005-activities-on-states.md), [ADR 0006](0006-typescript-monorepo.md)
+- Amended by: [ADR 0037](0037-messages-of-a-final-state.md) (activities on the way into the final state are drawn on it)
 - See also: [ADR 0031](0031-dotnet-library.md) (a .NET library that reads built state machines; deferred in favour of
   extending this importer, #614)
 
@@ -69,7 +70,7 @@ and in the VS Code extension.
      at most; a deeper call is a warning.
 3. **What becomes a warning, with its file and line**: code that runs in `Then`, `Catch` and the like (said
    once per saga), except a routing slip; `Fault`, `OnUnhandledEvent`, `Switch`, `WhenLeave`, `WhenEnterAny`,
-   `WhenLeaveAny`, `BeforeEnter`, `AfterLeave`, `Finally`; activities on the way into the final state
+   `WhenLeaveAny`, `BeforeEnter`, `AfterLeave`; activities on the way into the final state
    (nothing happens in a final state); different activities on transitions into one state; a constructor
    statement that is not a call; a transition out of the final state; the filter of `Ignore(E, filter)`; a
    state used but not declared; a member of a `CompositeEvent` that moves the saga on; a message type that

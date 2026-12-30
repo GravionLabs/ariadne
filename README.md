@@ -15,16 +15,17 @@ Ariadne is a web app (Angular + [Foblex f-flow](https://github.com/Foblex/f-flow
 
 A diagram is a saga **state machine**, the way MassTransit sagas are written:
 
-| In the diagram                                                   | In MassTransit                                                     |
-| ---------------------------------------------------------------- | ------------------------------------------------------------------ |
-| **Initial state** (green) and **final state** (red, double ring) | `Initial` / `Final`                                                |
-| **State** (card)                                                 | `State`                                                            |
-| **Transition** (arrow)                                           | `During(State, When(Event).TransitionTo(Next))`                    |
-| **Event** on a transition                                        | `Event<T>`: what moves the saga on                                 |
-| **External event** (teal, with its source)                       | an event published by another service, e.g. `from Payment service` |
-| **Activities** on a state: _Send_ a command, _Publish_ an event  | `WhenEnter(State, b => b.Send(..).Publish(..))`                    |
-| **Decision** (violet): a state with several transitions          | several `When(...)` in one `During(...)`                           |
-| **Compensation** on a state                                      | the undo action for the work done to reach it                      |
+| In the diagram                                                      | In MassTransit                                                     |
+| ------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| **Initial state** (green) and **final state** (red, double ring)    | `Initial` / `Final`                                                |
+| **State** (card)                                                    | `State`                                                            |
+| **Transition** (arrow)                                              | `During(State, When(Event).TransitionTo(Next))`                    |
+| **Event** on a transition                                           | `Event<T>`: what moves the saga on                                 |
+| **External event** (teal, with its source)                          | an event published by another service, e.g. `from Payment service` |
+| **Activities** on a state: _Send_ a command, _Publish_ an event     | `WhenEnter(State, b => b.Send(..).Publish(..))`                    |
+| **Activities** on a final state: the messages sent as the saga ends | `When(Event).Publish(..).Finalize()`                               |
+| **Decision** (violet): a state with several transitions             | several `When(...)` in one `During(...)`                           |
+| **Compensation** on a state                                         | the undo action for the work done to reach it                      |
 
 States do things; transitions react to events. A command is sent to exactly one consumer and named in the imperative (`ChargePayment`), an event is published to any number of subscribers and named in the past tense (`OrderAccepted`). The inspector hints at this when a name doesn't follow the convention. An event is **internal** when some state publishes it and **external** otherwise; Ariadne works that out from the diagram.
 
@@ -81,9 +82,9 @@ normal text document, so save, undo, git diff and "Open with Text Editor" work a
 - **Edit the YAML** with a JSON Schema (completion and validation with the Red Hat YAML extension) and problems with
   line positions.
 
-Every release carries the extension as `ariadne-vscode-<version>.vsix`: download it from the
-[latest release](https://github.com/GravionLabs/ariadne/releases/latest) and run
-`code --install-extension ariadne-vscode-<version>.vsix`. See [Ariadne in VS Code](docs/guide/vscode.md) and the
+Install [Ariadne from the Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=gravionlabs.ariadne-vscode), or run
+`code --install-extension gravionlabs.ariadne-vscode`. Every release also carries it as
+`ariadne-vscode-<version>.vsix` on the [latest release](https://github.com/GravionLabs/ariadne/releases/latest). See [Ariadne in VS Code](docs/guide/vscode.md) and the
 [extension's README](apps/vscode/README.md). To try it from source: `pnpm --filter ariadne-vscode dev`.
 
 ## Self-hosting

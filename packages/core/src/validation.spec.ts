@@ -241,6 +241,24 @@ describe('validate', () => {
     });
   });
 
+  it('gives naming hints for the messages of a final state, and nothing for well-named ones', () => {
+    const d = clean();
+    const end = d.nodes.find((n) => n.type === 'end')!;
+    end.activities = [
+      { kind: 'command', name: 'ReleaseStock' },
+      { kind: 'event', name: 'OrderCancelled' },
+    ];
+    expect(validate(d)).toEqual([]);
+    end.activities = [
+      { kind: 'command', name: 'OrderCancelled' },
+      { kind: 'event', name: 'ReleaseStock' },
+    ];
+    expect(validate(d)).toMatchObject([
+      { severity: 'info', code: 'naming-command', elementId: end.id },
+      { severity: 'info', code: 'naming-event', elementId: end.id },
+    ]);
+  });
+
   it('lists the findings in the order of the diagram, errors first by rule', () => {
     const d = clean();
     d.nodes.push(node('lost'));

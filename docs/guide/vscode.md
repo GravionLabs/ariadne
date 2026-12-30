@@ -12,17 +12,17 @@ preview. Every command and setting is listed in [the extension's README](../../a
 
 ## Install
 
-The extension is not in a marketplace yet; every release of Ariadne carries it as a file.
+1. Install [Ariadne from the Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=gravionlabs.ariadne-vscode), either
+   - in VS Code: search for **Ariadne** in the Extensions view, or
+   - in a terminal: `code --install-extension gravionlabs.ariadne-vscode`.
+2. Open a folder with a `*.saga.yaml` file, or run **Ariadne: New Saga Diagram** from the Command Palette.
 
-1. Open the [latest release](https://github.com/GravionLabs/ariadne/releases/latest) and download
-   `ariadne-vscode-<version>.vsix`.
-2. Install it, either
-   - in a terminal: `code --install-extension ariadne-vscode-<version>.vsix`, or
-   - in VS Code: Extensions view → "…" menu → **Install from VSIX…** and pick the file.
-3. Open a folder with a `*.saga.yaml` file, or run **Ariadne: New Saga Diagram** from the Command Palette.
+Without the Marketplace, download `ariadne-vscode-<version>.vsix` from the
+[latest release](https://github.com/GravionLabs/ariadne/releases/latest) and run
+`code --install-extension ariadne-vscode-<version>.vsix`, or choose **Install from VSIX…** in the "…" menu of the
+Extensions view. A file is not updated by itself: install the newer one over the old one.
 
-There are no automatic updates: to update, install the newer `.vsix` over the old one. To remove it, uninstall
-"Ariadne" in the Extensions view. For YAML completion and validation while you edit the text, also install the
+To remove it, uninstall "Ariadne" in the Extensions view. For YAML completion and validation while you edit the text, also install the
 [Red Hat YAML extension](https://marketplace.visualstudio.com/items?itemName=redhat.vscode-yaml); Ariadne
 contributes the schema for it.
 

@@ -61,6 +61,18 @@ public record ShipOrder
     public Guid CorrelationId { get; init; }
     // TODO: add the properties of the message
 }
+
+public record OrderRejected
+{
+    public Guid CorrelationId { get; init; }
+    // TODO: add the properties of the message
+}
+
+public record OrderCompleted
+{
+    public Guid CorrelationId { get; init; }
+    // TODO: add the properties of the message
+}
 "
 `;
 
@@ -109,16 +121,19 @@ public class OrderStateMachine : MassTransitStateMachine<OrderState>
             When(StockReserved)
                 .TransitionTo(ChargingPayment),
             When(StockUnavailable)
+                .Publish(context => new OrderRejected { CorrelationId = context.Saga.CorrelationId /* TODO: set the other properties */ })
                 .Finalize());
 
         During(ChargingPayment,
             When(PaymentCharged)
                 .TransitionTo(Shipping),
             When(PaymentFailed)
+                .Publish(context => new OrderRejected { CorrelationId = context.Saga.CorrelationId /* TODO: set the other properties */ })
                 .Finalize());
 
         During(Shipping,
             When(OrderShipped)
+                .Publish(context => new OrderCompleted { CorrelationId = context.Saga.CorrelationId /* TODO: set the other properties */ })
                 .Finalize());
 
         WhenEnter(ReservingStock, binder => binder
