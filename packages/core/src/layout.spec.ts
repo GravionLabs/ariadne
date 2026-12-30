@@ -1,6 +1,7 @@
 import { Diagram, DiagramNode } from './diagram';
 import {
   backEdgeIds,
+  canExpand,
   decisionIds,
   isCompact,
   labelCard,
@@ -144,6 +145,25 @@ describe('diagram layout', () => {
     expect(isCompact({ id: 'e', type: 'end', name: 'E' })).toBe(true);
     expect(isCompact({ id: 'a', type: 'state', name: 'A' })).toBe(false);
     expect(nodeSize({ id: 'a', type: 'state', name: 'A' }).width).toBeGreaterThan(pill.width);
+  });
+
+  it('draws a final state as a card only when it has messages', () => {
+    const activities = [
+      { kind: 'command' as const, name: 'ReleaseStock' },
+      { kind: 'event' as const, name: 'OrderCompleted' },
+    ];
+    const end = { id: 'e', type: 'end' as const, name: 'E' };
+    expect(isCompact({ ...end, activities })).toBe(false);
+    expect(isCompact({ ...end, activities: [] })).toBe(true);
+    expect(nodeSize({ ...end, activities: [] })).toEqual({ width: 180, height: 48 });
+    expect(nodeSize({ ...end, activities })).toEqual(
+      nodeSize({ id: 'a', type: 'state', name: 'A', activities }),
+    );
+    expect(nodeSize({ ...end, activities })).toEqual({ width: 260, height: 112 });
+    expect(canExpand({ ...end, activities, description: 'Done.' })).toBe(false);
+    for (const type of ['start', 'any', 'join'] as const) {
+      expect(isCompact({ id: 'x', type, name: 'X', activities })).toBe(true);
+    }
   });
 
   it('makes room for a guard in the label', () => {

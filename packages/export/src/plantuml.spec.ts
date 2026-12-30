@@ -76,6 +76,20 @@ const lone = (node: Partial<DiagramNode>): string =>
     edges: [],
   });
 
+const finished: Diagram = {
+  direction: 'top-bottom',
+  nodes: [
+    { id: 's', type: 'state', name: 'Shipping' },
+    {
+      id: 'e',
+      type: 'end',
+      name: 'Completed',
+      activities: [{ kind: 'event', name: 'OrderCompleted' }],
+    },
+  ],
+  edges: [{ id: '1', source: 's', target: 'e', kind: 'forward', event: 'Event' }],
+};
+
 describe('diagramToPlantUml', () => {
   it('renders the order sample', () => {
     expect(diagramToPlantUml(load('docs/examples/order.saga.yaml'))).toMatchSnapshot();
@@ -200,5 +214,11 @@ describe('diagramToPlantUml', () => {
 
   it.each(librarySamples)('exports %s', (sample) => {
     expect(diagramToPlantUml(load(sample))).toMatch(/^@startuml\n[\s\S]+ --> [\s\S]+\n@enduml\n$/);
+  });
+});
+
+describe('a final state with messages', () => {
+  it('labels the transition into it with what it publishes', () => {
+    expect(diagramToPlantUml(finished)).toContain(': Event / Publish OrderCompleted');
   });
 });

@@ -460,6 +460,26 @@ describe('Editor', () => {
     expect(final.textContent).toContain('Final');
   });
 
+  it('draws a final state with messages as a card that keeps its mark', async () => {
+    const { el, store, settle } = await setup();
+    store.appendNode('start-1', 'end');
+    store.updateNode('end-1', {
+      activities: [
+        { kind: 'command', name: 'ReleaseStock' },
+        { kind: 'event', name: 'OrderCompleted' },
+      ],
+    });
+    await settle();
+    const final = el.querySelector('app-node-card[data-type="end"]')!;
+    expect(final.classList).not.toContain('compact');
+    expect(final.querySelector('.type')?.textContent).toBe('Final');
+    expect([...final.querySelectorAll('.chip')].map((c) => c.textContent?.trim())).toEqual([
+      'Send ReleaseStock',
+      'Publish OrderCompleted',
+    ]);
+    expect(final.querySelector('.toggle')).toBeNull();
+  });
+
   it('lets a transition on an event have a guard, shown after the event', async () => {
     const { el, store, select, fill } = await setup();
     store.appendNode('start-1', 'state');
