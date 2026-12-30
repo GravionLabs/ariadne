@@ -1,4 +1,15 @@
-import { Diagram, compensationOrder, eventKindOf, joinEventsOf, slipEvent } from './diagram';
+import {
+  Diagram,
+  compensationOrder,
+  eventKindOf,
+  hasActivities,
+  hasIgnores,
+  hasRequests,
+  hasRoutingSlips,
+  hasTimers,
+  joinEventsOf,
+  slipEvent,
+} from './diagram';
 
 const diagram: Diagram = {
   direction: 'top-bottom',
@@ -17,6 +28,16 @@ const diagram: Diagram = {
   ],
   edges: [],
 };
+
+describe('what a node type can have', () => {
+  it('gives a final state activities, but none of the other lists of a state', () => {
+    const types = ['start', 'state', 'end', 'any', 'join'] as const;
+    expect(types.filter(hasActivities)).toEqual(['state', 'end']);
+    for (const has of [hasRequests, hasRoutingSlips, hasTimers, hasIgnores]) {
+      expect(types.filter(has)).toEqual(['state']);
+    }
+  });
+});
 
 describe('eventKindOf', () => {
   const kindOf = eventKindOf(diagram);

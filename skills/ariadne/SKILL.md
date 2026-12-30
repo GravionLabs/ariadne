@@ -200,7 +200,8 @@ The rules that matter most:
   until the events of all transitions into it have arrived; its `name` is the composite event).
 - **Activities belong to states**, never to transitions: entering a state runs them (`WhenEnter`). Each is
   `command: Name` (send, imperative: `ChargePayment`) or `event: Name` (publish, past tense: `PaymentCharged`).
-  Nothing runs in the initial or a final state.
+  A final state (`end`) can have `activities` too: the messages sent on the way out (`.Publish(…).Finalize()`).
+  The initial state, `any` and `join` have none.
 - A transition has `source`, `target`, and normally an `event`; `guard` (free text) tells apart several
   transitions on one event; `eventSource` names where an external event comes from.
 - Requests: `requests: [{ request: ValidateAddress, timeout: 30s }]` on a state; its answers are the events
