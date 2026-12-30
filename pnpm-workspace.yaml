@@ -17,8 +17,8 @@ strictDepBuilds: true
 # glob 15. Remove the minimatch override only once mocha and @vscode/vsce both declare minimatch >= 11.0.1, else a
 # minimatch below the fixed 11.0.1 is locked again. Issue #545.
 overrides:
-  glob: '^15.0.3'
-  minimatch: '^11.0.10'
+  glob: '^15.0.10'
+  minimatch: '^11.0.31'
 
 allowBuilds:
   # File watching of the Angular builds (`ng serve`, `ng build --watch`); the script selects the prebuilt binary.
@@ -39,3 +39,5 @@ minimumReleaseAge: 10080
 minimumReleaseAgeExclude:
   # Own design system: every Helix version installs at once, as in the preset github>GravionLabs/ci.
   - '@gravionlabs/helix-*'
+  # Renovate security update: minimatch@11.0.31
+  - minimatch@11.0.31
