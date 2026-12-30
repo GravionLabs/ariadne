@@ -392,6 +392,15 @@ describe('generateSaga and the messages of a final state (ADR 0037)', () => {
     expect(generateSaga(d).files[0].content).toContain(`When(Ready)${failed}`);
   });
 
+  it('writes a record for a message only a final state sends', () => {
+    expect(records(file(failing(), 'Contracts.cs')!)).toEqual([
+      'Placed',
+      'PaymentFailed',
+      'ReleaseStock',
+      'OrderFailed',
+    ]);
+  });
+
   it('writes one record per message, also for one a state or an event uses', () => {
     const d = failing();
     d.nodes[1].activities = [{ kind: 'command', name: 'ReleaseStock' }];
