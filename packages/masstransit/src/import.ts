@@ -533,10 +533,15 @@ const effectNames = ({ activities, requests, timers, slips }: Effects): string[]
   ...slips.map((s) => `routing slip ${s.name}`),
 ];
 
+/** What a final state cannot show, as a warning names it: it only sends and publishes messages. */
+const notInFinal = (effects: Effects): string[] => effectNames({ ...effects, activities: [] });
+
 /** One way out of an `If`/`IfElse`: its condition, where it leads, what it does. */
 interface Branch extends Effects {
   guard?: string;
   target: string | undefined;
+  /** How many messages of the chain come before those of the branch; all of them when not set. */
+  after?: number;
 }
 
 interface Chain {
@@ -672,7 +677,6 @@ class SagaReader {
   private readonly used = new Map<string, SourceLocation>();
   private stateProperty: string | undefined;
   private usesAny = false;
-  private usesFinal = false;
 
   constructor(
     private readonly className: string,
@@ -1079,7 +1083,11 @@ class SagaReader {
     // the saga ends in B either way (passing through A when c holds).
     const passOver = (to: string | undefined) => {
       for (const { branch, place, index } of pending.reverse()) {
-        branches.splice(branches.indexOf(branch), 1);
+        const position = branches.indexOf(branch);
+        branches.splice(position, 1);
+        for (const later of branches.slice(position)) {
+          later.after = (later.after ?? 0) + branch.activities.length;
+        }
         effects.activities.splice(index.activities, 0, ...branch.activities);
         effects.requests.splice(index.requests, 0, ...branch.requests);
         effects.timers.splice(index.timers, 0, ...branch.timers);
@@ -1104,7 +1112,10 @@ class SagaReader {
       const place = this.place(call, at.path);
       if (this.readEffect(call, place, effects)) continue;
       if (call.name === 'If' || call.name === 'IfElse') {
-        const read = this.readIf(call, place);
+        const read = this.readIf(call, place).map((branch): Branch => ({
+          ...branch,
+          after: effects.activities.length,
+        }));
         branches.push(...read);
         if (call.name === 'If') {
           const index = {
@@ -1138,14 +1149,18 @@ class SagaReader {
       ways.push({ guard, target, ...noEffects() });
     }
     for (const way of ways) {
-      if (way.target === FINAL) this.usesFinal = true;
+      // A final state keeps the order in which its messages are sent, also of those the chain sends
+      // after the `If`; an ordinary state lists what the chain does before what the branch does.
+      const before = way.target === FINAL ? way.after : undefined;
+      const activities = [...effects.activities];
+      activities.splice(before ?? activities.length, 0, ...way.activities);
       for (const source of sources) {
         this.transitions.push({
           source,
           target: way.target,
           event,
           ...(way.guard ? { guard: way.guard } : {}),
-          activities: [...effects.activities, ...way.activities],
+          activities,
           requests: [...effects.requests, ...way.requests],
           timers: [...effects.timers, ...way.timers],
           slips: [...effects.slips, ...way.slips],
@@ -1498,10 +1513,8 @@ class SagaReader {
       nodes.push(node);
       locations.states[id] = this.states.get(name)!;
     }
-    if (this.usesFinal) {
-      nodes.push({ id: 'end-1', type: 'end', name: FINAL });
-      ids.set(FINAL, 'end-1');
-    }
+    const finals = finalNodes(flow, nodes);
+    nodes.push(...new Set(finals.values()));
     if (this.usesAny) {
       nodes.push({ id: 'any-1', type: 'any', name: 'Any state' });
       ids.set('*', 'any-1');
@@ -1569,7 +1582,7 @@ class SagaReader {
         continue;
       }
       if (t.target === undefined && t.source === FINAL) continue;
-      const targetId = ids.get(target)!;
+      const targetId = finals.get(t)?.id ?? ids.get(target)!;
       const id = `edge-${edges.length + 1}`;
       edges.push({
         id,
@@ -1589,12 +1602,7 @@ class SagaReader {
           );
         }
       } else if (target === FINAL) {
-        if (things.length) {
-          this.warn(
-            t.at,
-            `${things.join(', ')} on the way to the final state cannot be shown: nothing happens in a final state.`,
-          );
-        }
+        this.warnNotInFinal(t.at, notInFinal(t));
       } else {
         entering.set(target, [...(entering.get(target) ?? []), t.activities]);
         requesting.set(target, [...(requesting.get(target) ?? []), t.requests]);
@@ -1696,18 +1704,23 @@ class SagaReader {
   /**
    * The transitions as the diagram draws them. A handler of an event a `CompositeEvent` waits for
    * that stays in its state counts towards the join: it becomes a transition into the join. The
-   * handler of the composite event itself leaves the join (once, however many states have it).
+   * handler of the composite event itself leaves the join (once, however many states have it: of
+   * handlers that send different messages on the way into the final state, the first is drawn).
    */
   private resolveJoins(): Transition[] {
     const flow: Transition[] = [];
-    const left = new Set<string>();
+    const left = new Map<string, Transition[]>();
     const said = new Set<string>();
     for (const t of this.transitions) {
       const composite = this.composites.get(t.event);
       if (composite) {
         const key = `${t.event}|${t.target}|${t.guard ?? ''}`;
-        if (left.has(key)) continue;
-        left.add(key);
+        const handlers = left.get(key);
+        if (handlers) {
+          handlers.push(t);
+          continue;
+        }
+        left.set(key, [t]);
         if (t.target === undefined) {
           this.warn(t.at, `${t.event} is a join and leads nowhere: not drawn.`);
           continue;
@@ -1731,7 +1744,41 @@ class SagaReader {
         }
       }
     }
+    for (const [first, ...others] of left.values()) {
+      if (first.target === FINAL) this.warnLeftOut(first, others);
+    }
     return flow;
+  }
+
+  /**
+   * What the handlers of a composite event do on the way into the final state and `first`, the one
+   * that is drawn, does not.
+   */
+  private warnLeftOut(first: Transition, others: readonly Transition[]): void {
+    const different = others.filter((t) => messagesKey(t) !== messagesKey(first));
+    if (different.length) {
+      const names = dedupe(
+        different.flatMap((t) => without(t.activities, first.activities)).map((a) => a.name),
+      );
+      this.warn(
+        different[0].at,
+        `The handlers of ${first.event} send different messages on the way into the final state: those of the first are drawn${names.length ? `, ${names.join(', ')} left out` : ''}.`,
+      );
+    }
+    const known = notInFinal(first);
+    for (const t of others) {
+      const things = notInFinal(t).filter((thing) => !known.includes(thing));
+      this.warnNotInFinal(t.at, things);
+      known.push(...things);
+    }
+  }
+
+  private warnNotInFinal(at: SourceLocation, things: readonly string[]): void {
+    if (!things.length) return;
+    this.warn(
+      at,
+      `${things.join(', ')} on the way into the final state cannot be shown: a final state only sends and publishes messages.`,
+    );
   }
 
   /** The joins that have a transition into or out of them, in the order of the declarations. */
@@ -1810,10 +1857,59 @@ function humanize(className: string): string {
   return base.replace(/([a-z0-9])([A-Z])/g, '$1 $2');
 }
 
+const activityKey = (a: Activity): string => `${a.kind}:${a.name}`;
+
+/** Equal for transitions that send and publish the same messages in the same order. */
+const messagesKey = (t: Transition): string => JSON.stringify(t.activities.map(activityKey));
+
+/** `items` without those of `gone`, each taken away as often as it is there. */
+function without(items: readonly Activity[], gone: readonly Activity[]): Activity[] {
+  const rest = gone.map(activityKey);
+  return items.filter((item) => {
+    const index = rest.indexOf(activityKey(item));
+    if (index >= 0) rest.splice(index, 1);
+    return index < 0;
+  });
+}
+
+/**
+ * The final node of each drawn transition into the final state (ADR 0037): one per list of
+ * messages, in the order of the first transition into it. `others` are the nodes whose ids are taken.
+ */
+function finalNodes(
+  flow: readonly Transition[],
+  others: readonly DiagramNode[],
+): Map<Transition, DiagramNode> {
+  const silent: DiagramNode = { id: 'end-1', type: 'end', name: FINAL };
+  const byMessages = new Map<string, DiagramNode>();
+  const finals = new Map<Transition, DiagramNode>();
+  for (const t of flow) {
+    // A transition out of the final state is not drawn, wherever it leads.
+    if (t.target !== FINAL || t.source === FINAL) continue;
+    const key = messagesKey(t);
+    let node = byMessages.get(key);
+    if (!node) {
+      const [first] = t.activities;
+      node = first
+        ? {
+            // `end-1` stays free for the node without messages, which may come later.
+            id: uniqueId(`end-${slug(first.name)}`, [...others, silent, ...byMessages.values()]),
+            type: 'end',
+            name: FINAL,
+            activities: t.activities.map((a) => ({ ...a })),
+          }
+        : silent;
+      byMessages.set(key, node);
+    }
+    finals.set(t, node);
+  }
+  return finals;
+}
+
 function dedupe<T extends Activity | string>(items: readonly T[]): T[] {
   const seen = new Set<string>();
   return items.filter((item) => {
-    const key = typeof item === 'string' ? item : `${item.kind}:${item.name}`;
+    const key = typeof item === 'string' ? item : activityKey(item);
     if (seen.has(key)) return false;
     seen.add(key);
     return true;

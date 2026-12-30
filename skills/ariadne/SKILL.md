@@ -77,9 +77,10 @@ methods are found) and writes one `<ClassName>.saga.yaml` per saga. **An existin
 there already, pass `--merge`. It keeps what a person wrote (the fields `convert --merge` keeps, see below; a
 `saga.source` set by the VS Code extension is lost), lists removed elements on standard error (tell the user) and
 leaves a file that is not a diagram alone (exit 1). What the diagram cannot show is printed on
-standard error with file and line, for example code in `.Then(...)`, `WhenLeave`, `Switch`, or anything sent
-on the way into the final state. Those are not errors: tell the user what was left out. Exit 1 if no saga was
-found.
+standard error with file and line, for example code in `.Then(...)`, `WhenLeave`, `Switch`, or a request, timeout or
+routing slip on the way into the final state. Those are not errors: tell the user what was left out. Messages sent or
+published before `.Finalize()` are read: each different list of messages gives a final state (`end`) of its own, all
+named `Final`. Exit 1 if no saga was found.
 
 ### generate
 

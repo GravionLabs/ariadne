@@ -50,9 +50,9 @@ The importer reads what a diagram can show: `Initially`, `During`, `DuringAny`, 
 optional filter (a guard), `If`/`IfElse` (a guard on each branch), `Request` with its answers `.Completed`,
 `.Faulted` and `.TimeoutExpired`, `Schedule`/`Unschedule` with `.Received`, `CompositeEvent` (a join), a routing slip built in `Then`/`ThenAsync` with `RoutingSlipCompleted` and
 `RoutingSlipFaulted` (ADR 0023), `Send`,
-`Publish`, `TransitionTo`, `Finalize` and `Ignore`. The tests require that the
+`Publish` (also on the way into the final state: `.Publish(...).Finalize()`), `TransitionTo`, `Finalize` and `Ignore`. The tests require that the
 import gives **no warning**, so a sample leaves out what is not read yet:
 
 - Other code in `Then(...)`.
-- Anything that happens on the way into the final state (`.Publish(...).Finalize()`): nothing can be shown there.
-  A sample publishes when it enters an ordinary state (`WhenEnter`), and an event finalizes it later.
+- A request, a timeout or a routing slip on the way into the final state: a final state only sends and publishes
+  messages.
