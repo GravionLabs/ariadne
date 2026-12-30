@@ -17,7 +17,7 @@ your machine, for the command line): source code is never sent anywhere.
 **Import C#…** takes one or more `.cs` files, finds the classes derived from `MassTransitStateMachine<T>` and shows
 what it found. Pick a saga and choose **Open as new diagram**.
 
-What is read: `Initially`, `During`, `DuringAny` and `WhenEnter`; `When(Event)` with an optional filter (shown as a
+What is read: `Initially`, `During`, `DuringAny`, `WhenEnter` and `Finally`; `When(Event)` with an optional filter (shown as a
 guard); `If` and `IfElse` (a transition for each branch, each with its guard; a `TransitionTo` after an `If` is the
 one way out, since the saga passes through the branch's state; what a branch sends, publishes, requests, schedules,
 unschedules or starts as a routing slip is shown on the state the branch leads into, and what a branch without a
@@ -42,7 +42,9 @@ namespace does not tell them apart);
 
 **Messages on the way into the final state** (`When(OrderShipped).Publish(…).Finalize()`) are shown on the final state.
 Transitions that send and publish the same messages in the same order share one final state; every other list of
-messages, and no message at all, gets a final state of its own. All of them are named `Final`. So a final state never
+messages, and no message at all, gets a final state of its own. All of them are named `Final`. What
+`WhenEnter(Final, …)` and `Finally(…)` send and publish belongs to every transition into the final state, after the
+messages of the transition itself, in the order of the source. So a final state never
 shows a message that one of the transitions into it does not send. Reading a saga again with `--merge` keeps the event
 sources of these transitions, also in a diagram of an older Ariadne, which drew one final state for all of them; a color
 set on that one is lost and reported.
@@ -57,12 +59,12 @@ What is not drawn is listed as a **warning with file and line**:
 - `OnMissingInstance` and `InsertOnInitial` in the configuration of an `Event(...)`;
 - any other call of the constructor that is not read, such as one of your own that is not a method of the class (calls
   that change nothing in the diagram, such as `SetCompletedWhenFinalized`, stay silent);
-- `Fault`, `OnUnhandledEvent`, `Switch`, and `WhenLeave`, `WhenEnterAny`, `WhenLeaveAny`, `BeforeEnter`, `AfterLeave`
-  and `Finally`;
+- `Fault`, `OnUnhandledEvent`, `Switch`, and `WhenLeave`, `WhenEnterAny`, `WhenLeaveAny`, `BeforeEnter` and `AfterLeave`;
 - `TransitionTo` and `Finalize` in `WhenEnter`: a transition without an event is not drawn, so `ariadne lint` may then
   report the target as unreachable;
-- a request, a timeout or a routing slip on the way into the final state, because a final state only sends and
-  publishes messages;
+- a request, a timeout or a routing slip on the way into the final state (also in `WhenEnter(Final, …)` and
+  `Finally`), because a final state only sends and publishes messages;
+- the messages of `WhenEnter(Final, …)` and `Finally`, when no drawn transition leads into the final state;
 - when the handlers of one `CompositeEvent` in several states send different messages before `Finalize()`: the messages
   of all but the first;
 - transitions into one state that do different things, because the diagram shows what happens on the state;

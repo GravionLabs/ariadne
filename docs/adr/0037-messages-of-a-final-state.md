@@ -49,7 +49,9 @@ generator must write the messages where the code runs them.
 6. **Import.** The importer draws one final node per distinct ordered list of messages. All of them are named `Final`.
    The node without messages has the id `end-1`; a node with messages has `end-<first message in kebab case>`. Messages
    are never merged, so generating the code again gives the same behavior. Every transition into a final state is placed
-   on the final node that has its list.
+   on the final node that has its list. `WhenEnter(Final, …)` and `Finally(…)` are read too: what they send and publish
+   is added to every transition into the final state, after its own messages, so the nodes are grouped by the full list.
+   This amends ADR 0007, which warned about `Finally`.
 7. **Internal or external** is unchanged: an event that a final state publishes counts as internal, the same rule as for
    every state (ADR 0005, decision 3).
 

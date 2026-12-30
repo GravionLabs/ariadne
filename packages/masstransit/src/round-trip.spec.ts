@@ -73,6 +73,39 @@ describe('generate → import', () => {
     });
     const start = { id: 'a', type: 'start' as const, name: 'Initial' };
 
+    it('gives back the diagram read from Finally(…) after generating it', async () => {
+      const content = `
+        using MassTransit;
+        public class S : MassTransitStateMachine<SState>
+        {
+            public State Working { get; private set; }
+            public Event<Start> Start { get; private set; }
+            public Event<Next> Next { get; private set; }
+            public Event<Stop> Stop { get; private set; }
+            public S()
+            {
+                Initially(When(Start).TransitionTo(Working));
+                During(Working, When(Next).Publish(ctx => new A()).Finalize(), When(Stop).Finalize());
+                Finally(x => x.Publish(ctx => new B()));
+            }
+        }`;
+      const [{ diagram }] = importSagas([{ path: 'S.cs', content }], parser).sagas;
+      const again = await roundTrip(diagram);
+      expect(diffDiagrams(diagram, again)).toEqual([]);
+      expect(endings(again)).toEqual([
+        [
+          'Working',
+          'Next',
+          undefined,
+          [
+            { kind: 'event', name: 'A' },
+            { kind: 'event', name: 'B' },
+          ],
+        ],
+        ['Working', 'Stop', undefined, [{ kind: 'event', name: 'B' }]],
+      ]);
+    });
+
     it.each<[string, Pick<Diagram, 'nodes' | 'edges'>, number]>([
       [
         'one final state shared by two transitions',

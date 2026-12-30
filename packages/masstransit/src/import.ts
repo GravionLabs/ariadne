@@ -665,6 +665,9 @@ class SagaReader {
   private readonly enterRequests = new Map<string, string[]>();
   private readonly enterTimers = new Map<string, Pick<Timer, 'action' | 'name'>[]>();
   private readonly enterSlips = new Map<string, RoutingSlip[]>();
+  /** What `WhenEnter(Final, …)` and `Finally(…)` send and publish, and where the first of them is. */
+  private readonly finalActivities: Activity[] = [];
+  private finalAt: SourceLocation | undefined;
   private readonly requests = new Map<string, { timeout?: string }>();
   private readonly schedules = new Map<string, { delay?: string }>();
   /** `CompositeEvent(() => X, …, A, B)`: X, the events it waits for, and where it is declared. */
@@ -809,12 +812,14 @@ class SagaReader {
       case 'CompositeEvent':
         this.readComposite(call, at);
         break;
+      case 'Finally':
+        this.readFinally(call, at);
+        break;
       case 'WhenLeave':
       case 'WhenEnterAny':
       case 'WhenLeaveAny':
       case 'BeforeEnter':
       case 'AfterLeave':
-      case 'Finally':
       case 'Fault':
       case 'OnUnhandledEvent':
         this.warn(at, `${call.name}(…) is not shown in the diagram yet.`);
@@ -1240,11 +1245,12 @@ class SagaReader {
       this.warn(at, 'WhenEnter(…) could not be read.');
       return;
     }
-    if (state === INITIAL || state === FINAL) {
-      this.warn(
-        at,
-        `WhenEnter(${state}, …): nothing is shown in the ${state === INITIAL ? 'initial' : 'final'} state.`,
-      );
+    if (state === INITIAL) {
+      this.warn(at, `WhenEnter(${state}, …): nothing is shown in the initial state.`);
+      return;
+    }
+    if (state === FINAL) {
+      this.readFinal(call, body, at);
       return;
     }
     const chain = this.flatten(body, 0);
@@ -1266,14 +1272,48 @@ class SagaReader {
         if (request)
           this.enterRequests.set(state, [...(this.enterRequests.get(state) ?? []), request]);
       } else if (inner.name === 'TransitionTo' || inner.name === 'Finalize') {
-        // A transition needs an event, so this one is only reported, at each place.
-        const target = inner.name === 'Finalize' ? FINAL : lastName(inner.args[0] ?? null);
-        this.warn(
-          place,
-          target
-            ? `${state} moves on to ${target} when it is entered (WhenEnter); a transition without an event is not drawn.`
-            : 'TransitionTo(…) names no state that could be read.',
-        );
+        this.warnMovesOn(state, inner, place);
+      } else {
+        this.runsCode(inner, place);
+      }
+    }
+  }
+
+  /** A transition needs an event, so one made on entering a state is only reported, at each place. */
+  private warnMovesOn(state: string, call: Call, place: SourceLocation): void {
+    const target = call.name === 'Finalize' ? FINAL : lastName(call.args[0] ?? null);
+    this.warn(
+      place,
+      target
+        ? `${state} moves on to ${target} when it is entered (WhenEnter); a transition without an event is not drawn.`
+        : 'TransitionTo(…) names no state that could be read.',
+    );
+  }
+
+  /** `Finally(x => …)` is `WhenEnter(Final, x => …)`. */
+  private readFinally(call: Call, at: SourceLocation): void {
+    const lambda = call.args[0];
+    const body = lambda?.type === 'lambda_expression' ? lambdaBody(lambda) : null;
+    if (body) this.readFinal(call, body, at);
+    else this.warn(at, 'Finally(…) could not be read.');
+  }
+
+  /**
+   * What runs on entering the final state: its messages are kept in the order of the source, for
+   * every transition into it; a final state shows nothing else.
+   */
+  private readFinal(call: Call, body: SyntaxNode, at: SourceLocation): void {
+    const chain = this.flatten(body, 0);
+    if (!chain) this.warn(at, `${call.name}(…) could not be read.`);
+    for (const inner of chain?.calls ?? []) {
+      const place = this.place(inner, at.path);
+      const effects = noEffects();
+      if (this.readEffect(inner, place, effects)) {
+        if (effects.activities.length) this.finalAt ??= at;
+        this.finalActivities.push(...effects.activities);
+        this.warnNotInFinal(place, notInFinal(effects));
+      } else if (inner.name === 'TransitionTo' || inner.name === 'Finalize') {
+        this.warnMovesOn(FINAL, inner, place);
       } else {
         this.runsCode(inner, place);
       }
@@ -1482,7 +1522,10 @@ class SagaReader {
     const nodes: DiagramNode[] = [{ id: 'start-1', type: 'start', name: INITIAL }];
     const ids = new Map<string, string>([[INITIAL, 'start-1']]);
 
-    const flow = this.resolveJoins();
+    // MassTransit sends the messages of the final state on entering it, after those of the transition.
+    const flow = this.resolveJoins().map((t) =>
+      t.target === FINAL ? { ...t, activities: [...t.activities, ...this.finalActivities] } : t,
+    );
     const stateNames = [...this.states.keys()];
     // States used but not declared in the given files (e.g. inherited) still get a node.
     for (const t of flow) {
@@ -1515,6 +1558,12 @@ class SagaReader {
     }
     const finals = finalNodes(flow, nodes);
     nodes.push(...new Set(finals.values()));
+    if (this.finalAt && !finals.size) {
+      this.warn(
+        this.finalAt,
+        `The messages of the final state (${this.finalActivities.map((a) => a.name).join(', ')}) are not shown: no drawn transition leads into the final state.`,
+      );
+    }
     if (this.usesAny) {
       nodes.push({ id: 'any-1', type: 'any', name: 'Any state' });
       ids.set('*', 'any-1');

@@ -70,7 +70,7 @@ and in the VS Code extension.
      at most; a deeper call is a warning.
 3. **What becomes a warning, with its file and line**: code that runs in `Then`, `Catch` and the like (said
    once per saga), except a routing slip; `Fault`, `OnUnhandledEvent`, `Switch`, `WhenLeave`, `WhenEnterAny`,
-   `WhenLeaveAny`, `BeforeEnter`, `AfterLeave`, `Finally`; activities on the way into the final state
+   `WhenLeaveAny`, `BeforeEnter`, `AfterLeave`; activities on the way into the final state
    (nothing happens in a final state); different activities on transitions into one state; a constructor
    statement that is not a call; a transition out of the final state; the filter of `Ignore(E, filter)`; a
    state used but not declared; a member of a `CompositeEvent` that moves the saga on; a message type that
