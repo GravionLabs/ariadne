@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { Diagram } from './diagram';
 import { PATH_LIMITS, TimelineEntry, parsePathSteps, pathTimeline, resolvePath } from './path';
@@ -397,7 +397,7 @@ describe('pathTimeline', () => {
     ]);
   });
 
-  it('has the states resolvePath visited, in order, and a step between each two (any path)', () => {
+  it('has the states resolvePath visited, in order, and a step between each two (any path)', async () => {
     const names = [
       'OrderSubmitted',
       'StockReserved',
@@ -406,7 +406,7 @@ describe('pathTimeline', () => {
       'Cancel',
       'Nope',
     ];
-    fc.assert(
+    await fc.assert(
       fc.property(
         fc.array(fc.constantFrom(...names), { maxLength: 12 }),
         fc.array(fc.boolean(), { maxLength: 12 }),

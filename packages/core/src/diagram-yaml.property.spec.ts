@@ -245,8 +245,8 @@ const diagrams: fc.Arbitrary<Diagram> = fc
 // ---- the properties
 
 describe('diagram file, property-based', () => {
-  it('reads back what it wrote', () => {
-    fc.assert(
+  it('reads back what it wrote', async () => {
+    await fc.assert(
       fc.property(diagrams, (diagram) => {
         expect(parseDiagram(serializeDiagram(diagram))).toEqual(diagram);
       }),
@@ -254,8 +254,8 @@ describe('diagram file, property-based', () => {
     );
   });
 
-  it('writes the same text again after reading it', () => {
-    fc.assert(
+  it('writes the same text again after reading it', async () => {
+    await fc.assert(
       fc.property(diagrams, (diagram) => {
         const text = serializeDiagram(diagram);
         expect(serializeDiagram(parseDiagram(text))).toBe(text);
@@ -266,8 +266,8 @@ describe('diagram file, property-based', () => {
 });
 
 describe('diagram file as JSON, property-based', () => {
-  it('reads back what it wrote', () => {
-    fc.assert(
+  it('reads back what it wrote', async () => {
+    await fc.assert(
       fc.property(diagrams, (diagram) => {
         expect(parseDiagram(serializeDiagramJson(diagram))).toEqual(diagram);
       }),
@@ -275,8 +275,8 @@ describe('diagram file as JSON, property-based', () => {
     );
   });
 
-  it('writes the same text again after reading it', () => {
-    fc.assert(
+  it('writes the same text again after reading it', async () => {
+    await fc.assert(
       fc.property(diagrams, (diagram) => {
         const text = serializeDiagramJson(diagram);
         expect(serializeDiagramJson(parseDiagram(text))).toBe(text);
@@ -285,8 +285,8 @@ describe('diagram file as JSON, property-based', () => {
     );
   });
 
-  it('gives the same model across containers: YAML to model to JSON to model', () => {
-    fc.assert(
+  it('gives the same model across containers: YAML to model to JSON to model', async () => {
+    await fc.assert(
       fc.property(diagrams, (diagram) => {
         const fromYaml = parseDiagram(serializeDiagram(diagram));
         expect(parseDiagram(serializeDiagramJson(fromYaml))).toEqual(fromYaml);
@@ -353,19 +353,22 @@ function replaceValue(
 }
 
 describe('bad input to the diagram reader, property-based', () => {
-  it('turns arbitrary text into a diagram or a format error', () => {
-    fc.assert(fc.property(fc.string({ unit: 'binary', maxLength: 200 }), readsOrFormatError), RUNS);
+  it('turns arbitrary text into a diagram or a format error', async () => {
+    await fc.assert(
+      fc.property(fc.string({ unit: 'binary', maxLength: 200 }), readsOrFormatError),
+      RUNS,
+    );
   });
 
-  it('turns arbitrary values written as YAML into a diagram or a format error', () => {
-    fc.assert(
+  it('turns arbitrary values written as YAML into a diagram or a format error', async () => {
+    await fc.assert(
       fc.property(jsonValues, (value) => readsOrFormatError(stringify(value))),
       RUNS,
     );
   });
 
-  it('turns a valid file with a line deleted, duplicated or cut off into a diagram or a format error', () => {
-    fc.assert(
+  it('turns a valid file with a line deleted, duplicated or cut off into a diagram or a format error', async () => {
+    await fc.assert(
       fc.property(
         validTexts,
         fc.double({ min: 0, max: 1, noNaN: true, maxExcluded: true }),
@@ -384,8 +387,8 @@ describe('bad input to the diagram reader, property-based', () => {
     );
   });
 
-  it('turns a valid file with one value replaced into a diagram or a format error', () => {
-    fc.assert(
+  it('turns a valid file with one value replaced into a diagram or a format error', async () => {
+    await fc.assert(
       fc.property(
         validTexts,
         fc.double({ min: 0, max: 1, noNaN: true, maxExcluded: true }),
@@ -406,15 +409,15 @@ describe('bad input to the path reader, property-based', () => {
     expect('steps' in result || ('error' in result && result.error.length > 0)).toBe(true);
   };
 
-  it('never throws on arbitrary text', () => {
-    fc.assert(
+  it('never throws on arbitrary text', async () => {
+    await fc.assert(
       fc.property(fc.string({ unit: 'binary', maxLength: 200 }), returnsStepsOrError),
       RUNS,
     );
   });
 
-  it('never throws on arbitrary values written as YAML or JSON', () => {
-    fc.assert(
+  it('never throws on arbitrary values written as YAML or JSON', async () => {
+    await fc.assert(
       fc.property(jsonValues, (value) => {
         returnsStepsOrError(stringify(value));
         returnsStepsOrError(JSON.stringify(value));

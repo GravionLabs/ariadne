@@ -10,7 +10,8 @@ const { data } = Astro.locals.starlightRoute.entry;
 const shot = (theme: 'light' | 'dark', hiddenIn: 'light' | 'dark') =>
   `<img class="${hiddenIn}:sl-hidden" src="${base}/images/guide/hero-${theme}.png" ` +
   `alt="An order saga in the Ariadne editor" width="3440" height="1800" loading="eager" decoding="async">`;
-if (data.hero) data.hero = { ...data.hero, image: { html: shot('light', 'dark') + shot('dark', 'light') } };
+if (data.hero)
+  data.hero = { ...data.hero, image: { html: shot('light', 'dark') + shot('dark', 'light') } };
 ---
 
 <div class="home-hero">
