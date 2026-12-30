@@ -22,7 +22,7 @@ guard); `If` and `IfElse` (a transition for each branch, each with its guard; a 
 one way out, since the saga passes through the branch's state; what a branch sends, publishes, requests, schedules,
 unschedules or starts as a routing slip is shown on the state the branch leads into, and what a branch without a
 transition of its own does before such a `TransitionTo` is shown as always, with a warning); `TransitionTo`, `Finalize` and
-`Ignore`; `Send` and `Publish` (shown as activities of the target state); `Request` with its answers
+`Ignore`; `Send` and `Publish` (shown as activities of the target state; see below for the final state); `Request` with its answers
 `Name.Completed`, `.Faulted` and `.TimeoutExpired`, and `Name.Completed2` and `.Completed3` of a request with
 several response types; `Schedule` and `Unschedule` with `Name.Received` or `Name.AnyReceived`;
 `CompositeEvent` (a join); a routing slip built with `RoutingSlipBuilder` in `Then`/`ThenAsync`, with Courier's
@@ -40,6 +40,13 @@ classes are separate sagas, written to `Namespace.Class.saga.yaml`, or `Namespac
 namespace does not tell them apart);
 `Event(() => E, x => x.CorrelateById(...))`.
 
+**Messages on the way into the final state** (`When(OrderShipped).Publish(…).Finalize()`) are shown on the final state.
+Transitions that send and publish the same messages in the same order share one final state; every other list of
+messages, and no message at all, gets a final state of its own. All of them are named `Final`. So a final state never
+shows a message that one of the transitions into it does not send. Reading a saga again with `--merge` keeps the event
+sources of these transitions, also in a diagram of an older Ariadne, which drew one final state for all of them; a color
+set on that one is lost and reported.
+
 What is not drawn is listed as a **warning with file and line**:
 
 - code that runs in `Then(...)`, `Catch` and the like, except a routing slip;
@@ -54,8 +61,10 @@ What is not drawn is listed as a **warning with file and line**:
   and `Finally`;
 - `TransitionTo` and `Finalize` in `WhenEnter`: a transition without an event is not drawn, so `ariadne lint` may then
   report the target as unreachable;
-- anything sent, published, requested or scheduled on the way into the final state, because nothing happens in a
-  final state;
+- a request, a timeout or a routing slip on the way into the final state, because a final state only sends and
+  publishes messages;
+- when the handlers of one `CompositeEvent` in several states send different messages before `Finalize()`: the messages
+  of all but the first;
 - transitions into one state that do different things, because the diagram shows what happens on the state;
 - a statement of the constructor that is not a call (a loop, an `if`, a local function), a transition out of the
   final state, the filter of `Ignore(E, filter)` and a state used in `During` but not declared in the given files;
@@ -74,7 +83,7 @@ The result opens as a new, unsaved diagram. Import never changes your code.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../images/guide/import-dialog-dark.png">
-  <img alt="The import dialog after picking a C# file: it found one saga, OrderStateMachine, with 3 states and 6 transitions, and lists three warnings with their file and line" src="../images/guide/import-dialog-light.png">
+  <img alt="The import dialog after picking a C# file: it found one saga, OrderStateMachine, with 3 states and 6 transitions" src="../images/guide/import-dialog-light.png">
 </picture>
 
 ## Generate C#

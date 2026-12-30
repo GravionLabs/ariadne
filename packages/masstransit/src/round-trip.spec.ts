@@ -23,6 +23,16 @@ async function roundTrip(diagram: Diagram): Promise<Diagram> {
   return sagas[0].diagram;
 }
 
+/** What each transition into a final state sends and publishes, by source, event and guard. */
+const endings = (d: Diagram) =>
+  d.edges.flatMap((e) => {
+    const target = d.nodes.find((n) => n.id === e.target)!;
+    const source = d.nodes.find((n) => n.id === e.source)!;
+    return target.type === 'end'
+      ? [[source.name, e.event, e.guard, target.activities ?? []] as const]
+      : [];
+  });
+
 const goldens = readdirSync(samples).flatMap((dir) =>
   readdirSync(join(samples, dir))
     .filter((f) => f.endsWith('.saga.yaml'))
@@ -38,7 +48,98 @@ describe('generate → import', () => {
     const diagram = parseDiagram(readFileSync(path, 'utf8'));
     const again = await roundTrip(diagram);
     expect(diffDiagrams(diagram, again)).toEqual([]);
+    expect(endings(again)).toEqual(endings(diagram));
     expect(validate(again).filter((f) => f.severity === 'error')).toEqual([]);
+  });
+
+  describe('with messages of a final state (ADR 0037)', () => {
+    const rejected: Activity = { kind: 'event', name: 'OrderRejected' };
+    const refund: Activity = { kind: 'command', name: 'Refund' };
+    const completed: Activity = { kind: 'event', name: 'OrderCompleted' };
+    const state = (id: string) => ({ id, type: 'state' as const, name: id });
+    const end = (id: string, activities?: Activity[]) => ({
+      id,
+      type: 'end' as const,
+      name: 'Final',
+      ...(activities ? { activities } : {}),
+    });
+    const edge = (source: string, target: string, event: string, guard?: string) => ({
+      id: `${source}-${target}-${event}`,
+      source,
+      target,
+      kind: 'forward' as const,
+      event,
+      ...(guard ? { guard } : {}),
+    });
+    const start = { id: 'a', type: 'start' as const, name: 'Initial' };
+
+    it.each<[string, Pick<Diagram, 'nodes' | 'edges'>, number]>([
+      [
+        'one final state shared by two transitions',
+        {
+          nodes: [start, state('Paying'), state('Packing'), end('z', [rejected, refund])],
+          edges: [
+            edge('a', 'Paying', 'Placed'),
+            edge('Paying', 'Packing', 'Paid'),
+            edge('Paying', 'z', 'PaymentFailed'),
+            edge('Packing', 'z', 'StockLost'),
+          ],
+        },
+        1,
+      ],
+      [
+        'two final states behind an IfElse',
+        {
+          nodes: [start, state('Paying'), end('y', [completed]), end('z', [rejected, refund])],
+          edges: [
+            edge('a', 'Paying', 'Placed'),
+            edge('Paying', 'y', 'Checked', 'ok'),
+            edge('Paying', 'z', 'Checked', '!(ok)'),
+          ],
+        },
+        2,
+      ],
+      [
+        'a silent and a speaking transition',
+        {
+          nodes: [start, state('Paying'), end('y'), end('z', [completed, completed])],
+          edges: [
+            edge('a', 'Paying', 'Placed'),
+            edge('Paying', 'y', 'Cancelled'),
+            edge('Paying', 'z', 'Paid'),
+          ],
+        },
+        2,
+      ],
+      [
+        'a join that several states feed',
+        {
+          nodes: [
+            start,
+            state('Paying'),
+            state('Packing'),
+            { id: 'j', type: 'join', name: 'Ready' },
+            end('z', [completed]),
+          ],
+          edges: [
+            edge('a', 'Paying', 'Placed'),
+            edge('a', 'Packing', 'Picked'),
+            edge('Paying', 'j', 'Paid'),
+            edge('Packing', 'j', 'Packed'),
+            edge('j', 'z', 'Ready'),
+          ],
+        },
+        1,
+      ],
+    ])('gives back %s', async (_, parts, finals) => {
+      const diagram: Diagram = { direction: 'top-bottom', ...parts };
+      const { sagas, warnings } = importSagas(generateSaga(diagram).files, parser);
+      expect(warnings).toEqual([]);
+      const again = sagas[0].diagram;
+      expect(diffDiagrams(diagram, again)).toEqual([]);
+      expect(endings(again)).toEqual(endings(diagram));
+      expect(again.nodes.filter((n) => n.type === 'end')).toHaveLength(finals);
+    });
   });
 
   it('keeps guards: one guarded edge as When(E, filter), a pair as IfElse', async () => {

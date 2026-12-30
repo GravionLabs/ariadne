@@ -23,9 +23,11 @@ nodes:
     name: Closed
     activities:
       - event: TicketClosedNotice
-  - id: end-1
+  - id: end-ticket-resolved
     type: end
     name: Final
+    activities:
+      - event: TicketResolved
 edges:
   - id: edge-1
     source: start-1
@@ -44,6 +46,6 @@ edges:
     event: TicketClosed
   - id: edge-4
     source: state-assigned
-    target: end-1
+    target: end-ticket-resolved
     kind: forward
     event: TicketClosed
