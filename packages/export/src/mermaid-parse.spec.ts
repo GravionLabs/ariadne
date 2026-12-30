@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// Mermaid sanitizes labels with DOMPurify, which needs a DOM.
+// The labels are read from the SVG that Mermaid draws, with the DOM's parser.
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { Diagram, parseDiagram } from '@ariadne/core';
@@ -15,9 +15,14 @@ const samples = ['samples/library', 'docs/examples'].flatMap((dir) =>
     .map((file) => join(dir, file)),
 );
 
-/** What Mermaid draws: it holds `#58;` as a placeholder and turns it into the character last. */
-const drawn = (s: string): string =>
-  s.replace(/ﬂ°°(\d+)¶ß/g, (_, code) => String.fromCharCode(Number(code)));
+/** The texts of an SVG drawn by Mermaid, each with its wrapped lines joined again. */
+const drawnTexts = (svg: string): string[] =>
+  [...new DOMParser().parseFromString(svg, 'image/svg+xml').querySelectorAll('text')].map(
+    (text) => {
+      const lines = [...text.querySelectorAll('tspan')];
+      return (lines.length ? lines : [text]).map((line) => line.textContent).join(' ');
+    },
+  );
 
 describe("diagramToMermaid, read by Mermaid's parser", () => {
   it('finds the samples of both folders', () => {
@@ -59,13 +64,7 @@ describe("diagramToMermaid, read by Mermaid's parser", () => {
     const out = diagramToMermaid(diagram);
     await expect(mermaid.parse(out)).resolves.toBeTruthy();
 
-    const { db } = await mermaid.mermaidAPI.getDiagramFromText(out);
-    const { nodes, edges } = (
-      db as unknown as {
-        getData(): { nodes: { label?: string }[]; edges: { label?: string }[] };
-      }
-    ).getData();
-    const labels = [...nodes, ...edges].map((item) => drawn(item.label ?? ''));
+    const labels = drawnTexts((await mermaid.render('drawn', out)).svg);
     expect(labels).toContain('Phase: one');
     expect(labels).toContain(
       'compensate: urn:Failed [retry ? 1 : 2] (from Shop: API) / Send Ns:Send',
