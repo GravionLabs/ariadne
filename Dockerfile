@@ -8,7 +8,7 @@ FROM --platform=$BUILDPLATFORM node:26-alpine AS build
 # Node.js 26 images do not bundle corepack: it is installed at an exact version, which Renovate keeps current
 # (customManagers in .github/renovate.json5), then enabled to provide the pnpm that `packageManager` pins.
 # renovate: datasource=npm depName=corepack
-ARG COREPACK_VERSION=0.36.0
+ARG COREPACK_VERSION=0.37.0
 RUN npm install -g corepack@${COREPACK_VERSION} && corepack enable
 WORKDIR /repo
 # The manifests first: the install layer is reused until a dependency changes.
