@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "license": "MIT OR Apache-2.0",
-  "packageManager": "pnpm@12.29.0",
+  "packageManager": "pnpm@12.30.1",
   "scripts": {
     "start": "pnpm --filter @ariadne/web start",
     "build": "pnpm -r --if-present run build",
@@ -16,15 +16,15 @@
     "typecheck": "pnpm -r --if-present run typecheck"
   },
   "devDependencies": {
-    "@angular-eslint/eslint-plugin": "22.8.0",
+    "@angular-eslint/eslint-plugin": "22.9.0",
     "@vitest/coverage-v8": "5.1.2",
-    "angular-eslint": "^22.8.0",
+    "angular-eslint": "^22.9.0",
     "eslint": "^10.17.0",
     "oxfmt": "0.82.0",
-    "oxlint": "1.97.0",
-    "oxlint-tsgolint": "7.0.2009",
+    "oxlint": "1.99.0",
+    "oxlint-tsgolint": "7.1.2000",
     "typescript": "~6.0.3",
-    "typescript-eslint": "^8.75.0",
+    "typescript-eslint": "^8.77.0",
     "vitest": "^5.1.2",
     "yaml": "^2.9.1"
   }
