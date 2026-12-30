@@ -311,6 +311,121 @@ describe('generateSaga and routing slips (ADR 0023)', () => {
   });
 });
 
+describe('generateSaga and the messages of a final state (ADR 0037)', () => {
+  const failing = (): Diagram => ({
+    direction: 'top-bottom',
+    nodes: [
+      { id: 'a', type: 'start', name: 'Initial' },
+      { id: 's', type: 'state', name: 'Paying' },
+      {
+        id: 'z',
+        type: 'end',
+        name: 'Final',
+        activities: [
+          { kind: 'command', name: 'ReleaseStock' },
+          { kind: 'event', name: 'OrderFailed' },
+        ],
+      },
+    ],
+    edges: [
+      { id: '1', source: 'a', target: 's', kind: 'forward', event: 'Placed' },
+      { id: '2', source: 's', target: 'z', kind: 'forward', event: 'PaymentFailed' },
+    ],
+  });
+  const props =
+    '{ CorrelationId = context.Saga.CorrelationId /* TODO: set the other properties */ }';
+  const send = (name: string) => `.Send(context => new ${name} ${props})`;
+  const publish = (name: string) => `.Publish(context => new ${name} ${props})`;
+  const lines = (...calls: string[]) => calls.map((c) => `\n                ${c}`).join('');
+  const failed = lines(send('ReleaseStock'), publish('OrderFailed'), '.Finalize()');
+  const records = (code: string) => [...code.matchAll(/public record (\w+)/g)].map((m) => m[1]);
+
+  it('sends and publishes in order before Finalize, without WhenEnter(Final)', () => {
+    const { files, warnings } = generateSaga(failing());
+    expect(warnings).toEqual([]);
+    expect(files[0].content).toContain(`When(PaymentFailed)${failed}`);
+    expect(files[0].content).not.toContain('WhenEnter(Final');
+  });
+
+  it('writes the calls of its own target on every transition, also in Initially and DuringAny', () => {
+    const d = failing();
+    d.nodes.push(
+      { id: 'x', type: 'any', name: 'Any' },
+      { id: 'y', type: 'end', name: 'Final', activities: [{ kind: 'event', name: 'Cancelled' }] },
+    );
+    d.edges.push(
+      { id: '3', source: 'a', target: 'z', kind: 'forward', event: 'Rejected' },
+      { id: '4', source: 'x', target: 'y', kind: 'forward', event: 'CancelRequested' },
+    );
+    const code = generateSaga(d).files[0].content;
+    expect(code).toContain(`When(PaymentFailed)${failed}`);
+    expect(code).toContain(`When(Rejected)${failed}`);
+    expect(code).toContain(`When(CancelRequested)${lines(publish('Cancelled'), '.Finalize()')});`);
+  });
+
+  it('writes the calls inside both branches of an IfElse', () => {
+    const d = failing();
+    d.nodes.push({
+      id: 'y',
+      type: 'end',
+      name: 'Final',
+      activities: [{ kind: 'event', name: 'Cancelled' }],
+    });
+    d.edges[1].guard = 'retried';
+    d.edges.push({ id: '3', source: 's', target: 'y', kind: 'forward', event: 'PaymentFailed' });
+    const code = generateSaga(d).files[0].content;
+    expect(code).toContain(
+      `then => then${send('ReleaseStock')}${publish('OrderFailed')}.Finalize(),`,
+    );
+    expect(code).toContain(`otherwise => otherwise${publish('Cancelled')}.Finalize())`);
+  });
+
+  it('writes the calls on the way out of a join', () => {
+    const d = failing();
+    d.nodes.push({ id: 'j', type: 'join', name: 'Ready' });
+    d.edges = [
+      d.edges[0],
+      { id: '2', source: 's', target: 'j', kind: 'forward', event: 'Paid' },
+      { id: '3', source: 's', target: 'j', kind: 'forward', event: 'Packed' },
+      { id: '4', source: 'j', target: 'z', kind: 'forward' },
+    ];
+    expect(generateSaga(d).files[0].content).toContain(`When(Ready)${failed}`);
+  });
+
+  it('writes a record for a message only a final state sends', () => {
+    expect(records(file(failing(), 'Contracts.cs')!)).toEqual([
+      'Placed',
+      'PaymentFailed',
+      'ReleaseStock',
+      'OrderFailed',
+    ]);
+  });
+
+  it('writes one record per message, also for one a state or an event uses', () => {
+    const d = failing();
+    d.nodes[1].activities = [{ kind: 'command', name: 'ReleaseStock' }];
+    d.edges.push({ id: '3', source: 's', target: 's', kind: 'forward', event: 'OrderFailed' });
+    expect(records(file(d, 'Contracts.cs')!)).toEqual([
+      'Placed',
+      'PaymentFailed',
+      'OrderFailed',
+      'ReleaseStock',
+    ]);
+  });
+
+  it('warns once about messages of a final state no generated transition leads into', () => {
+    const d = failing();
+    delete d.edges[1].event;
+    const { files, warnings } = generateSaga(d);
+    expect(warnings).toEqual([
+      'The transition Paying → Final has no event: not generated.',
+      'The messages of the final state "Final" (ReleaseStock, OrderFailed) are not generated: no generated transition leads into it.',
+    ]);
+    expect(records(files.find((f) => f.path === 'Contracts.cs')!.content)).toEqual(['Placed']);
+    expect(files[0].content).not.toContain('ReleaseStock');
+  });
+});
+
 describe('generateSaga on a large saga', () => {
   it('writes C# for 50 generated states without throwing', () => {
     const { files, warnings } = generateSaga(largeSaga(50));

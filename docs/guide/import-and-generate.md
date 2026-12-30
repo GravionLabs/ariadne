@@ -95,6 +95,9 @@ The generated code is a starting point:
 - the further responses of a request, `Name.Completed2` and `Name.Completed3`, are not written back: their
   transitions and ignored events are left out, and the dialog says so;
 - a timeout is written as `Name.Received`, also one read from `Name.AnyReceived`;
+- the messages of a final state are written as `Send` and `Publish` directly before `Finalize()`, on every
+  transition into it; those of a final state no generated transition leads into are not generated, and the dialog
+  says so;
 - names are turned into C# identifiers (`Charging payment` → `ChargingPayment`), and a clash gets a number.
 
 Save generated files where you want them; Ariadne does not overwrite a project unless you tell it to
