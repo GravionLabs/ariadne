@@ -19,6 +19,11 @@ strictDepBuilds: true
 overrides:
   glob: '^15.0.3'
   minimatch: '^11.0.10'
+  # svgo 4.1.0 (the site, through astro) declares css-select ^6.0.0 and css-what ^7.0.0, which lock domutils 3 and
+  # css-what 7. The alerts are fixed from domutils 4.1.0 and css-what 8.1.0. Remove both once svgo declares
+  # css-select 7 and css-what 8 itself.
+  'svgo>css-select': '^7.0.0'
+  'svgo>css-what': '^8.1.0'
 
 allowBuilds:
   # File watching of the Angular builds (`ng serve`, `ng build --watch`); the script selects the prebuilt binary.
