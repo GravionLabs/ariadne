@@ -31,3 +31,11 @@ until mocha and eslint depend on the fixed majors themselves; then it is removed
 - **Dismiss the alerts.** Cheap, because the vulnerable path is dev-only and unreachable, but it leaves vulnerable
   versions in the lockfile and the alert noise.
 - **Wait for the parents.** No release is announced; the alerts would stay open for an unknown time.
+
+## Addition of 2026-12-30: css-select and css-what below svgo (#840)
+
+svgo 4.1.0, which astro brings into the site, declares css-select ^6.0.0 and css-what ^7.0.0. They lock domutils 3 and
+css-what 7, which have open alerts; the fixed versions are domutils 4.1.0 and css-what 8.1.0. The same rule applies:
+`svgo>css-select` resolves to `^7.0.0` and `svgo>css-what` to `^8.1.0`, for svgo only. svgo runs only in the build of
+the site, which CI builds on every pull request that touches it. Remove both overrides when svgo declares these majors
+itself.
