@@ -1,6 +1,9 @@
 # ADR 0017: An embeddable saga viewer: a custom element on the SVG renderer
 
 - Status: accepted
+- Note (2026-12-31, #858): the package `@ariadne/viewer` named below is now `@gravionlabs/ariadne-viewer`, as the
+  scope `@ariadne` is not the owner's. It is not on npm yet.
+- Note (2026-12-31, #859): publishing needs no stored token, see [ADR 0038](0038-npm-trusted-publishing.md).
 - Date: 2026-10-04
 - Issues: #257, #239, #240, #287, #288
 - Builds on: [ADR 0009](0009-image-export.md), [ADR 0011](0011-markdown-documentation-export.md), [ADR 0012](0012-validation-catalog-walkthrough.md), [ADR 0015](0015-versioning-and-releases.md)
@@ -33,7 +36,7 @@ exports, and must not pull the editor (f-flow, the store, the file dialogs) into
 - The element has no framework dependency. The wrapper lists `@angular/core`, `@angular/common` and `rxjs` as
   **peer dependencies** and states the supported Angular range in its README (the major the editor uses and the one
   before). Packages never import from `apps/` (ADR 0006).
-- Published to **npm**, with the version of the release (ADR 0015); the npm account and token are the owner's.
+- Published to **npm**, with the version of the release (ADR 0015); the npm account is the owner's.
 
 ## Building and publishing (#244)
 
@@ -50,8 +53,8 @@ exports, and must not pull the editor (f-flow, the store, the file dialogs) into
   imported without a DOM, the Angular entry is loaded and type-checked with `node16`, and the one-file bundle draws a
   saga in jsdom.
 - **CI** packs the package on every build with the version of the release; on `main`, after the release, a job
-  publishes it to npm only when the repository variable `PUBLISH_NPM` is `true` (it is `false` until the owner decides)
-  and the owner's `NPM_TOKEN` secret exists.
+  publishes it to npm only when the repository variable `PUBLISH_NPM` is `true` (it is `false` until the owner decides),
+  by trusted publishing ([ADR 0038](0038-npm-trusted-publishing.md)).
 
 ## The element
 

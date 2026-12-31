@@ -106,6 +106,9 @@ See [the guide](docs/guide/agents.md).
 
 The `ariadne` command (Node 22 or later) is attached to every [release](https://github.com/GravionLabs/ariadne/releases):
 
+If you have the command installed globally under its former package name `@ariadne/cli`, remove it first
+(`npm uninstall -g @ariadne/cli`): both packages bring the command `ariadne`.
+
 ```sh
 npm install -g https://github.com/GravionLabs/ariadne/releases/latest/download/ariadne-cli.tgz
 
@@ -119,7 +122,7 @@ ariadne diff old.saga.yaml new.saga.yaml           # two versions of a diagram
 ariadne diff --base origin/main order.saga.yaml    # against the version in git; all forms take --format text|json|md
 ```
 
-From a clone: `pnpm --filter @ariadne/cli build`, then `node apps/cli/dist/ariadne.mjs …`. See [apps/cli/README.md](apps/cli/README.md).
+From a clone: `pnpm --filter @gravionlabs/ariadne build`, then `node apps/cli/dist/ariadne.mjs …`. See [apps/cli/README.md](apps/cli/README.md).
 
 `lint` reports the same findings as the editor's Problems list.
 
@@ -169,7 +172,7 @@ packages/
   export/     @ariadne/export: SVG, Mermaid, PlantUML and Markdown exports (no browser needed)
   masstransit/ @ariadne/masstransit: import saga state machines from C# (tree-sitter), generate C#, diff
   editor-protocol/ @ariadne/editor-protocol: the messages between the extension and the editor in its webview
-  viewer/     @ariadne/viewer: the embeddable <ariadne-saga> viewer and its Angular wrapper (published to npm)
+  viewer/     @gravionlabs/ariadne-viewer: the embeddable <ariadne-saga> viewer and its Angular wrapper
 skills/
   ariadne/    the agent skill (Agent Skills format; the repository is also its Claude Code plugin)
 samples/

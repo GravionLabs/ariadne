@@ -83,7 +83,7 @@ already lazy. Lazy-loading the rest (export, generate/import dialogs, walkthroug
 catalog, the travel-booking sample) would save about 70 kB minified, the size of the overrun, and
 the next features (UML, #426) grow the bundle again.
 
-The viewer: `pnpm --filter @ariadne/viewer size` after `package` (CI job **Viewer package**) measures
+The viewer: `pnpm --filter @gravionlabs/ariadne-viewer size` after `package` (CI job **Viewer package**) measures
 the files of the package, in gzip, against budgets about 15% above their size when they were set. Over
 the budget fails; above 90% warns. The budgets are in `packages/viewer/scripts/size-budget.mjs`.
 

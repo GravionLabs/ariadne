@@ -2,7 +2,7 @@
   "name": "@ariadne/viewer-demo",
   "version": "0.0.0",
   "private": true,
-  "description": "A small Angular app that uses @ariadne/viewer/angular; it also runs the specs of the wrapper.",
+  "description": "A small Angular app that uses @gravionlabs/ariadne-viewer/angular; it also runs the specs of the wrapper.",
   "scripts": {
     "ng": "ng",
     "prestart": "node scripts/copy-sample.mjs",
@@ -20,7 +20,7 @@
     "@angular/platform-browser": "^22.3.3",
     "@ariadne/core": "workspace:*",
     "@ariadne/export": "workspace:*",
-    "@ariadne/viewer": "workspace:*",
+    "@gravionlabs/ariadne-viewer": "workspace:*",
     "@dagrejs/dagre": "^3.1.5",
     "rxjs": "~7.8.2",
     "tslib": "^2.9.1",

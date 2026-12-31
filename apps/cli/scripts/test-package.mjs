@@ -3,7 +3,7 @@
 // folder and an SVG and a PNG export (the native renderer). The command runs on the Node.js that runs
 // this script, on Linux, Windows and macOS. Also checks that the manifest does not refer to the workspace.
 //
-//   pnpm --filter @ariadne/cli test:package
+//   pnpm --filter @gravionlabs/ariadne test:package
 import { execFileSync, execSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -30,7 +30,7 @@ try {
     options,
   );
 
-  const installed = join(project, 'node_modules/@ariadne/cli');
+  const installed = join(project, 'node_modules/@gravionlabs/ariadne');
   const manifest = JSON.parse(readFileSync(join(installed, 'package.json'), 'utf8'));
   const problems = [];
   if (JSON.stringify(manifest).includes('workspace:')) problems.push('a workspace: reference');

@@ -296,8 +296,8 @@ importers:
         specifier: ~0.43.3
         version: 0.43.3(@astrojs/markdown-remark@7.4.0(supports-color@8.1.1))(astro@7.5.1(@astrojs/markdown-remark@7.4.0(supports-color@8.1.1))(@azure/identity@4.14.1(supports-color@8.1.1))(@types/node@26.6.12)(@typescript-eslint/types@8.75.0)(esbuild@0.28.2)(sass-embedded@1.108.2)(sass@1.108.2)(yaml@2.9.1))(supports-color@8.1.1)(typescript@6.0.3)
       '@gravionlabs/helix-starlight':
-        specifier: 23.13.0
-        version: 23.13.0(@astrojs/starlight@0.43.3(@astrojs/markdown-remark@7.4.0(supports-color@8.1.1))(astro@7.5.1(@astrojs/markdown-remark@7.4.0(supports-color@8.1.1))(@azure/identity@4.14.1(supports-color@8.1.1))(@types/node@26.6.12)(@typescript-eslint/types@8.75.0)(esbuild@0.28.2)(sass-embedded@1.108.2)(sass@1.108.2)(yaml@2.9.1))(supports-color@8.1.1)(typescript@6.0.3))(astro@7.5.1(@astrojs/markdown-remark@7.4.0(supports-color@8.1.1))(@azure/identity@4.14.1(supports-color@8.1.1))(@types/node@26.6.12)(@typescript-eslint/types@8.75.0)(esbuild@0.28.2)(sass-embedded@1.108.2)(sass@1.108.2)(yaml@2.9.1))
+        specifier: 23.24.0
+        version: 23.24.0(@astrojs/starlight@0.43.3(@astrojs/markdown-remark@7.4.0(supports-color@8.1.1))(astro@7.5.1(@astrojs/markdown-remark@7.4.0(supports-color@8.1.1))(@azure/identity@4.14.1(supports-color@8.1.1))(@types/node@26.6.12)(@typescript-eslint/types@8.75.0)(esbuild@0.28.2)(sass-embedded@1.108.2)(sass@1.108.2)(yaml@2.9.1))(supports-color@8.1.1)(typescript@6.0.3))(astro@7.5.1(@astrojs/markdown-remark@7.4.0(supports-color@8.1.1))(@azure/identity@4.14.1(supports-color@8.1.1))(@types/node@26.6.12)(@typescript-eslint/types@8.75.0)(esbuild@0.28.2)(sass-embedded@1.108.2)(sass@1.108.2)(yaml@2.9.1))
       '@types/node':
         specifier: ^26.6.12
         version: 26.6.12
@@ -343,12 +343,12 @@ importers:
       '@ariadne/export':
         specifier: workspace:*
         version: link:../../packages/export
-      '@ariadne/viewer':
-        specifier: workspace:*
-        version: link:../../packages/viewer
       '@dagrejs/dagre':
         specifier: ^3.1.5
         version: 3.1.5
+      '@gravionlabs/ariadne-viewer':
+        specifier: workspace:*
+        version: link:../../packages/viewer
       rxjs:
         specifier: ~7.8.2
         version: 7.8.2
@@ -1577,8 +1577,8 @@ packages:
   '@fontsource-variable/inter@5.3.1':
     resolution: {integrity: sha512-McJ04rv2/XRd98ijTMKdCTKTDn3DLEiKQ3ZwZ2/DZ+SZPLDVyBkmECYEOV322SwIljiiUzis+IZ6NxZ7+bUPQQ==}
 
-  '@gravionlabs/helix-starlight@23.13.0':
-    resolution: {integrity: sha512-MRoDbY7js4U0y9Hmmfa3XKiF3WLmc4G/4as60jp6tqk5/XNmosb5MsEaqGUKzzlQObuP2GnrSOn8L1MwWZrFWA==}
+  '@gravionlabs/helix-starlight@23.24.0':
+    resolution: {integrity: sha512-0VeGO5bJ7KWAype24C0U6agMaSt091AxVjMuZ8XcxO1Z9FH7tobHN69k7TeT3z798TZ+Z814E6X2A34fDwEdOw==}
     peerDependencies:
       '@astrojs/starlight': ~0.43
       astro: ^7
@@ -4607,7 +4607,6 @@ packages:
   domhandler@6.0.1:
     resolution: {integrity: sha512-gYzvtM72ZtxQO0T048kd6HWSbbGCNOUwcnfQ01cqIJ4X2IYKFFHZ5mKvrQETcFXxsRObZulDaKmy//R7TPtsBg==}
     engines: {node: '>=20.19.0'}
-
 
   domutils@4.1.2:
     resolution: {integrity: sha512-oSgrKh9KaGyxAsJSThQksmgAExC1H+pns6jiR63KYshmOIO96L5mt77RwcjsVT9SyRH/AyjLOVqORK49HQ+XAg==}
@@ -8127,7 +8126,7 @@ snapshots:
 
   '@fontsource-variable/inter@5.3.1': {}
 
-  '@gravionlabs/helix-starlight@23.13.0(@astrojs/starlight@0.43.3(@astrojs/markdown-remark@7.4.0(supports-color@8.1.1))(astro@7.5.1(@astrojs/markdown-remark@7.4.0(supports-color@8.1.1))(@azure/identity@4.14.1(supports-color@8.1.1))(@types/node@26.6.12)(@typescript-eslint/types@8.75.0)(esbuild@0.28.2)(sass-embedded@1.108.2)(sass@1.108.2)(yaml@2.9.1))(supports-color@8.1.1)(typescript@6.0.3))(astro@7.5.1(@astrojs/markdown-remark@7.4.0(supports-color@8.1.1))(@azure/identity@4.14.1(supports-color@8.1.1))(@types/node@26.6.12)(@typescript-eslint/types@8.75.0)(esbuild@0.28.2)(sass-embedded@1.108.2)(sass@1.108.2)(yaml@2.9.1))':
+  '@gravionlabs/helix-starlight@23.24.0(@astrojs/starlight@0.43.3(@astrojs/markdown-remark@7.4.0(supports-color@8.1.1))(astro@7.5.1(@astrojs/markdown-remark@7.4.0(supports-color@8.1.1))(@azure/identity@4.14.1(supports-color@8.1.1))(@types/node@26.6.12)(@typescript-eslint/types@8.75.0)(esbuild@0.28.2)(sass-embedded@1.108.2)(sass@1.108.2)(yaml@2.9.1))(supports-color@8.1.1)(typescript@6.0.3))(astro@7.5.1(@astrojs/markdown-remark@7.4.0(supports-color@8.1.1))(@azure/identity@4.14.1(supports-color@8.1.1))(@types/node@26.6.12)(@typescript-eslint/types@8.75.0)(esbuild@0.28.2)(sass-embedded@1.108.2)(sass@1.108.2)(yaml@2.9.1))':
     dependencies:
       '@astrojs/starlight': 0.43.3(@astrojs/markdown-remark@7.4.0(supports-color@8.1.1))(astro@7.5.1(@astrojs/markdown-remark@7.4.0(supports-color@8.1.1))(@azure/identity@4.14.1(supports-color@8.1.1))(@types/node@26.6.12)(@typescript-eslint/types@8.75.0)(esbuild@0.28.2)(sass-embedded@1.108.2)(sass@1.108.2)(yaml@2.9.1))(supports-color@8.1.1)(typescript@6.0.3)
       '@fontsource-variable/inter': 5.3.1
@@ -10513,7 +10512,6 @@ snapshots:
   domhandler@6.0.1:
     dependencies:
       domelementtype: 3.0.0
-
 
   domutils@4.1.2:
     dependencies:

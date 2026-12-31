@@ -7,7 +7,9 @@ skill and not an MCP server).
 
 ## Install
 
-1. The command, from the newest release (Node 22 or later):
+1. The command, from the newest release (Node 22 or later). If you have it installed globally under its former package
+   name `@ariadne/cli`, remove that first (`npm uninstall -g @ariadne/cli`, or `pnpm remove -g @ariadne/cli`): both
+   packages bring the command `ariadne`.
 
    ```sh
    npm install -g https://github.com/GravionLabs/ariadne/releases/latest/download/ariadne-cli.tgz

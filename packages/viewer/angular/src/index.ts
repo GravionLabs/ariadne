@@ -1,5 +1,5 @@
 /**
- * @ariadne/viewer/angular: the `<ariadne-saga>` viewer for Angular apps.
+ * @gravionlabs/ariadne-viewer/angular: the `<ariadne-saga>` viewer for Angular apps.
  *
  * ```ts
  * bootstrapApplication(App, { providers: [provideHttpClient(), provideAriadneViewer()] });

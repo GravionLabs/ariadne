@@ -3,7 +3,7 @@
 //   generated/         the C# the generator writes for that diagram,
 //   <name>.docs.md     the Markdown page of that diagram,
 //   <name>.svg         the SVG image of that diagram.
-// It uses the built command line (`pnpm --filter @ariadne/cli build` first), the same code as
+// It uses the built command line (`pnpm --filter @gravionlabs/ariadne build` first), the same code as
 // `ariadne import`, `ariadne generate` and `ariadne export --format md|svg`. The tests in
 // packages/masstransit/src/library.spec.ts fail when these files are not what this writes.
 //
@@ -19,7 +19,7 @@ const library = join(root, 'samples/library');
 const cli = join(root, 'apps/cli/dist/ariadne.mjs');
 
 if (!existsSync(cli)) {
-  console.error('Build the command line first: pnpm --filter @ariadne/cli build');
+  console.error('Build the command line first: pnpm --filter @gravionlabs/ariadne build');
   process.exit(2);
 }
 

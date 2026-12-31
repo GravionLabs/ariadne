@@ -11,7 +11,7 @@ work="${1:-$(mktemp -d)}"
 cli="$root/apps/cli/dist/ariadne.mjs"
 # The .NET version both projects below are compiled for: that of the SDK CI installs.
 framework=net10.0
-[ -f "$cli" ] || { echo "Build the CLI first: pnpm --filter @ariadne/cli build" >&2; exit 2; }
+[ -f "$cli" ] || { echo "Build the CLI first: pnpm --filter @gravionlabs/ariadne build" >&2; exit 2; }
 
 rm -rf "$work"
 mkdir -p "$work/generated"

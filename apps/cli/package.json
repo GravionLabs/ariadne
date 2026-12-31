@@ -1,5 +1,5 @@
 {
-  "name": "@ariadne/cli",
+  "name": "@gravionlabs/ariadne",
   "version": "0.0.0",
   "private": true,
   "description": "The ariadne command: lint, export, and convert saga diagrams to and from C#, locally and in CI.",

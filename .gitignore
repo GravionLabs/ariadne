@@ -63,3 +63,7 @@ lint-probe/.oxlintrc.probe.json
 # git worktrees
 .worktrees/
 apps/vscode/CHANGELOG.md
+
+# Skills are installed on each machine, not committed
+.agents/skills/
+.claude/skills/

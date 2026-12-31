@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, signal, viewChild } from '@angular/core';
 import type { Diagram, PathStep, ResolvedPath } from '@ariadne/core';
-import type { SagaEventRequestDetail, SagaSelectDetail } from '@ariadne/viewer';
-import { AriadneSaga } from '@ariadne/viewer/angular';
+import type { SagaEventRequestDetail, SagaSelectDetail } from '@gravionlabs/ariadne-viewer';
+import { AriadneSaga } from '@gravionlabs/ariadne-viewer/angular';
 
 /** One line of the simulated host's log. */
 export interface HostLogEntry {
