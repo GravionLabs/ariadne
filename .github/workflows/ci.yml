@@ -137,7 +137,7 @@ jobs:
 
   # The viewer as an npm package, with the version of the release: built, packed, and installed into an
   # empty project to check that what was packed is enough (the element in a DOM, the Angular wrapper,
-  # the types). On main, viewer-publish below can publish it to npm after the release.
+  # the types). On main, npm-publish below can publish it to npm after the release.
   viewer-package:
     name: Viewer package
     runs-on: ubuntu-latest
@@ -380,31 +380,34 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-  # @gravionlabs/ariadne-viewer goes to npm with the version of the release, when the repository variable
-  # PUBLISH_NPM is 'true' (Settings > Secrets and variables > Actions > Variables); any other value, or
-  # none, skips the job and the package stays a build artifact. The npm account and the NPM_TOKEN
-  # secret (a token that may publish the @gravionlabs scope) are the owner's; without the secret the job
-  # only says so.
-  viewer-publish:
-    name: Publish the viewer to npm
-    needs: [release, viewer-package]
+  # The viewer and the command go to npm with the version of the release: the files that were packed and
+  # tested above. npm knows this repository and this file (trusted publishing), so it needs no token; the
+  # variable PUBLISH_NPM switches it on. A version that npm has is skipped. One package that fails does not
+  # stop the other. See docs/adr/0038-npm-trusted-publishing.md.
+  npm-publish:
+    name: Publish to npm (${{ matrix.artifact }})
+    needs: [release, viewer-package, cli-package]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.PUBLISH_NPM == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        artifact: [viewer-package, cli-package]
     runs-on: ubuntu-latest
-    env:
-      NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+    permissions:
+      contents: read
+      id-token: write # trusted publishing to npm
     steps:
-      - if: env.NPM_TOKEN == ''
-        run: echo "::notice::NPM_TOKEN is not set, so @gravionlabs/ariadne-viewer ${{ needs.viewer-package.outputs.version }} was not published."
-      - if: env.NPM_TOKEN != ''
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          name: viewer-package
-          path: viewer-package
-      - if: env.NPM_TOKEN != ''
-        uses: GravionLabs/ci/node/setup@v1
+          persist-credentials: false
+      # Not GravionLabs/ci node/setup: it caches the pnpm store, and this job installs nothing.
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          package-manager: pnpm
-      - if: env.NPM_TOKEN != ''
-        run: |
-          echo "//registry.npmjs.org/:_authToken=${NPM_TOKEN}" >> ~/.npmrc
-          pnpm publish viewer-package/*.tgz --access public --no-git-checks
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ matrix.artifact }}
+          path: npm
+      - run: node scripts/publish-npm.mjs npm/*.tgz
