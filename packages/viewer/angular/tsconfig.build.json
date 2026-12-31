@@ -8,7 +8,7 @@
     "lib": ["ES2022", "DOM"],
     "types": [],
     // The wrapper sees the viewer as its published declarations, as a consumer's build does.
-    "paths": { "@ariadne/viewer": ["../dist/index.d.ts"] }
+    "paths": { "@gravionlabs/ariadne-viewer": ["../dist/index.d.ts"] }
   },
   "angularCompilerOptions": {
     "compilationMode": "partial",

@@ -1,6 +1,6 @@
-// Builds the package and packs it as `npm/ariadne-viewer-<version>.tgz`.
+// Builds the package and packs it as `npm/gravionlabs-ariadne-viewer-<version>.tgz`.
 //
-//   pnpm --filter @ariadne/viewer package [version]
+//   pnpm --filter @gravionlabs/ariadne-viewer package [version]
 //
 // The default version is the one in package.json (0.0.0); the release pipeline gives the version of
 // the release (GitVersion), so what is published has the version of its tag. package.json itself is

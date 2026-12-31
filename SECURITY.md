@@ -16,6 +16,6 @@ Only the newest release receives fixes.
 
 ## Scope
 
-Ariadne documents sagas; it executes nothing. Relevant reports concern the apps and published packages (npm,
-VS Code Marketplace), the build and release workflows, and the dependency supply chain
+Ariadne documents sagas; it executes nothing. Relevant reports concern the apps, the packages attached to the
+releases and the VS Code extension, the build and release workflows, and the dependency supply chain
 (see [ADR 0019](docs/adr/0019-dependency-updates-and-supply-chain.md)).

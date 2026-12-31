@@ -15,8 +15,8 @@
       "@ariadne/core": ["./packages/core/src/index.ts"],
       "@ariadne/core/testing": ["./packages/core/src/testing/index.ts"],
       "@ariadne/export": ["./packages/export/src/index.ts"],
-      "@ariadne/viewer": ["./packages/viewer/src/index.ts"],
-      "@ariadne/viewer/angular": ["./packages/viewer/angular/src/index.ts"],
+      "@gravionlabs/ariadne-viewer": ["./packages/viewer/src/index.ts"],
+      "@gravionlabs/ariadne-viewer/angular": ["./packages/viewer/angular/src/index.ts"],
       "@ariadne/masstransit": ["./packages/masstransit/src/index.ts"],
       "@ariadne/editor-protocol": ["./packages/editor-protocol/src/index.ts"]
     }

@@ -1,6 +1,8 @@
 # ADR 0017: An embeddable saga viewer: a custom element on the SVG renderer
 
 - Status: accepted
+- Note (2026-12-31, #858): the package `@ariadne/viewer` named below is now `@gravionlabs/ariadne-viewer`, as the
+  scope `@ariadne` is not the owner's. It is not on npm yet.
 - Date: 2026-10-04
 - Issues: #257, #239, #240, #287, #288
 - Builds on: [ADR 0009](0009-image-export.md), [ADR 0011](0011-markdown-documentation-export.md), [ADR 0012](0012-validation-catalog-walkthrough.md), [ADR 0015](0015-versioning-and-releases.md)

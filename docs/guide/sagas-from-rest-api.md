@@ -2,7 +2,7 @@
 
 An admin frontend usually does not serve `.saga.yaml` files. Its backends return the sagas they run, as JSON, from a
 REST API, and the frontend draws what comes back. This page shows how, with the viewer
-([`@ariadne/viewer`](viewer.md)), and how to keep a response as a checked-in YAML file.
+([`@gravionlabs/ariadne-viewer`](viewer.md)), and how to keep a response as a checked-in YAML file.
 
 ## The JSON form
 

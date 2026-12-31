@@ -33,7 +33,7 @@ function csharpIn(dir: string): SourceFile[] {
 
 /** Says how to fix a derived file that is out of date. */
 const regenerate = (name: string) =>
-  `is out of date: run \`pnpm --filter @ariadne/cli build && node scripts/update-library.mjs ${name}\``;
+  `is out of date: run \`pnpm --filter @gravionlabs/ariadne build && node scripts/update-library.mjs ${name}\``;
 
 describe('the sample library', () => {
   it('has samples, and a README that says what they are', () => {

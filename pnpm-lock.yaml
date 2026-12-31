@@ -343,12 +343,12 @@ importers:
       '@ariadne/export':
         specifier: workspace:*
         version: link:../../packages/export
-      '@ariadne/viewer':
-        specifier: workspace:*
-        version: link:../../packages/viewer
       '@dagrejs/dagre':
         specifier: ^3.1.5
         version: 3.1.5
+      '@gravionlabs/ariadne-viewer':
+        specifier: workspace:*
+        version: link:../../packages/viewer
       rxjs:
         specifier: ~7.8.2
         version: 7.8.2
@@ -4607,7 +4607,6 @@ packages:
   domhandler@6.0.1:
     resolution: {integrity: sha512-gYzvtM72ZtxQO0T048kd6HWSbbGCNOUwcnfQ01cqIJ4X2IYKFFHZ5mKvrQETcFXxsRObZulDaKmy//R7TPtsBg==}
     engines: {node: '>=20.19.0'}
-
 
   domutils@4.1.2:
     resolution: {integrity: sha512-oSgrKh9KaGyxAsJSThQksmgAExC1H+pns6jiR63KYshmOIO96L5mt77RwcjsVT9SyRH/AyjLOVqORK49HQ+XAg==}
@@ -10513,7 +10512,6 @@ snapshots:
   domhandler@6.0.1:
     dependencies:
       domelementtype: 3.0.0
-
 
   domutils@4.1.2:
     dependencies:

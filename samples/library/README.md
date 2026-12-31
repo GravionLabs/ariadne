@@ -30,7 +30,7 @@ end by `packages/masstransit/src/library.spec.ts` and compiled against MassTrans
 Edit the hand-written C#, then rewrite everything derived from it (every file in the table below `*.cs`):
 
 ```sh
-pnpm --filter @ariadne/cli build
+pnpm --filter @gravionlabs/ariadne build
 node scripts/update-library.mjs              # every sample, or: node scripts/update-library.mjs order-fulfilment
 pnpm --filter @ariadne/masstransit test      # the checks
 scripts/compile-generated.sh                 # compiles every sample against MassTransit (needs the .NET SDK)

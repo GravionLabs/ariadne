@@ -47,7 +47,7 @@ jobs:
         run: pnpm --filter @ariadne/web exec ng build --configuration production,demo --base-href "${BASE}app/"
       - name: Build the viewer and its demos
         run: |
-          pnpm --filter @ariadne/viewer build
+          pnpm --filter @gravionlabs/ariadne-viewer build
           pnpm --filter @ariadne/viewer-demo exec node scripts/copy-sample.mjs
           pnpm --filter @ariadne/viewer-demo exec ng build --base-href "${BASE}viewer/angular/"
       - name: Put the pieces together

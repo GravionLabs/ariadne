@@ -1,6 +1,8 @@
 # ADR 0006: A TypeScript monorepo with shared packages
 
 - Status: accepted
+- Note (2026-12-31, #858): the published packages are now `@gravionlabs/ariadne-viewer` (the viewer) and
+  `@gravionlabs/ariadne` (the command). The packages that are not published keep `@ariadne/*`.
 - Date: 2026-10-03
 - Issues: #162, #163, #164, #165
 - Builds on: [ADR 0001](0001-flow-editor-foundations.md)

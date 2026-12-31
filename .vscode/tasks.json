@@ -38,7 +38,7 @@
     {
       "label": "pnpm: build cli",
       "type": "shell",
-      "command": "pnpm --filter @ariadne/cli build",
+      "command": "pnpm --filter @gravionlabs/ariadne build",
       "problemMatcher": []
     },
     {
