@@ -1,7 +1,7 @@
 // Builds the command and packs it as `npm/ariadne-cli-<version>.tgz`, the file attached to the
 // GitHub release. The version is the argument, else the one in package.json.
 //
-//   pnpm --filter @ariadne/cli package [--prebuilt] [version]
+//   pnpm --filter @gravionlabs/ariadne package [--prebuilt] [version]
 //
 // `--prebuilt` packs the existing `dist/` without building again, for a pipeline that builds first
 // and stamps the version into package.json afterwards. The command reads its version at run time
@@ -79,7 +79,9 @@ const packed = {
   dependencies: { '@resvg/resvg-js': manifest.dependencies['@resvg/resvg-js'] },
 };
 writeFileSync(resolve(stage, 'package.json'), `${JSON.stringify(packed, null, 2)}\n`);
-run('pnpm', ['pack', '--pack-destination', out], stage);
+// Its name is not the one pnpm would derive from the package name: the release, the README and users
+// point to `ariadne-cli-<version>.tgz`.
+const tarball = resolve(out, `ariadne-cli-${version}.tgz`);
+run('pnpm', ['pack', '--out', tarball], stage);
 rmSync(stage, { recursive: true, force: true });
-// The tarball is named after the package (`ariadne-cli-<version>.tgz`, without the scope).
-console.log(`Packed ${resolve(out, `ariadne-cli-${version}.tgz`)}`);
+console.log(`Packed ${tarball}`);

@@ -26,7 +26,7 @@ npm install -g https://github.com/GravionLabs/ariadne/releases/latest/download/a
 ```
 
 In a clone of the Ariadne repository itself, use `node apps/cli/dist/ariadne.mjs` (build it with
-`pnpm --filter @ariadne/cli build`).
+`pnpm --filter @gravionlabs/ariadne build`).
 
 Exit codes, for every command: `0` all good, `1` findings (errors, differences, no saga found), `2` wrong usage
 or a file that cannot be read or written. Treat `1` as a result to report, not as a crash.

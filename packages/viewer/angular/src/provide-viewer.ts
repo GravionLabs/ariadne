@@ -6,7 +6,7 @@ import {
   PLATFORM_ID,
   provideAppInitializer,
 } from '@angular/core';
-import { defineAriadneSaga } from '@ariadne/viewer';
+import { defineAriadneSaga } from '@gravionlabs/ariadne-viewer';
 
 /**
  * Registers the `<ariadne-saga>` custom element, once, when the app starts in the browser (there

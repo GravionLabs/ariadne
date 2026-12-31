@@ -4,7 +4,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import type { ComponentFixture } from '@angular/core/testing';
 import { TestBed } from '@angular/core/testing';
 import { type Diagram, serializeDiagram, serializeDiagramJson } from '@ariadne/core';
-import { provideAriadneViewer } from '@ariadne/viewer/angular';
+import { provideAriadneViewer } from '@gravionlabs/ariadne-viewer/angular';
 import { App, FIRST_STEPS } from './app';
 
 const diagram: Diagram = {

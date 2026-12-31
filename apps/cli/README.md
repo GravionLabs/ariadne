@@ -18,6 +18,10 @@ npm install -g https://github.com/GravionLabs/ariadne/releases/latest/download/a
 
 A given version: `…/releases/download/v<version>/ariadne-cli-<version>.tgz`.
 
+The package is named `@gravionlabs/ariadne`; it was `@ariadne/cli` before. Both bring the command `ariadne`, so if you
+have `@ariadne/cli` installed globally, remove it first: `npm uninstall -g @ariadne/cli` (or
+`pnpm remove -g @ariadne/cli`).
+
 ## Use
 
 ```sh

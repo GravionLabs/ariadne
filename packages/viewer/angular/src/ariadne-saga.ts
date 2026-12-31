@@ -26,7 +26,7 @@ import type {
   ViewerFeature,
   ViewerTheme,
   PathView,
-} from '@ariadne/viewer';
+} from '@gravionlabs/ariadne-viewer';
 
 /**
  * `<ariadne-saga>` in Angular templates: the viewer's custom element with signal inputs and outputs.

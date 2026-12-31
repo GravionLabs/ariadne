@@ -1,4 +1,4 @@
-/** Specs of the Angular wrapper `@ariadne/viewer/angular`. They run here, in an Angular project, with the demo app. */
+/** Specs of the Angular wrapper `@gravionlabs/ariadne-viewer/angular`. They run here, in an Angular project, with the demo app. */
 import { HttpRequest } from '@angular/common/http';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
@@ -12,8 +12,8 @@ import type {
   SagaEventRequestDetail,
   SagaSelectDetail,
   ViewerFeature,
-} from '@ariadne/viewer';
-import { AriadneSaga, provideAriadneViewer } from '@ariadne/viewer/angular';
+} from '@gravionlabs/ariadne-viewer';
+import { AriadneSaga, provideAriadneViewer } from '@gravionlabs/ariadne-viewer/angular';
 
 const diagram: Diagram = {
   direction: 'top-bottom',

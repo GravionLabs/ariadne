@@ -1,4 +1,4 @@
-# @ariadne/viewer
+# @gravionlabs/ariadne-viewer
 
 A read-only viewer for [Ariadne](https://github.com/GravionLabs/ariadne) saga diagrams, to embed in admin tools
 and documentation: the `<ariadne-saga>` custom element, with zoom and pan, a walkthrough, the message catalog,
@@ -11,15 +11,20 @@ It draws what the editor, the exports and the VS Code preview draw, from the sam
 
 ## Install
 
+The package is not on npm yet. Pack it from a clone of the repository, then add the file to your project:
+
 ```sh
-pnpm add @ariadne/viewer
+pnpm install
+pnpm --filter @gravionlabs/ariadne-viewer package   # writes packages/viewer/npm/*.tgz
+# in your project:
+pnpm add <clone>/packages/viewer/npm/gravionlabs-ariadne-viewer-0.0.0.tgz
 ```
 
 The package has no dependencies: the saga reader and the renderer are bundled. For a page without a build step,
-load one file; it registers the element:
+load one file, `dist/ariadne-viewer.js` of the package, served by your own server; it registers the element:
 
 ```html
-<script type="module" src="https://unpkg.com/@ariadne/viewer/dist/ariadne-viewer.js"></script>
+<script type="module" src="/assets/ariadne-viewer.js"></script>
 ```
 
 ## The custom element
@@ -27,7 +32,7 @@ load one file; it registers the element:
 With a bundler, register the element once:
 
 ```ts
-import { defineAriadneSaga } from '@ariadne/viewer';
+import { defineAriadneSaga } from '@gravionlabs/ariadne-viewer';
 
 defineAriadneSaga(); // <ariadne-saga>; pass another tag name if you like
 ```
@@ -203,7 +208,7 @@ The diagram has a label with the saga's name; states and transitions can be reac
 ```ts
 // app.config.ts
 import { provideHttpClient } from '@angular/common/http';
-import { provideAriadneViewer } from '@ariadne/viewer/angular';
+import { provideAriadneViewer } from '@gravionlabs/ariadne-viewer/angular';
 
 export const appConfig: ApplicationConfig = {
   providers: [provideHttpClient(), provideAriadneViewer()],
@@ -211,7 +216,7 @@ export const appConfig: ApplicationConfig = {
 ```
 
 ```ts
-import { AriadneSaga } from '@ariadne/viewer/angular';
+import { AriadneSaga } from '@gravionlabs/ariadne-viewer/angular';
 
 @Component({
   imports: [AriadneSaga],
@@ -246,7 +251,7 @@ supported (`@angular/core` and `@angular/common` are peer dependencies, as is `r
 
 In the repository:
 
-- **Plain HTML:** `pnpm --filter @ariadne/viewer build`, then serve `packages/viewer/dist` with any static server and
+- **Plain HTML:** `pnpm --filter @gravionlabs/ariadne-viewer build`, then serve `packages/viewer/dist` with any static server and
   open `/demo/` (the page fetches the sample saga, which `file://` does not allow).
 - **Angular:** `pnpm --filter @ariadne/viewer-demo start` ([apps/viewer-demo](../../apps/viewer-demo)).
 

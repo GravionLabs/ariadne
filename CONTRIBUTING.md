@@ -63,7 +63,7 @@ One package: `pnpm --filter <name> <script>`, e.g. `pnpm --filter @ariadne/core 
   root (port 8080; `ARIADNE_ROOT` is the folder of the built app).
   `docker compose up` runs the published image; see [docs/self-hosting.md](docs/self-hosting.md)
   and [ADR 0014](docs/adr/0014-server-and-container.md).
-- **CLI:** `pnpm --filter @ariadne/cli build`, then `node apps/cli/dist/ariadne.mjs --help`.
+- **CLI:** `pnpm --filter @gravionlabs/ariadne build`, then `node apps/cli/dist/ariadne.mjs --help`.
 - **VS Code extension:** see [`apps/vscode/DEVELOPING.md`](apps/vscode/DEVELOPING.md).
 - **The viewer and its demos:** see [`packages/viewer/README.md`](packages/viewer/README.md).
 
@@ -80,9 +80,9 @@ the whole suite on the pull request.
 - **VS Code integration tests:** `pnpm --filter ariadne-vscode test:integration` opens a real VS
   Code; on Linux without a display use `test:integration:ci` (xvfb). Tests wait for conditions,
   never for time; see "Flaky tests" in `apps/vscode/DEVELOPING.md`.
-- **Viewer package test:** `pnpm --filter @ariadne/viewer test:package` packs the viewer and uses it
+- **Viewer package test:** `pnpm --filter @gravionlabs/ariadne-viewer test:package` packs the viewer and uses it
   from a clean project.
-- **C# compiles:** `pnpm --filter @ariadne/cli build && scripts/compile-generated.sh` compiles the
+- **C# compiles:** `pnpm --filter @gravionlabs/ariadne build && scripts/compile-generated.sh` compiles the
   generated C# and the hand-written sample sagas (`samples/sagas`, `samples/library`) against
   MassTransit. It needs the .NET 10 SDK (the `generated-csharp` job in
   [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs it; you only need it when you change

@@ -1,7 +1,7 @@
 # Show a saga in your own app
 
 The editor is for drawing. To **show** a saga in an admin tool or in documentation, embed it with the viewer,
-`@ariadne/viewer`: a read-only `<ariadne-saga>` element that loads a saga from your API or repository, as a `.saga.yaml` file or as JSON
+`@gravionlabs/ariadne-viewer`: a read-only `<ariadne-saga>` element that loads a saga from your API or repository, as a `.saga.yaml` file or as JSON
 (both containers hold the same saga; the content decides, not the file name).
 
 ```html
@@ -70,7 +70,7 @@ finished, or when the path has problems, because the viewer then does not know w
 
 ## Try it
 
-- A plain HTML page: run `pnpm --filter @ariadne/viewer build`, serve `packages/viewer/dist` with any static server and
+- A plain HTML page: run `pnpm --filter @gravionlabs/ariadne-viewer build`, serve `packages/viewer/dist` with any static server and
   open `/demo/`.
 - An Angular app: `pnpm --filter @ariadne/viewer-demo start` ([apps/viewer-demo](../../apps/viewer-demo)).
 - In the editor, **Path** shows the same view (on the diagram, as a timeline, or both) for a path you paste (a JSON or YAML list of the events), to try it or to
