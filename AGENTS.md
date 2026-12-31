@@ -7,28 +7,13 @@ Ariadne documents sagas and flows and never runs them: the viewer offers events,
 - **Package manager: pnpm only.** Never npm/yarn.
 - Packages never import from `apps/`, and `@ariadne/core` has no framework dependency.
 - Native features (file open/save) go behind a `FileStorage` interface; the web build must work without a native host.
-- Templates live in `.html` files, not inline (specs excepted).
 - A disabled lint rule or an `oxlint-disable-next-line` names its reason.
 - Add or update an ADR in `docs/adr/` for an architectural change.
-- **Work goes into `release/next`, never straight into `main`.** Cut the branch `<type>/<nr>-<slug>` from `release/next` and open the PR into `release/next` (squash). `main` is released code: every push to it is a release, and it only receives the release PR from `release/next` (merge commit, merged by a person) or a hotfix. See `docs/adr/0027-release-branch.md`.
+- **Work goes into `release/next`, never straight into `main`**: branch `<type>/<nr>-<slug>`, squash. Every push to `main` is a release; only the release PR and hotfixes go there (`docs/adr/0027-release-branch.md`).
 
 ## Verify
 
-Before a commit, run the tests of what you changed (`pnpm --filter <name> test`) and format, lint and type check of the changed files. The checks of the pull request run the full set below; all of them must pass before a merge. Run it here only when the change is about these checks themselves or a person asks for it, once and never two at the same time. When a check of the pull request fails, run that test or step here before you push the fix.
-
-```sh
-pnpm install --frozen-lockfile
-pnpm build
-pnpm test
-pnpm lint
-pnpm format:check
-```
-
-`pnpm format` fixes the formatting.
-
-## Read before
-
-- Before creating or changing issues, read `docs/agents-md-refs/issues.md`.
+Before a commit, run the tests of what you changed (`pnpm --filter <name> test`), then format, lint and type check of the changed files. The checks of the pull request run the rest.
 
 ## Adding a rule
 
