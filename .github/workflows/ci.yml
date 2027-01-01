@@ -302,6 +302,21 @@ jobs:
       issues: write
       pull-requests: read
 
+  # The published image, pulled as a user would: without a login, so that a package that is private or a
+  # tag that is missing makes the run on main red. Nothing needs this job, so the release goes on.
+  image-pull:
+    name: Pull the released image
+    needs: [release, cli-package]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Pull the image of this release
+        env:
+          # docker-package has no outputs; this is the version of the same GitVersion configuration.
+          VERSION: ${{ needs.cli-package.outputs.version }}
+        run: docker pull "ghcr.io/gravionlabs/ariadne:$VERSION"
+
   # The .vsix goes onto the release the job above created, so it can be downloaded and installed
   # without a marketplace (code --install-extension ariadne-vscode-<version>.vsix).
   vsix-release:
